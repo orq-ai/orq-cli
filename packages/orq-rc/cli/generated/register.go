@@ -73,6 +73,7 @@ func Register(root *cobra.Command) {
 	registerworkspacesCommands(root)
 	registerworkspaceSecurityCommands(root)
 	registerschedulesCommands(root)
+	registeranthropicCommands(root)
 	registerauditLogDestinationsCommands(root)
 	registerenvironmentsCommands(root)
 	registerexperimentsCommands(root)

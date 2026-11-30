@@ -514,17 +514,59 @@ func registerwebhooksCommands(root *cobra.Command) {
 
 		var examples string
 
+		examples += "  " + parent.CommandPath() + " update id --example\n"
+
 		cmd := &cobra.Command{
 			Use:     "update id",
 			Short:   "Update a webhook",
-			Long:    bartolocli.Markdown("Updates the supplied fields on a webhook in the current workspace. Omitted fields are unchanged. The response contains the applied fields rather than the complete webhook.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level type: `object`\n\n## Arguments\n\n- `id`"),
+			Long:    bartolocli.Markdown("Updates the supplied fields on a webhook in the current workspace. Omitted fields are unchanged. The response contains the applied fields rather than the complete webhook.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `content_type` (string)\n- `display_name` (string)\n- `enabled` (boolean)\n- `events` (array)\n- `secret` (string)\n- `url` (string)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `id`"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
 
 				bartolocli.MarkPassedFlags(cmd, params)
+				if bartolocli.PrintBodyExample(params, "{\n  \"content_type\": \"content_type\",\n  \"display_name\": \"display_name\",\n  \"enabled\": false,\n  \"events\": [\n    \"events\"\n  ],\n  \"secret\": \"secret\",\n  \"url\": \"url\"\n}") {
+					return nil
+				}
 				body, err := bartolocli.GetBodyWithFlags(cmd, "application/json", args[1:], params,
-					[]bartolocli.BodyField{},
+					[]bartolocli.BodyField{
+						{
+							Name:        "content_type",
+							FlagName:    "content-type",
+							Type:        "string",
+							Description: "",
+						},
+						{
+							Name:        "display_name",
+							FlagName:    "display-name",
+							Type:        "string",
+							Description: "",
+						},
+						{
+							Name:        "enabled",
+							FlagName:    "enabled",
+							Type:        "bool",
+							Description: "",
+						},
+						{
+							Name:        "events",
+							FlagName:    "events",
+							Type:        "string-slice",
+							Description: "",
+						},
+						{
+							Name:        "secret",
+							FlagName:    "secret",
+							Type:        "string",
+							Description: "",
+						},
+						{
+							Name:        "url",
+							FlagName:    "url",
+							Type:        "string",
+							Description: "",
+						},
+					},
 				)
 				if err != nil {
 					return errors.Wrap(err, "unable to get body")
@@ -546,8 +588,46 @@ func registerwebhooksCommands(root *cobra.Command) {
 		bartolocli.HelpSection(parent, cmd, "Administration")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
+		bartolocli.AddExampleFlag(cmd)
 		bartolocli.AddBodyFieldFlags(cmd,
-			[]bartolocli.BodyField{},
+			[]bartolocli.BodyField{
+				{
+					Name:        "content_type",
+					FlagName:    "content-type",
+					Type:        "string",
+					Description: "",
+				},
+				{
+					Name:        "display_name",
+					FlagName:    "display-name",
+					Type:        "string",
+					Description: "",
+				},
+				{
+					Name:        "enabled",
+					FlagName:    "enabled",
+					Type:        "bool",
+					Description: "",
+				},
+				{
+					Name:        "events",
+					FlagName:    "events",
+					Type:        "string-slice",
+					Description: "",
+				},
+				{
+					Name:        "secret",
+					FlagName:    "secret",
+					Type:        "string",
+					Description: "",
+				},
+				{
+					Name:        "url",
+					FlagName:    "url",
+					Type:        "string",
+					Description: "",
+				},
+			},
 		)
 
 		bartolocli.SetCustomFlags(cmd)

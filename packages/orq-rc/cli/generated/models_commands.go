@@ -804,13 +804,13 @@ func registermodelsCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "create-openai-like",
 			Short:   "Create OpenAI-compatible custom model",
-			Long:    bartolocli.Markdown("Creates a custom model backed by any OpenAI-compatible endpoint. The platform calls the target API with the supplied credentials before saving the model.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `api_key` (string, required)\n- `base_url` (string, required)\n- `benchmark_model` (string)\n- `cache_read_cost` (number)\n- `cache_write_cost` (number)\n- `configuration` (object)\n- `cost_per_image` (number)\n- `description` (string)\n- ... and 13 more fields\n\nRequired fields: `api_key`, `base_url`, `display_name`, `model_id`, `model_type`, `region`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
+			Long:    bartolocli.Markdown("Creates a custom model backed by any OpenAI-compatible endpoint. The platform calls the target API with the supplied credentials before saving the model.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `api_key` (string)\n- `auth_mode` (string)\n- `base_url` (string, required)\n- `benchmark_model` (string)\n- `cache_read_cost` (number)\n- `cache_write_cost` (number)\n- `configuration` (object)\n- `cost_per_image` (number)\n- ... and 15 more fields\n\nRequired fields: `base_url`, `display_name`, `model_id`, `model_type`, `region`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
 
 				bartolocli.MarkPassedFlags(cmd, params)
-				if bartolocli.PrintBodyExample(params, "{\n  \"api_key\": \"api_key\",\n  \"base_url\": \"base_url\",\n  \"display_name\": \"display_name\",\n  \"model_id\": \"model_id\",\n  \"model_type\": \"model_type\",\n  \"region\": \"region\"\n}") {
+				if bartolocli.PrintBodyExample(params, "{\n  \"auth_mode\": \"api_key\",\n  \"base_url\": \"base_url\",\n  \"display_name\": \"display_name\",\n  \"model_id\": \"model_id\",\n  \"model_type\": \"model_type\",\n  \"region\": \"region\"\n}") {
 					return nil
 				}
 				body, err := bartolocli.GetBodyWithFlags(cmd, "application/json", args[0:], params,
@@ -819,7 +819,17 @@ func registermodelsCommands(root *cobra.Command) {
 							Name:        "api_key",
 							FlagName:    "api-key",
 							Type:        "string",
-							Description: "",
+							Description: "API key sent as a bearer token to the endpoint. Required when auth_mode is api_key, and must not be set when auth_mode is workload_federation.",
+						},
+						{
+							Name:        "auth_mode",
+							FlagName:    "auth-mode",
+							Type:        "enum-string",
+							Description: "How orq authenticates to the endpoint. api_key, the default, sends api_key as a bearer token. workload_federation sends a token from the outbound connection named by outbound_connection_id, which is required with it, and stores no secret.",
+							Enum: []string{
+								"api_key",
+								"workload_federation",
+							},
 						},
 						{
 							Name:        "base_url",
@@ -900,6 +910,12 @@ func registermodelsCommands(root *cobra.Command) {
 							Description: "",
 						},
 						{
+							Name:        "outbound_connection_id",
+							FlagName:    "outbound-connection-id",
+							Type:        "string",
+							Description: "ID of the outbound workload federation connection that issues the bearer token. Used only when auth_mode is workload_federation.",
+						},
+						{
 							Name:        "output_cost",
 							FlagName:    "output-cost",
 							Type:        "float64",
@@ -970,7 +986,17 @@ func registermodelsCommands(root *cobra.Command) {
 					Name:        "api_key",
 					FlagName:    "api-key",
 					Type:        "string",
-					Description: "",
+					Description: "API key sent as a bearer token to the endpoint. Required when auth_mode is api_key, and must not be set when auth_mode is workload_federation.",
+				},
+				{
+					Name:        "auth_mode",
+					FlagName:    "auth-mode",
+					Type:        "enum-string",
+					Description: "How orq authenticates to the endpoint. api_key, the default, sends api_key as a bearer token. workload_federation sends a token from the outbound connection named by outbound_connection_id, which is required with it, and stores no secret.",
+					Enum: []string{
+						"api_key",
+						"workload_federation",
+					},
 				},
 				{
 					Name:        "base_url",
@@ -1049,6 +1075,12 @@ func registermodelsCommands(root *cobra.Command) {
 					FlagName:    "model-type",
 					Type:        "string",
 					Description: "",
+				},
+				{
+					Name:        "outbound_connection_id",
+					FlagName:    "outbound-connection-id",
+					Type:        "string",
+					Description: "ID of the outbound workload federation connection that issues the bearer token. Used only when auth_mode is workload_federation.",
 				},
 				{
 					Name:        "output_cost",
@@ -2113,17 +2145,26 @@ func registermodelsCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "update-openai-like id",
 			Short:   "Update OpenAI-compatible custom model",
-			Long:    bartolocli.Markdown("Updates an OpenAI-compatible custom model. `display_name`, `region` and `model_type` are required on every update. Live-re-probes the target API when `base_url` or `configuration.model_id` changes, using the stored encrypted api_key. The body carries no `metadata` field: metadata keys already stored on the model are preserved.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `base_url` (string)\n- `benchmark_model` (string)\n- `cache_read_cost` (number)\n- `cache_write_cost` (number)\n- `configuration` (object)\n- `cost_per_image` (number)\n- `description` (string)\n- `display_name` (string, required)\n- ... and 12 more fields\n\nRequired fields: `display_name`, `model_type`, `region`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `id` — The ID of the model"),
+			Long:    bartolocli.Markdown("Updates an OpenAI-compatible custom model. `display_name`, `region` and `model_type` are required on every update. Live-re-probes the target API when `base_url` or `configuration.model_id` changes, using the stored encrypted api_key. The body carries no `metadata` field: metadata keys already stored on the model are preserved.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `auth_mode` (string)\n- `base_url` (string)\n- `benchmark_model` (string)\n- `cache_read_cost` (number)\n- `cache_write_cost` (number)\n- `configuration` (object)\n- `cost_per_image` (number)\n- `description` (string)\n- ... and 14 more fields\n\nRequired fields: `display_name`, `model_type`, `region`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `id` — The ID of the model"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
 
 				bartolocli.MarkPassedFlags(cmd, params)
-				if bartolocli.PrintBodyExample(params, "{\n  \"display_name\": \"display_name\",\n  \"model_type\": \"model_type\",\n  \"region\": \"region\"\n}") {
+				if bartolocli.PrintBodyExample(params, "{\n  \"auth_mode\": \"workload_federation\",\n  \"display_name\": \"display_name\",\n  \"model_type\": \"model_type\",\n  \"region\": \"region\"\n}") {
 					return nil
 				}
 				body, err := bartolocli.GetBodyWithFlags(cmd, "application/json", args[1:], params,
 					[]bartolocli.BodyField{
+						{
+							Name:        "auth_mode",
+							FlagName:    "auth-mode",
+							Type:        "enum-string",
+							Description: "Set to workload_federation with outbound_connection_id to authenticate with an outbound connection instead of the stored API key, which is then removed.",
+							Enum: []string{
+								"workload_federation",
+							},
+						},
 						{
 							Name:        "base_url",
 							FlagName:    "base-url",
@@ -2203,6 +2244,12 @@ func registermodelsCommands(root *cobra.Command) {
 							Description: "",
 						},
 						{
+							Name:        "outbound_connection_id",
+							FlagName:    "outbound-connection-id",
+							Type:        "string",
+							Description: "ID of the outbound workload federation connection that issues the bearer token. Requires auth_mode workload_federation.",
+						},
+						{
 							Name:        "output_cost",
 							FlagName:    "output-cost",
 							Type:        "float64",
@@ -2269,6 +2316,15 @@ func registermodelsCommands(root *cobra.Command) {
 		bartolocli.AddExampleFlag(cmd)
 		bartolocli.AddBodyFieldFlags(cmd,
 			[]bartolocli.BodyField{
+				{
+					Name:        "auth_mode",
+					FlagName:    "auth-mode",
+					Type:        "enum-string",
+					Description: "Set to workload_federation with outbound_connection_id to authenticate with an outbound connection instead of the stored API key, which is then removed.",
+					Enum: []string{
+						"workload_federation",
+					},
+				},
 				{
 					Name:        "base_url",
 					FlagName:    "base-url",
@@ -2346,6 +2402,12 @@ func registermodelsCommands(root *cobra.Command) {
 					FlagName:    "model-type",
 					Type:        "string",
 					Description: "",
+				},
+				{
+					Name:        "outbound_connection_id",
+					FlagName:    "outbound-connection-id",
+					Type:        "string",
+					Description: "ID of the outbound workload federation connection that issues the bearer token. Requires auth_mode workload_federation.",
 				},
 				{
 					Name:        "output_cost",

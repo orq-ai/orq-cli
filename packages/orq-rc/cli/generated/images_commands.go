@@ -335,7 +335,7 @@ func registerimagesCommands(root *cobra.Command) {
 							Name:        "model",
 							FlagName:    "model",
 							Type:        "string",
-							Description: "The model to use for image generation. One of `openai/dall-e-2`, `openai/dall-e-3`, or `openai/gpt-image-1`.",
+							Description: "The model to use for image generation. See [Supported Models](https://docs.orq.ai/ai-gateway/supported-models) for the available image models.",
 						},
 						{
 							Name:        "moderation",
@@ -486,7 +486,7 @@ func registerimagesCommands(root *cobra.Command) {
 					Name:        "model",
 					FlagName:    "model",
 					Type:        "string",
-					Description: "The model to use for image generation. One of `openai/dall-e-2`, `openai/dall-e-3`, or `openai/gpt-image-1`.",
+					Description: "The model to use for image generation. See [Supported Models](https://docs.orq.ai/ai-gateway/supported-models) for the available image models.",
 				},
 				{
 					Name:        "moderation",
