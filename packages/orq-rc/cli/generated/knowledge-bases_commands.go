@@ -76,7 +76,7 @@ func registerknowledgeBasesCommands(root *cobra.Command) {
 							Name:        "retrieval_settings",
 							FlagName:    "retrieval-settings",
 							Type:        "json",
-							Description: "The retrieval settings for the knowledge base. If not provider, Hybrid Search will be used as a default query strategy.",
+							Description: "The retrieval settings for the knowledge base. If not provided, Hybrid Search will be used as a default query strategy.",
 						},
 						{
 							Name:        "type",
@@ -147,7 +147,7 @@ func registerknowledgeBasesCommands(root *cobra.Command) {
 					Name:        "retrieval_settings",
 					FlagName:    "retrieval-settings",
 					Type:        "json",
-					Description: "The retrieval settings for the knowledge base. If not provider, Hybrid Search will be used as a default query strategy.",
+					Description: "The retrieval settings for the knowledge base. If not provided, Hybrid Search will be used as a default query strategy.",
 				},
 				{
 					Name:        "type",

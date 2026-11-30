@@ -1511,7 +1511,7 @@ func registermodelsCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "list",
 			Short:   "List models",
-			Long:    bartolocli.Markdown("Lists all models available through the AI Router. Returns each model in OpenAI-compatible shape with its provider, ID, and creation timestamp."),
+			Long:    bartolocli.Markdown("Lists all models available through the AI Router. Only models shared with the caller's **Project** are returned. Returns each model in OpenAI-compatible shape with its provider, ID, and creation timestamp."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {

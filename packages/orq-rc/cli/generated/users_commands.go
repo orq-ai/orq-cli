@@ -31,7 +31,7 @@ func registerusersCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "create id",
 			Short:   "Create or add workspace users",
-			Long:    bartolocli.Markdown("Creates accounts when necessary, adds each user to the current workspace and specified team, assigns the workspace role, and sends the welcome email for newly created accounts. Requires a Management Key with user permissions or an authenticated workspace admin session. Standard API keys are not supported.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `emails` (array)\n- `roles` (array)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `id` — Destination team UUID for every created or added workspace user."),
+			Long:    bartolocli.Markdown("Creates accounts when necessary, adds each user to the current workspace and specified team, assigns the workspace role, and sends the welcome email for newly created accounts. Requires a Management Key with user permissions or an authenticated workspace admin session. Standard API keys are not supported.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `emails` (array)\n- `roles` (array)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `id` — Destination team UUID. Find assigned ids in the `team_ids` array from List workspace users, or open the team under Settings > Organization > Teams & Members; the page URL carries the id."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -52,7 +52,7 @@ func registerusersCommands(root *cobra.Command) {
 							Name:        "roles",
 							FlagName:    "roles",
 							Type:        "string-slice",
-							Description: "One effective workspace role is required. The first entry is retained for\n wire compatibility with the legacy invitation payload.",
+							Description: "Exactly one workspace role id. Find assigned ids in the `roles` array from List workspace users, or open the role under Settings > Organization > Teams & Members; the page URL carries the id.",
 						},
 					},
 				)
@@ -89,7 +89,7 @@ func registerusersCommands(root *cobra.Command) {
 					Name:        "roles",
 					FlagName:    "roles",
 					Type:        "string-slice",
-					Description: "One effective workspace role is required. The first entry is retained for\n wire compatibility with the legacy invitation payload.",
+					Description: "Exactly one workspace role id. Find assigned ids in the `roles` array from List workspace users, or open the role under Settings > Organization > Teams & Members; the page URL carries the id.",
 				},
 			},
 		)

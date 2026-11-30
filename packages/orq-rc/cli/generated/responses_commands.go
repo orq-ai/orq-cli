@@ -281,13 +281,13 @@ func registerresponsesCommands(root *cobra.Command) {
 							Name:        "metadata",
 							FlagName:    "metadata",
 							Type:        "string-map",
-							Description: "Developer-defined key-value pairs attached to the response (OpenAI spec: `Map<string, string>`). Non-string values are rejected with a 400.",
+							Description: "Developer-defined key-value pairs attached to the response (OpenAI spec: `Map<string, string>`). Non-string values are rejected with a 400; on a `deployment/<key>` request they also select the variant.",
 						},
 						{
 							Name:        "model",
 							FlagName:    "model",
 							Type:        "string",
-							Description: "The model to use in provider/model format (e.g. openai/gpt-4o). Use `agent/<key>` to invoke an agent, or `agent/<key>@<deployment_key>` (or `@<deployment_id>`) to invoke a deployment with its pinned version, payload, limits and run history. Legacy version tags remain supported.",
+							Description: "The model to use in provider/model format (e.g. openai/gpt-4o). Use `agent/<key>` for an agent, and `deployment/<key>` to invoke a Deployment on this API.",
 						},
 						{
 							Name:        "parallel_tool_calls",
@@ -618,13 +618,13 @@ func registerresponsesCommands(root *cobra.Command) {
 					Name:        "metadata",
 					FlagName:    "metadata",
 					Type:        "string-map",
-					Description: "Developer-defined key-value pairs attached to the response (OpenAI spec: `Map<string, string>`). Non-string values are rejected with a 400.",
+					Description: "Developer-defined key-value pairs attached to the response (OpenAI spec: `Map<string, string>`). Non-string values are rejected with a 400; on a `deployment/<key>` request they also select the variant.",
 				},
 				{
 					Name:        "model",
 					FlagName:    "model",
 					Type:        "string",
-					Description: "The model to use in provider/model format (e.g. openai/gpt-4o). Use `agent/<key>` to invoke an agent, or `agent/<key>@<deployment_key>` (or `@<deployment_id>`) to invoke a deployment with its pinned version, payload, limits and run history. Legacy version tags remain supported.",
+					Description: "The model to use in provider/model format (e.g. openai/gpt-4o). Use `agent/<key>` for an agent, and `deployment/<key>` to invoke a Deployment on this API.",
 				},
 				{
 					Name:        "parallel_tool_calls",
