@@ -32,11 +32,11 @@ func claudeAgent() AgentDef {
 }
 
 // resolveClaude routes claude through the gateway and adds the orq MCP server,
-// skills and session tracing. --no-gateway, --no-mcp, --no-skills and --no-otel
-// disable those capabilities. MCP is a --mcp-config PreArg pointing at a temp file; skills
-// are linked into ~/.claude/skills for the session rather than fetched as a
-// plugin, unless ORQ_SKILLS_URL pins a bundle, which is loaded with
-// --plugin-url instead.
+// skills and session tracing. --no-gateway, --no-mcp, --no-skills and
+// --capture off (--no-otel) disable those capabilities. MCP is a --mcp-config
+// PreArg pointing at a temp file; skills are linked into ~/.claude/skills for
+// the session rather than fetched as a plugin, unless ORQ_SKILLS_URL pins a
+// bundle, which is loaded with --plugin-url instead.
 func resolveClaude(ctx *AgentContext) (*LaunchPlan, error) {
 	plan := &LaunchPlan{
 		Env: map[string]string{
@@ -46,6 +46,10 @@ func resolveClaude(ctx *AgentContext) (*LaunchPlan, error) {
 			"ORQ_API_KEY": ctx.Creds.APIKey,
 			"ORQ_SERVER":  ctx.Creds.APIBaseURL,
 		},
+	}
+
+	if ctx.Creds.Profile != "" {
+		plan.Env["ORQ_ACTIVE_PROFILE"] = ctx.Creds.Profile
 	}
 
 	fail := func(err error) (*LaunchPlan, error) {
@@ -106,13 +110,12 @@ func resolveClaude(ctx *AgentContext) (*LaunchPlan, error) {
 		}
 	}
 	plan.Warnings = append(persistent, plan.Warnings...)
+	plan.Capture = CaptureMode(ctx.Flags)
 	if ctx.Flags.Trace {
 		if err := wireTrace(ctx, plan); err != nil {
 			return fail(fmt.Errorf("session tracing: %w", err))
 		}
 		if routed {
-			plan.Warnings = append(plan.Warnings,
-				"gateway routing records each model call twice, once in the AI Router and once in the session trace, so summed costs across both double-count; pass --no-otel to keep one copy")
 			if len(threadHeaders(ctx.Flags)) > 0 {
 				plan.Warnings = append(plan.Warnings,
 					"--thread-id and --metadata tag the gateway calls only; the session trace keeps Claude Code's own session id, so a lookup by your id or tag does not find it")

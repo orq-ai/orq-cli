@@ -113,7 +113,7 @@ Connect handles four capabilities: `gateway`, `otel`, `skills` and `mcp`. Name n
 
 If the collector endpoint or authorization header was edited, disconnect disables native export and keeps the recovery record beside the settings file. Follow its instructions to resolve the changed fields before retrying; it never prints credentials.
 
-This capability disables native trace export and does not install trace hooks. `--status` checks the native settings, and `orq disconnect claude otel` removes the Orq native exporter settings while preserving unrelated settings, hooks, and plugin installations. To remove an `orq-trace` plugin installed by an earlier CLI, explicitly run `claude plugin uninstall orq-trace@orq-claude-plugin`. Session tracing through `orq launch claude --otel` remains separate.
+This capability disables native trace export and does not install trace hooks. `--status` checks the native settings, and `orq disconnect claude otel` removes the Orq native exporter settings while preserving unrelated settings, hooks, and plugin installations. To remove an `orq-trace` plugin installed by an earlier CLI, explicitly run `claude plugin uninstall orq-trace@orq-claude-plugin`. Session capture through `orq launch claude` remains separate.
 
 `--global` (the default) writes machine-wide, `--local` writes to this project: `mcp` goes into the agent's project config file (`.mcp.json`, `.codex/config.toml`, `opencode.json`, `kilo.json`, `.kimi-code/mcp.json`, `.cursor/mcp.json`), and `skills` into `./.claude/skills` for Claude Code and `./.agents/skills` for every other agent — the two directories `npx skills` uses, anchored at the directory you run from. Add the directories it writes to `.gitignore`; connect names them, and the links point into `~/.orq`. `gateway` and `otel` are machine-wide whatever the flag says. `--local` is refused from your home directory, where the config it would produce would follow you into every session started from home. A bare `orq disconnect` removes both scopes; a local install made from another directory is counted and left for a `--local` run from there. Codex loads its project config only for a repository marked trusted in `~/.codex/config.toml`; connect prints the line to add.
 
@@ -381,6 +381,7 @@ surface changes are always a reviewed diff.
 | `orq default-format <json\|yaml\|toon\|table>` | Persist a default output format |
 | `orq launch <agent>` | Launch a coding agent routed through the AI Router (see [Launch](#launch)) |
 | `orq orqi` | Run orqi, the orq.ai assistant, installing it on first use (see [orqi](#orqi)) |
+| `orq threads git setup\|remove\|status\|notes` | Link a repo's commits and merges to the coding-agent threads that made them (`--repo DIR`; `--dry-run` on `setup` and `remove`) |
 
 ### Resource commands
 
@@ -419,7 +420,7 @@ orq datasets delete <id> --force   # required in CI
 ```sh
 orq launch claude                 # Claude Code, with model calls through the orq AI Router
 orq launch claude --no-gateway    # ...on your own Anthropic login instead
-orq launch claude --no-otel       # ...without capturing the session in your workspace
+orq launch claude --capture off   # ...without capturing the session in your workspace
 orq launch codex                  # OpenAI Codex CLI
 orq launch opencode               # OpenCode
 orq launch kilo                   # Kilo CLI (OpenCode fork)
@@ -470,14 +471,14 @@ automatically.
 
 orq's skills are linked into the agent's skills directory under the directory you launch from (`./.claude/skills`, `./.agents/skills`) **for the session only**, and under your home directory when launched from there; nothing is installed permanently. Opt out with `--no-skills`. `ORQ_SKILLS_URL` pins your own plugin zip instead, which claude then fetches with `--plugin-url`.
 
-### Claude Code: `--gateway`, `--no-gateway` and `--no-otel`
+### Claude Code: `--gateway`, `--no-gateway` and `--capture`
 
 `orq launch claude` routes Claude Code's model calls through the orq AI Router and picks no model for it, so a `/model` choice survives a restart. Gateway routing and session tracing are on, like MCP and skills:
 
-- Tracing turns on Claude Code's metrics and logs export to `<host>/v2/otel` and loads the `orq-trace` plugin for that session only, through `--plugin-dir`. The plugin ships inside the binary and writes the session's spans; Claude Code's own trace exporter stays off so it does not create duplicate session spans. The plugin itself is never installed into `~/.claude`, and its hooks need `node` on PATH. If you already have `orq-trace` installed and enabled, the launcher uses your copy instead of loading a second one. `--no-otel` leaves the session uncaptured. `orq connect claude otel` configures native metrics and logs for sessions started directly with `claude`; it does not install the trace plugin. A separately installed trace plugin remains under Claude Code's plugin manager.
+- Tracing turns on Claude Code's metrics and logs export to `<host>/v2/otel` and loads the `orq-trace` plugin for that session only, through `--plugin-dir`. The plugin ships inside the binary and writes the session's spans; Claude Code's own trace exporter stays off so it does not create duplicate session spans. The plugin itself is never installed into `~/.claude`, and its hooks need `node` on PATH. If you already have `orq-trace` installed and enabled, the launcher uses your copy instead of loading a second one. `--capture off` (or `--no-otel`) loads no plugin and leaves Claude Code's own telemetry off, so the session is uncaptured. `--capture local` is reserved until the local catalog exists. `orq connect claude otel` configures native metrics and logs for sessions started directly with `claude`; it does not install the trace plugin. A separately installed trace plugin remains under Claude Code's plugin manager.
 - `--gateway` explicitly selects the default routing through `<host>/v3/anthropic`, where usage bills to the workspace the launcher names. `--no-gateway` keeps model calls on your own Anthropic login. No model is forced, and the launcher sets no `ANTHROPIC_DEFAULT_*_MODEL` tier: Claude Code resolves `/model opus|sonnet|haiku` to current model ids itself and the gateway serves them. This was checked with Claude Code 2.1.330. An older Claude Code resolves the tiers to older models without an error (2.1.281 sends haiku as `claude-haiku-4-5-20251001` and sonnet as `claude-sonnet-5`); update it, or export the tier variable with a bare id such as `claude-opus-5-5` to pin a model.
 
-With default routing and tracing the same call is recorded twice, once as a router row and once in the session trace, with different trace ids, so summing cost across both double-counts. `--no-otel` keeps one copy.
+With default routing and capture the plugin records the session's events and the AI Router records each model call, and the router's calls attach to the events. `--capture off` leaves the router's record only.
 
 ### Shared flags
 
@@ -495,8 +496,8 @@ With default routing and tracing the same call is recorded twice, once as a rout
 | `--no-skills` | Do not link orq's skills into the agent for this session |
 | `--gateway` | claude only: route model calls through the orq AI Router, onto workspace billing — the default |
 | `--no-gateway` | claude only: keep model calls on your own Anthropic login |
-| `--otel` | claude only: capture the session as a trace in your workspace — the default |
-| `--no-otel` | claude only: do not capture this session |
+| `--capture <mode>` | claude only: `workspace` captures the session in your workspace — the default; `off` does not capture it |
+| `--otel`, `--no-otel` | claude only: same as `--capture workspace` and `--capture off` |
 | `-p, --prompt <text>` | One-shot prompt, mapped to the agent's own syntax |
 | `--dry-run` | Print the resolved command and env (key redacted) without launching |
 

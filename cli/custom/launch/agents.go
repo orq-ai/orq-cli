@@ -33,6 +33,9 @@ type LaunchPlan struct {
 	Env      map[string]string // exact env; empty-string values are preserved
 	TempDirs []TempDir
 	Warnings []string
+	// Capture is the session capture mode a dry run reports; empty for agents
+	// without --capture.
+	Capture string
 	// Notes describe what a real run would do that this one did not. Only
 	// --dry-run fills them in, and only printDryRun prints them.
 	Notes   []string

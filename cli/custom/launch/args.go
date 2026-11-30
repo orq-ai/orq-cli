@@ -39,7 +39,7 @@ func CompletionFlags(def *AgentDef, toComplete string) []string {
 		flags = append(flags, "--models")
 	}
 	if def.Traceable {
-		flags = append(flags, "--gateway", "--no-gateway", "--otel", "--no-otel")
+		flags = append(flags, "--gateway", "--no-gateway", "--capture", "--otel", "--no-otel")
 	}
 	if def.SubscriptionAuth {
 		flags = append(flags, "--subscription")
@@ -65,7 +65,7 @@ func CompletionFlags(def *AgentDef, toComplete string) []string {
 // ParseArgv is the one arg parser for all agents (subcommands run with
 // cobra DisableFlagParsing). Launcher-owned flags (--model/--models/
 // --base-url/--no-fetch-models/--mcp/--no-mcp/--mcp-auth/--thread-id/--metadata/
-// --no-skills/--dry-run/-h, plus --gateway/--no-gateway/--otel/--no-otel for
+// --no-skills/--dry-run/-h, plus --gateway/--no-gateway/--capture/--otel/--no-otel for
 // traceable agents) are recognized only at the FRONT of argv: the first arg the
 // launcher doesn't own ends launcher parsing and everything from there on belongs
 // to the agent verbatim.
@@ -101,6 +101,8 @@ func ParseArgv(argv []string, opts ParseArgvOptions) (GatewayFlags, []string, er
 	}
 
 	mcpAuthGiven := false
+	captureGiven := ""
+	var otelGiven *bool
 	setters := map[string]func(string) error{
 		"--mcp-auth": func(v string) error {
 			mcpAuthGiven = true
@@ -108,6 +110,13 @@ func ParseArgv(argv []string, opts ParseArgvOptions) (GatewayFlags, []string, er
 		},
 		"--thread-id": func(v string) error { return setThreadID(&flags, v) },
 		"--metadata":  func(v string) error { return addMetadata(&flags, v) },
+	}
+	if opts.AllowTrace {
+		setters["--capture"] = func(v string) error {
+			mode, err := parseCaptureMode(v)
+			captureGiven = mode
+			return err
+		}
 	}
 
 	i := 0
@@ -195,9 +204,11 @@ scan:
 		case opts.AllowTrace && arg == "--no-gateway":
 			flags.Router = false
 		case opts.AllowTrace && arg == "--otel":
-			flags.Trace = true
+			on := true
+			otelGiven = &on
 		case opts.AllowTrace && arg == "--no-otel":
-			flags.Trace = false
+			off := false
+			otelGiven = &off
 		case opts.AllowSubscription && arg == "--subscription":
 			flags.Subscription = true
 		case opts.Prompt != nil && slices.Contains(opts.Prompt.Flags, arg):
@@ -209,6 +220,14 @@ scan:
 		default:
 			break scan // first agent-owned arg; stop consuming
 		}
+	}
+
+	if opts.AllowTrace {
+		mode, err := resolveCapture(captureGiven, otelGiven, flags.Help)
+		if err != nil {
+			return flags, nil, err
+		}
+		flags.Trace = mode == CaptureWorkspace
 	}
 
 	// Help wins over a conflict between flags; a bad flag value has already failed above.
@@ -223,4 +242,56 @@ scan:
 		passthrough = nil
 	}
 	return flags, passthrough, nil
+}
+
+// Capture modes for --capture. Workspace sends the session to the orq
+// workspace, off keeps it out, local is reserved for the local catalog.
+const (
+	CaptureWorkspace = "workspace"
+	CaptureOff       = "off"
+	CaptureLocal     = "local"
+)
+
+func parseCaptureMode(v string) (string, error) {
+	switch v {
+	case CaptureWorkspace, CaptureOff:
+		return v, nil
+	case CaptureLocal:
+		return "", fmt.Errorf("local capture needs the local catalog; not available yet")
+	}
+	return "", fmt.Errorf("--capture expects workspace or off; got %q", v)
+}
+
+// resolveCapture picks the capture mode from --capture and the --otel/--no-otel
+// compatibility flags, which map to workspace and off. Two that disagree are an
+// error, except under --help.
+func resolveCapture(capture string, otel *bool, help bool) (string, error) {
+	fromOtel := ""
+	if otel != nil {
+		fromOtel = CaptureOff
+		if *otel {
+			fromOtel = CaptureWorkspace
+		}
+	}
+	switch {
+	case capture != "" && fromOtel != "" && capture != fromOtel && !help:
+		flag := "--no-otel"
+		if *otel {
+			flag = "--otel"
+		}
+		return "", fmt.Errorf("--capture %s and %s disagree; drop one", capture, flag)
+	case capture != "":
+		return capture, nil
+	case fromOtel != "":
+		return fromOtel, nil
+	}
+	return CaptureWorkspace, nil
+}
+
+// CaptureMode is the capture mode a launch resolved to.
+func CaptureMode(flags GatewayFlags) string {
+	if flags.Trace {
+		return CaptureWorkspace
+	}
+	return CaptureOff
 }
