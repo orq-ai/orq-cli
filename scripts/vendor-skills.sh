@@ -33,12 +33,17 @@ for part in hooks src package.json; do
   cp -R "$tmp/src/plugins/trace-hooks/$part" "$trace/"
 done
 # Since assistant-plugins 3.9.2 the manifest lives only in orq-trace's
-# marketplace entry (strict: false). --plugin-dir still needs the file.
-jq -e '[.plugins[] | select(.name == "orq-trace")]
+# marketplace entry (strict: false). --plugin-dir still needs the file. The
+# copy splits it the way Claude Code plugins lay it out: metadata in
+# plugin.json, hook registrations in hooks/hooks.json.
+trace_entry='[.plugins[] | select(.name == "orq-trace")]
   | if length == 1 and (.[0].hooks | type) == "object"
-    then .[0] | del(.source, .category, .strict)
-    else error("expected one orq-trace entry with hooks, found \(length)") end' \
+    then .[0]
+    else error("expected one orq-trace entry with hooks, found \(length)") end'
+jq -e "$trace_entry | del(.source, .category, .strict, .hooks)" \
   "$tmp/src/.claude-plugin/marketplace.json" > "$trace/.claude-plugin/plugin.json"
+jq -e "$trace_entry | {hooks: .hooks}" \
+  "$tmp/src/.claude-plugin/marketplace.json" > "$trace/hooks/hooks.json"
 
 cat > "$skills/SOURCE.json" <<JSON
 {"repo": "$REPO", "ref": "$REF", "commit": "$resolved"}

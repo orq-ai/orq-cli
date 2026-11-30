@@ -120,7 +120,7 @@ func prePush(ctx context.Context, args []string) {
 
 func (r Runner) recordLinks(ctx context.Context, threads []ActiveThread, kind, ref string) {
 	appendNotes(ctx, threads, ref)
-	repo := repoURL(ctx, "")
+	repo := RepoURL(ctx, "")
 	branch := branchName(ctx, "")
 	now := time.Now()
 	grouped := map[string][]link{}

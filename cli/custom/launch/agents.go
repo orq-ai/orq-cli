@@ -19,6 +19,9 @@ type AgentContext struct {
 	HomeDir   func() (string, error)
 	Symlink   func(oldname, newname string) error
 	Hooks     Hooks
+	// GitRemote returns the working directory's origin with credentials
+	// removed; nil sends no repository header.
+	GitRemote func() string
 }
 
 // TempDir is a host directory holding config the agent reads. Declaring it lets

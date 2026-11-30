@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	activeFileName = "orq-active.json"
+	activeFileName = "orq-open-threads.json"
 	activeVersion  = 1
 	activeMaxAge   = 24 * time.Hour
 )

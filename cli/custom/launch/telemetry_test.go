@@ -453,26 +453,35 @@ func TestNoOtelSetsTheSwitchWithoutProbing(t *testing.T) {
 	}
 }
 
-// vendor-skills.sh rebuilds the manifest from assistant-plugins'
-// marketplace entry. A shape change upstream would load a plugin with no hooks,
-// which traces nothing and reports no error.
+// vendor-skills.sh rebuilds the manifest and the hooks file from
+// assistant-plugins' marketplace entry. A shape change upstream would load a
+// plugin with no hooks, which traces nothing and reports no error.
 func TestEmbeddedTracePluginManifest(t *testing.T) {
-	raw, err := fs.ReadFile(tracePlugin, "assets/orq-trace/.claude-plugin/plugin.json")
+	manifest, err := fs.ReadFile(tracePlugin, "assets/orq-trace/.claude-plugin/plugin.json")
 	if err != nil {
 		t.Fatal(err)
 	}
 	var m struct {
-		Name  string                     `json:"name"`
-		Hooks map[string]json.RawMessage `json:"hooks"`
+		Name string `json:"name"`
 	}
-	if err := json.Unmarshal(raw, &m); err != nil {
+	if err := json.Unmarshal(manifest, &m); err != nil {
 		t.Fatal(err)
 	}
 	if m.Name != TracePluginName {
 		t.Errorf("name %q, want %q", m.Name, TracePluginName)
 	}
-	if len(m.Hooks) == 0 {
-		t.Fatal("manifest declares no hooks")
+	raw, err := fs.ReadFile(tracePlugin, "assets/orq-trace/hooks/hooks.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var h struct {
+		Hooks map[string]json.RawMessage `json:"hooks"`
+	}
+	if err := json.Unmarshal(raw, &h); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.Hooks) == 0 {
+		t.Fatal("hooks/hooks.json declares no hooks")
 	}
 	paths := regexp.MustCompile(`\$\{CLAUDE_PLUGIN_ROOT\}/([^"\\]+)`).FindAllStringSubmatch(string(raw), -1)
 	if len(paths) == 0 {

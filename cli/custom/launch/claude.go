@@ -220,6 +220,11 @@ func routeThroughGateway(ctx *AgentContext, plan *LaunchPlan) bool {
 	// so it stays in force, but gateway routing then routes nothing and says so.
 	providerSwitches := claudeProviderSwitchesSet(getenv)
 	headers := threadHeaders(ctx.Flags)
+	if ctx.GitRemote != nil {
+		if remote := ctx.GitRemote(); remote != "" {
+			headers = append(headers, RequestHeader{Name: gitRemoteHeader, Value: remote})
+		}
+	}
 	if len(providerSwitches) > 0 {
 		plan.Warnings = append(plan.Warnings, fmt.Sprintf(
 			"%s set in your shell sends claude to that provider, so gateway routing does nothing and nothing bills to orq; unset it to route through the orq.ai AI Router", strings.Join(providerSwitches, ", ")))

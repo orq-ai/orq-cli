@@ -26,7 +26,7 @@ func gitSucceeds(ctx context.Context, dir string, args ...string) bool {
 	return cmd.Run() == nil
 }
 
-func repoURL(ctx context.Context, dir string) string {
+func RepoURL(ctx context.Context, dir string) string {
 	raw, err := gitOutput(ctx, dir, "remote", "get-url", "origin")
 	if err != nil {
 		return ""

@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"orq/cli/custom/gitlink"
 )
 
 // Hooks are the commands-package flows launch needs but cannot import without
@@ -71,6 +73,7 @@ func Run(def *AgentDef, argv []string, hooks Hooks) (int, error) {
 		Flags:     flags,
 		ExecProbe: hostExecProbe,
 		Hooks:     hooks,
+		GitRemote: func() string { return gitlink.RepoURL(context.Background(), "") },
 	})
 	if err != nil {
 		return 1, err
