@@ -120,6 +120,8 @@ controls on surface changes, whichever side they originate from.
 
 ## Unreleased
 
+## [12.15.0](https://github.com/orq-ai/orq-cli/releases/tag/v12.15.0) — 2026-12-01
+
 - **Changed:** `orq traces create` is now `orq traces annotate` and
   `orq traces delete` is now `orq traces remove-annotation` (RES-1949). Both
   act on span annotations, not on traces. Arguments and flags are unchanged.
