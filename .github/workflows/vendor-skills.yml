@@ -108,12 +108,15 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          branch="bot/vendor-assistant-plugins-$TAG"
+          # One fixed branch, rebuilt from main each run: a newer release
+          # force-pushes over the open PR instead of stacking another one.
+          branch="bot/vendor-assistant-plugins"
+          title="chore(skills): vendor assistant-plugins $TAG"
           git config user.name "Orq GitHub Actions"
           git config user.email "admin@orq.ai"
           git switch -c "$branch"
           git add cli/custom/skills/assets cli/custom/launch/assets/orq-trace CHANGELOG.md
-          git commit -m "chore(skills): vendor assistant-plugins $TAG"
+          git commit -m "$title"
           git push --force origin "$branch"
           if [ "$RESULT" = "pass" ]; then
             tests="\`make test\` passed on the vendored tree ([run]($RUN_URL))."
@@ -125,10 +128,11 @@ jobs:
           $tests
 
           A PR opened by this workflow starts no CI of its own (GITHUB_TOKEN), so close and reopen it, or push to it, to run the full checks before merging. Review the upstream release notes for behaviour the CLI depends on."
-          if [ -n "$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" ]; then
-            gh pr edit "$branch" --body "$body"
-          elif [ "$RESULT" = "pass" ]; then
-            gh pr create --head "$branch" --title "chore(skills): vendor assistant-plugins $TAG" --body "$body"
+          pr="$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')"
+          if [ -z "$pr" ]; then
+            draft=(); [ "$RESULT" = "pass" ] || draft=(--draft)
+            gh pr create "${draft[@]}" --head "$branch" --title "$title" --body "$body"
           else
-            gh pr create --draft --head "$branch" --title "chore(skills): vendor assistant-plugins $TAG" --body "$body"
+            gh pr edit "$pr" --title "$title" --body "$body"
+            if [ "$RESULT" = "pass" ]; then gh pr ready "$pr"; else gh pr ready --undo "$pr"; fi
           fi
