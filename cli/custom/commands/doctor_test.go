@@ -1416,6 +1416,10 @@ func TestGatewayKeyServerCheck(t *testing.T) {
 		{"invocation-only key is pass", http.StatusForbidden, grpcDenied, "pass"},
 		{"server error is warn", http.StatusInternalServerError, `{}`, "warn"},
 		{"server error with a details body is a one-line warn", http.StatusInternalServerError, strings.Replace(grpcDenied, `"code":7`, `"code":13`, 1), "warn"},
+		{"403 from something that is not the API is pass too", http.StatusForbidden, `<html>Forbidden</html>`, "pass"},
+		{"not found is warn", http.StatusNotFound, `{"message":"route not found"}`, "warn"},
+		{"rate limited is warn", http.StatusTooManyRequests, `{"message":"slow down"}`, "warn"},
+		{"200 without a workspace is warn", http.StatusOK, `{"settings":{}}`, "warn"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -1435,6 +1439,12 @@ func TestGatewayKeyServerCheck(t *testing.T) {
 				t.Fatalf("message carries the raw error body: %q", check.Message)
 			}
 		})
+	}
+
+	// A server that cannot be reached is not a verdict on the key.
+	unreachable := auth.SessionInspectResult{Status: auth.StatusOK, Session: &auth.Session{GatewayKey: "gw-key"}}
+	if check, ok := gatewayKeyServerCheck(auth.NewClient("http://127.0.0.1:1"), unreachable); !ok || check.Status != "warn" || strings.Contains(check.Message, "\n") {
+		t.Fatalf("unreachable server: ok=%v status=%q message=%q; want a one-line warn", ok, check.Status, check.Message)
 	}
 
 	// No gateway key on the session: no check at all.
