@@ -63,6 +63,7 @@ func resolveClaude(ctx *AgentContext) (*LaunchPlan, error) {
 			return nil, fmt.Errorf("--subscription bills calls to your Claude subscription, which serves only anthropic/ models; got %q", m)
 		}
 	}
+	persistent := persistentGatewayWarnings(ctx)
 	routed := false
 	if ctx.Flags.Router {
 		if len(threadHeaders(ctx.Flags)) > 0 {
@@ -71,6 +72,11 @@ func resolveClaude(ctx *AgentContext) (*LaunchPlan, error) {
 			}
 		}
 		routed = routeThroughGateway(ctx, plan)
+		if len(persistent) > 0 {
+			// settings.json decides who pays, so launch's own billing line
+			// would state the opposite of what happens.
+			plan.Warnings = slices.DeleteFunc(plan.Warnings, isBillingWarning)
+		}
 	} else {
 		if ctx.Flags.Model != "" {
 			plan.Env["ANTHROPIC_MODEL"] = ctx.Flags.Model
@@ -99,6 +105,7 @@ func resolveClaude(ctx *AgentContext) (*LaunchPlan, error) {
 				"%s set in your shell, so claude uses it rather than your own login; unset it to use your own login", strings.Join(inherited, ", ")))
 		}
 	}
+	plan.Warnings = append(persistent, plan.Warnings...)
 	if ctx.Flags.Trace {
 		if err := wireTrace(ctx, plan); err != nil {
 			return fail(fmt.Errorf("session tracing: %w", err))

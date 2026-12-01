@@ -943,12 +943,10 @@ func TestConnectStatusAppliesTheSameFiltersAsConnect(t *testing.T) {
 	if got := run("otel"); !strings.Contains(got, "nothing wired") {
 		t.Errorf("--status otel counted another capability's wire:\n%s", got)
 	}
-	if got := run("claude", "gateway"); strings.Contains(got, "not wired") {
-		t.Errorf("claude reported unwired for the gateway, promising a wire that cannot exist:\n%s", got)
-	}
-	got := run("claude")
-	if !strings.Contains(got, "nothing to configure") {
-		t.Errorf("claude's lack of a provider config went unsaid:\n%s", got)
+	// claude's gateway is opt-in but real: asked about by name, the remedy is
+	// the command that wires it.
+	if got := run("claude", "gateway"); !strings.Contains(got, "orq connect claude gateway") {
+		t.Errorf("claude's unwired gateway should point at the command that wires it:\n%s", got)
 	}
 }
 
@@ -1222,9 +1220,6 @@ func TestConnectStatusReportsSkillsAlongsideAnUnwirableGateway(t *testing.T) {
 	}
 	if !strings.Contains(got, "skills") {
 		t.Errorf("status did not report the skills capability:\n%s", got)
-	}
-	if !strings.Contains(got, "nothing to configure") {
-		t.Errorf("claude's lack of a gateway config went unsaid:\n%s", got)
 	}
 }
 
@@ -2322,7 +2317,8 @@ func TestPartlyUnwirableAgentsAreKept(t *testing.T) {
 		{"pi", []string{capMCP}, false},
 		{"pi", []string{capGateway, capMCP}, true},
 		{"pi", []string{capGateway, capSkills, capMCP}, true},
-		{"claude", []string{capGateway}, false},
+		// claude's gateway is opt-in, but named it is reachable.
+		{"claude", []string{capGateway}, true},
 		{"claude", []string{capGateway, capMCP}, true},
 		// omp has both a gateway provider config and an MCP config.
 		{"omp", []string{capMCP}, true},

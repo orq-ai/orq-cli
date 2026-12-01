@@ -2478,9 +2478,10 @@ func TestACatalogueFetchFailureIsAnAgentError(t *testing.T) {
 
 // claude has no provider config at all: it routes through the environment.
 // Naming it must say so rather than print nothing and exit 0.
-func TestGatewayOnlyOnAnAgentWithoutAProviderSaysSo(t *testing.T) {
+func TestDefaultGatewayOnClaudeSaysItIsOptIn(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	if err := os.MkdirAll(filepath.Join(home, ".claude"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -2490,16 +2491,20 @@ func TestGatewayOnlyOnAnAgentWithoutAProviderSaysSo(t *testing.T) {
 	srv := emptyCatalogueServer(t)
 	var out strings.Builder
 	rep := &reporter{w: &out}
+	// gatewayExplicit unset: the gateway came with the defaults, not by name.
 	opts := &setupOptions{noInput: true, agents: []string{"claude"}}
 	results, err := instrumentAgents(rep, auth.NewClient(srv.URL), &authState{apiBase: srv.URL, bearer: "sk-orq-fixture"}, opts)
 	if err != nil {
 		t.Fatalf("instrumentAgents: %v", err)
 	}
-	if !strings.Contains(out.String(), "no gateway provider config") {
-		t.Errorf("gateway-only on claude printed nothing about the half that cannot exist:\n%q", out.String())
+	if !strings.Contains(out.String(), "not wired by default") || !strings.Contains(out.String(), "--gateway") {
+		t.Errorf("a default run on claude must say how to ask for the gateway:\n%q", out.String())
 	}
 	if len(results) != 1 || results[0].Provider != "" {
-		t.Errorf("claude reported a provider it cannot have: %+v", results)
+		t.Errorf("claude was routed without asking: %+v", results)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".claude", "settings.json")); !os.IsNotExist(err) {
+		t.Errorf("a default run wrote Claude's settings: %v", err)
 	}
 }
 
@@ -3326,7 +3331,7 @@ func TestSetupNonInteractiveUsesTheDefaultCapabilities(t *testing.T) {
 	resetSetupMemos(t)
 
 	opts := &setupOptions{noInput: true}
-	caps, err := resolveCapabilities(newReporter(true), opts)
+	caps, err := resolveCapabilities(newReporter(true), opts, nil)
 	if err != nil {
 		t.Fatalf("resolveCapabilities: %v", err)
 	}
@@ -3343,7 +3348,7 @@ func TestSetupNonInteractiveUsesTheDefaultCapabilities(t *testing.T) {
 // TTY that does not exist.
 func TestSetupExplicitCapabilitiesWinOverDefaults(t *testing.T) {
 	opts := &setupOptions{noInput: true, caps: []string{capSkills}}
-	caps, err := resolveCapabilities(newReporter(true), opts)
+	caps, err := resolveCapabilities(newReporter(true), opts, nil)
 	if err != nil {
 		t.Fatalf("resolveCapabilities: %v", err)
 	}
@@ -3356,7 +3361,7 @@ func TestSetupExplicitCapabilitiesWinOverDefaults(t *testing.T) {
 // the flag and the wiring filters it any more.
 func TestSetupExplicitOtelSurvives(t *testing.T) {
 	opts := &setupOptions{noInput: true, caps: []string{capOtel}}
-	caps, err := resolveCapabilities(newReporter(true), opts)
+	caps, err := resolveCapabilities(newReporter(true), opts, nil)
 	if err != nil {
 		t.Fatalf("resolveCapabilities: %v", err)
 	}
@@ -3368,7 +3373,7 @@ func TestSetupExplicitOtelSurvives(t *testing.T) {
 // --yes takes the affirmative default without asking, same as opts.confirm.
 func TestSetupYesUsesTheDefaultCapabilities(t *testing.T) {
 	opts := &setupOptions{yes: true}
-	caps, err := resolveCapabilities(newReporter(true), opts)
+	caps, err := resolveCapabilities(newReporter(true), opts, nil)
 	if err != nil {
 		t.Fatalf("resolveCapabilities: %v", err)
 	}
@@ -3523,8 +3528,9 @@ func TestSetupAgentPickerOffersClaudeForMCP(t *testing.T) {
 	if !agentReceives(claude, []string{capMCP}) {
 		t.Error("claude cannot be offered an MCP entry it can receive")
 	}
-	if agentReceives(claude, []string{capGateway}) {
-		t.Error("claude was offered the gateway, which it has no config for")
+	// The gateway is offered (settings.json carries it); opt-in is enforced at write time.
+	if !agentReceives(claude, []string{capGateway}) || !claude.gatewayOptIn {
+		t.Error("claude should be offered the gateway, as an opt-in")
 	}
 
 	pi, ok := lookupAgent("pi")

@@ -80,7 +80,7 @@ func availableCapabilities() []string { return slices.Clone(connectCapabilities)
 func detectedAgents() []string {
 	var out []string
 	for _, spec := range agentRegistry() {
-		if spec.writeProvider != nil && spec.detect() {
+		if spec.writeProvider != nil && spec.detect() && (!spec.gatewayOptIn || gatewayWired(spec)) {
 			out = append(out, spec.ID)
 		}
 	}
@@ -103,11 +103,26 @@ func agentReceives(spec agentSpec, caps []string) bool {
 		(hasCap(caps, capOtel) && spec.writeOtel != nil)
 }
 
+// agentReceivesByDefault is agentReceives for a run that did not name the
+// agent: an opt-in agent's gateway only counts once it is already wired, so
+// status and disconnect still find it and nothing else volunteers it.
+func agentReceivesByDefault(spec agentSpec, caps []string) bool {
+	if spec.gatewayOptIn && hasCap(caps, capGateway) && !gatewayWired(spec) {
+		caps = slices.DeleteFunc(slices.Clone(caps), func(c string) bool { return c == capGateway })
+	}
+	return agentReceives(spec, caps)
+}
+
+func gatewayWired(spec agentSpec) bool {
+	_, wired := wiredPath(spec.providerConfig, spec.providerPresent)
+	return wired
+}
+
 // agentsToConnect is the agent set a bare command writes to.
 func agentsToConnect(caps []string) []string {
 	var out []string
 	for _, spec := range agentRegistry() {
-		if spec.detect() && agentReceives(spec, caps) {
+		if spec.detect() && agentReceivesByDefault(spec, caps) {
 			out = append(out, spec.ID)
 		}
 	}
@@ -297,6 +312,7 @@ func NewConnectCommand() *cobra.Command {
 	opts := setupOptions{}
 	dryRun := false
 	status := false
+	var capSel *capabilitySelection
 
 	cmd := &cobra.Command{
 		Use:   "connect [agent...] [capability...]",
@@ -328,6 +344,19 @@ instead, for the agents that read a project config (Claude Code, Codex, Kimi Cod
 orq platform. The ` + "`skills`" + ` capability here installs files into your agents' own skills
 directories.
 
+Each capability also has a flag pair, so one command can choose everything
+without the menu an interactive run shows: ` + "`--gateway`" + ` adds one, ` + "`--no-otel`" + ` leaves
+one out. Named capabilities are the whole set; with none named, every
+capability is, minus the ` + "`--no-`" + ` ones:
+
+  orq connect claude --gateway --subscription --no-otel --mcp
+
+Claude's gateway is never part of the default set. It writes the routing
+` + "`orq launch claude`" + ` sets per session into ~/.claude/settings.json, which every
+Claude Code session reads, so it is wired only when asked for. With
+` + "`--subscription`" + ` Claude keeps its own login and its subscription pays; without
+it, the API key's workspace does.
+
 Reuses the credential from ` + "`orq setup`" + ` when there is one. With no credential at all, an ` +
 			`interactive run offers to log in and mint one. Undo with ` + "`orq disconnect`" + `. ` +
 			`For a single throwaway session, use ` + "`orq launch`" + `.
@@ -338,9 +367,11 @@ Agents: ` + strings.Join(agentIDs(), ", ") + `.`),
 			if status {
 				return runConnectStatus(&opts, args)
 			}
+			opts.capSel = capSel
 			return runConnect(cmd, &opts, args, dryRun)
 		},
 	}
+	capSel = addCapabilityFlags(cmd.Flags())
 
 	f := cmd.Flags()
 	f.StringVar(&opts.apiKey, "api-key", "", "Use this API key for this run instead of the saved one")
@@ -348,7 +379,7 @@ Agents: ` + strings.Join(agentIDs(), ", ") + `.`),
 	f.BoolVar(&opts.useLoginToken, "use-login-token", false, "otel: with no durable API key, write the login token instead (traces stop when it expires, in about an hour)")
 	f.BoolVar(&dryRun, "dry-run", false, "Show the files that would change, write nothing")
 	f.BoolVar(&status, "status", false, "Show what is wired on this machine, change nothing")
-	f.BoolVar(&opts.subscription, "subscription", false, "Wire codex to bill model calls to your ChatGPT subscription through orq (openai/ models only); claude uses it via orq launch")
+	f.BoolVar(&opts.subscription, "subscription", false, subscriptionFlagHelp)
 	addScopeFlags(f, &opts)
 	return cmd
 }
@@ -547,18 +578,34 @@ func runConnect(cmd *cobra.Command, opts *setupOptions, args []string, dryRun bo
 	}
 	rep := newReporter(opts.unattended)
 
-	agents, caps, err := partitionConnectArgs(args)
+	agents, positional, err := partitionConnectArgs(args)
 	if err != nil {
 		return err
 	}
-	if len(caps) == 0 {
-		caps = availableCapabilities()
-	}
-	if err := checkScopeFlags(rep, opts, caps); err != nil {
+	caps, explicit, err := resolveConnectCaps(positional, opts.capSel)
+	if err != nil {
 		return err
+	}
+	opts.gatewayExplicit = gatewayNamed(positional, opts.capSel)
+	// --subscription is a statement about the gateway, so it asks for one.
+	if opts.subscription {
+		if explicit && !hasCap(caps, capGateway) {
+			return fmt.Errorf("--subscription bills routed model calls, so it needs the gateway; drop --no-gateway or add --gateway")
+		}
+		opts.gatewayExplicit = true
+		explicit = true
+	}
+	// Anything said about capabilities on the command line is the answer;
+	// only a run that said nothing, and can ask, gets the menu.
+	menu := !explicit && !opts.yes && !opts.noInput && !dryRun && wantsHumanView(cmd)
+	if !menu {
+		if err := checkScopeFlags(rep, opts, caps); err != nil {
+			return err
+		}
 	}
 	// Naming an agent is the intent; leaving it bare is not, so ask rather than
 	// act on every agent the machine happens to have.
+	opts.agentsChosen = len(agents) > 0
 	if len(agents) == 0 {
 		detected := agentsToConnect(caps)
 		if len(detected) == 0 {
@@ -583,10 +630,24 @@ func runConnect(cmd *cobra.Command, opts *setupOptions, args []string, dryRun bo
 			if err != nil {
 				return fmt.Errorf("cancelled at the agent selection: %w", err)
 			}
+			opts.agentsChosen = true
 			if len(agents) == 0 {
 				rep.info("nothing selected")
 				return nil
 			}
+		}
+	}
+	if menu {
+		caps, err = promptConnectCapabilities(rep, opts, agents)
+		if err != nil {
+			return fmt.Errorf("cancelled at the capability selection: %w", err)
+		}
+		if len(caps) == 0 {
+			rep.info("nothing selected")
+			return nil
+		}
+		if err := checkScopeFlags(rep, opts, caps); err != nil {
+			return err
 		}
 	}
 	return connectSelected(cmd, rep, opts, agents, caps, dryRun)
@@ -597,6 +658,16 @@ func connectSelected(cmd *cobra.Command, rep *reporter, opts *setupOptions, agen
 	opts.agents = agents
 	opts.caps = caps
 	opts.noGateway = !hasCap(caps, capGateway)
+	// A default gateway for opt-in agents only is no gateway at all: dropping
+	// it here keeps the run from asking for a credential it will not use.
+	if hasCap(caps, capGateway) && !dryRun && allGatewayOptedOut(agents, opts) {
+		for _, id := range agents {
+			rep.info("%s", gatewayOptInNote(id))
+		}
+		caps = slices.DeleteFunc(slices.Clone(caps), func(c string) bool { return c == capGateway })
+		opts.caps = caps
+		opts.noGateway = true
+	}
 
 	if dryRun {
 		return dryRunConnect(rep, opts, agents, caps)
@@ -1063,6 +1134,8 @@ func dryRunConnect(rep *reporter, opts *setupOptions, agents, caps []string) err
 			switch {
 			case spec.writeProvider == nil:
 				rep.info("%-8s gateway   no gateway provider config for this agent", id)
+			case gatewayOptedOut(spec, opts):
+				rep.info("%s", gatewayOptInNote(id))
 			default:
 				if path, err := spec.providerConfig(false); err == nil && path != "" {
 					rep.info("%-8s gateway   %s", id, tilde(path))
@@ -1935,7 +2008,7 @@ func runCredentialFreeSetup(cmd *cobra.Command, opts *setupOptions) error {
 		rep.info("nothing selected — orq connect wires an agent anytime")
 		return nil
 	}
-	caps, err := resolveCapabilities(rep, opts)
+	caps, err := resolveCapabilities(rep, opts, agents)
 	if err != nil {
 		return fmt.Errorf("setup cancelled at the capability selection: %w", err)
 	}
@@ -1987,7 +2060,7 @@ func setupConnectStep(rep *reporter, client *auth.Client, state *authState, opts
 		rep.info("nothing selected — orq connect wires an agent anytime")
 		return nil, nil
 	}
-	caps, err := resolveCapabilities(rep, opts)
+	caps, err := resolveCapabilities(rep, opts, agents)
 	if err != nil {
 		return nil, fmt.Errorf("setup cancelled at the capability selection: %w", err)
 	}
@@ -2005,6 +2078,7 @@ func setupConnectStep(rep *reporter, client *auth.Client, state *authState, opts
 		return nil, fmt.Errorf("setup cancelled at the scope selection: %w", err)
 	}
 	opts.agents = agents
+	opts.agentsChosen = true // picked in the wizard
 	// setup ends on the final screen, which lists every wire per agent. The
 	// per-agent progress lines say the same thing, so setup takes the screen
 	// and connect — which has no screen — keeps the lines.
@@ -2080,4 +2154,36 @@ func applyOtelResults(results []agentResult, otel []otelResult) []agentResult {
 		}
 	}
 	return results
+}
+
+// gatewayOptedOut reports an opt-in agent whose gateway this run did not ask
+// for. Both halves are needed: the gateway named, ticked or implied by
+// --subscription, and the agent named or picked, so `orq connect --gateway
+// --yes` routes the detected provider agents and leaves Claude alone.
+func gatewayOptedOut(spec agentSpec, opts *setupOptions) bool {
+	return spec.gatewayOptIn && (!(opts.gatewayExplicit && opts.agentsChosen) || opts.optInGatewayDeclined)
+}
+
+// allGatewayOptedOut reports whether no agent in this run gets the gateway.
+func allGatewayOptedOut(agents []string, opts *setupOptions) bool {
+	for _, id := range agents {
+		if spec, ok := lookupAgent(id); !ok || !gatewayOptedOut(spec, opts) {
+			return false
+		}
+	}
+	return len(agents) > 0
+}
+
+// allGatewayOptIn reports whether every agent is opt-in for the gateway.
+func allGatewayOptIn(agents []string) bool {
+	for _, id := range agents {
+		if spec, ok := lookupAgent(id); !ok || !spec.gatewayOptIn {
+			return false
+		}
+	}
+	return len(agents) > 0
+}
+
+func gatewayOptInNote(id string) string {
+	return fmt.Sprintf("%-8s gateway   not wired by default: it changes where every %s session bills; pass --gateway to route it through orq", id, id)
 }

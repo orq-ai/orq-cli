@@ -1,0 +1,324 @@
+package commands
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"orq/cli/custom/auth"
+	"orq/cli/custom/launch"
+)
+
+const testRouter = "https://api.orq.ai/v3/router"
+
+func anthropicModels() []auth.RouterModel {
+	return []auth.RouterModel{{ModelID: "claude-sonnet-5-5", Provider: "anthropic"}}
+}
+
+func writeSettings(t *testing.T, path string, cfg map[string]any) {
+	t.Helper()
+	raw, _ := json.Marshal(cfg)
+	if err := os.WriteFile(path, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func settingsEnv(t *testing.T, path string) map[string]any {
+	t.Helper()
+	cfg, err := readJSONConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env, _ := cfg["env"].(map[string]any)
+	return env
+}
+
+func TestClaudeGatewayWorkspaceWriteAndRestore(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	writeSettings(t, path, map[string]any{
+		"model": "opus",
+		"env":   map[string]any{"ANTHROPIC_BASE_URL": "https://mine.example", "KEEP": "1", "ENABLE_TOOL_SEARCH": "false"},
+	})
+
+	if _, err := writeClaudeGateway(path, testRouter, "orq-key-1", anthropicModels(), ""); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	env := settingsEnv(t, path)
+	if env["ANTHROPIC_BASE_URL"] != launch.DefaultClaudeGatewayURL || env["ANTHROPIC_AUTH_TOKEN"] != "orq-key-1" || env["ANTHROPIC_API_KEY"] != "" {
+		t.Fatalf("route not written: %v", env)
+	}
+	if env["ENABLE_TOOL_SEARCH"] != "false" {
+		t.Fatalf("a user's ENABLE_TOOL_SEARCH must win, got %v", env["ENABLE_TOOL_SEARCH"])
+	}
+	if _, ok := env[launch.ClaudeHeadersEnv]; ok {
+		t.Fatalf("workspace billing must not write custom headers")
+	}
+	if !claudeGatewayPresent(path) || claudeGatewayKey(path) != "orq-key-1" {
+		t.Fatalf("read side disagrees: present=%v key=%q", claudeGatewayPresent(path), claudeGatewayKey(path))
+	}
+
+	changed, err := removeClaudeGateway(path)
+	if err != nil || !changed {
+		t.Fatalf("remove: changed=%v err=%v", changed, err)
+	}
+	env = settingsEnv(t, path)
+	want := map[string]any{"ANTHROPIC_BASE_URL": "https://mine.example", "KEEP": "1", "ENABLE_TOOL_SEARCH": "false"}
+	if len(env) != len(want) {
+		t.Fatalf("restore left %v, want %v", env, want)
+	}
+	for k, v := range want {
+		if env[k] != v {
+			t.Fatalf("restore left %s=%v, want %v", k, env[k], v)
+		}
+	}
+	if _, err := os.Stat(launch.ClaudeSettingsGatewayOwnershipPath(path)); !os.IsNotExist(err) {
+		t.Fatalf("ownership record outlived disconnect: %v", err)
+	}
+	if claudeGatewayPresent(path) {
+		t.Fatal("still reported present after disconnect")
+	}
+}
+
+func TestClaudeGatewaySubscriptionKeepsLoginAndUserHeaders(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	writeSettings(t, path, map[string]any{"env": map[string]any{launch.ClaudeHeadersEnv: "x-team: research"}})
+
+	// Workspace first, then a switch to the subscription: the switch must blank
+	// the token rather than leave the workspace key as the bearer.
+	if _, err := writeClaudeGateway(path, testRouter, "orq-key-1", anthropicModels(), ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := writeClaudeGatewaySubscription(path, testRouter, "orq-key-1", anthropicModels(), ""); err != nil {
+		t.Fatalf("subscription write: %v", err)
+	}
+	env := settingsEnv(t, path)
+	if env["ANTHROPIC_AUTH_TOKEN"] != "" {
+		t.Fatalf("subscription must leave Claude on its own login, token=%v", env["ANTHROPIC_AUTH_TOKEN"])
+	}
+	headers, _ := env[launch.ClaudeHeadersEnv].(string)
+	if headers != "x-team: research\nx-orq-api-key: orq-key-1" {
+		t.Fatalf("headers = %q", headers)
+	}
+	if strings.Count(headers, "orq-key-1") != 1 {
+		t.Fatalf("key written more than once: %q", headers)
+	}
+	if claudeGatewayKey(path) != "orq-key-1" {
+		t.Fatalf("key not readable from header: %q", claudeGatewayKey(path))
+	}
+
+	// And back: the header is released to the user's own value.
+	if _, err := writeClaudeGateway(path, testRouter, "orq-key-1", anthropicModels(), ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := settingsEnv(t, path)[launch.ClaudeHeadersEnv]; got != "x-team: research" {
+		t.Fatalf("switching back left headers %q", got)
+	}
+
+	if _, err := removeClaudeGateway(path); err != nil {
+		t.Fatal(err)
+	}
+	env = settingsEnv(t, path)
+	if env[launch.ClaudeHeadersEnv] != "x-team: research" || len(env) != 1 {
+		t.Fatalf("restore left %v", env)
+	}
+}
+
+func TestClaudeGatewayRefusesEditedKeyAndLeavesItOnDisconnect(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if _, err := writeClaudeGateway(path, testRouter, "orq-key-1", anthropicModels(), ""); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ := readJSONConfig(path)
+	cfg["env"].(map[string]any)["ANTHROPIC_BASE_URL"] = "https://edited.example"
+	if err := writeJSONConfig(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := writeClaudeGateway(path, testRouter, "orq-key-2", anthropicModels(), "")
+	if err == nil || !strings.Contains(err.Error(), "ANTHROPIC_BASE_URL") {
+		t.Fatalf("rewrite over a user edit should refuse, got %v", err)
+	}
+	if _, err := removeClaudeGateway(path); err != nil {
+		t.Fatal(err)
+	}
+	env := settingsEnv(t, path)
+	if env["ANTHROPIC_BASE_URL"] != "https://edited.example" {
+		t.Fatalf("disconnect clobbered the user's edit: %v", env)
+	}
+	if _, ok := env["ANTHROPIC_AUTH_TOKEN"]; ok {
+		t.Fatalf("the unedited token should be removed: %v", env)
+	}
+}
+
+func TestClaudeGatewayConflicts(t *testing.T) {
+	cases := map[string]struct {
+		cfg          map[string]any
+		subscription bool
+		want         string
+	}{
+		"bedrock switch": {map[string]any{"env": map[string]any{"CLAUDE_CODE_USE_BEDROCK": "1"}}, false, "CLAUDE_CODE_USE_BEDROCK"},
+		"api key helper": {map[string]any{"apiKeyHelper": "/bin/key"}, false, "apiKeyHelper"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "settings.json")
+			writeSettings(t, path, tc.cfg)
+			_, err := writeClaudeGatewaySettings(path, testRouter, "k", tc.subscription)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("want an error naming %s, got %v", tc.want, err)
+			}
+			if _, statErr := os.Stat(launch.ClaudeSettingsGatewayOwnershipPath(path)); !os.IsNotExist(statErr) {
+				t.Fatal("a refused write left an ownership record")
+			}
+		})
+	}
+	// The subscription bearer is Claude's own login, so a helper does not compete with it.
+	path := filepath.Join(t.TempDir(), "settings.json")
+	writeSettings(t, path, map[string]any{"apiKeyHelper": "/bin/key"})
+	if _, err := writeClaudeGatewaySettings(path, testRouter, "k", true); err != nil {
+		t.Fatalf("subscription with apiKeyHelper: %v", err)
+	}
+}
+
+func TestClaudeGatewaySubscriptionNeedsAnthropicModels(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	_, err := writeClaudeGatewaySubscription(path, testRouter, "k", []auth.RouterModel{{ModelID: "gpt-5", Provider: "openai"}}, "")
+	if err == nil || !strings.Contains(err.Error(), "anthropic/") {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestClaudeGatewayFollowsSelfHostedBase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if _, err := writeClaudeGateway(path, "https://orq.internal.example/v3/router", "k", anthropicModels(), ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := settingsEnv(t, path)["ANTHROPIC_BASE_URL"]; got != "https://orq.internal.example/v3/anthropic" {
+		t.Fatalf("base = %v", got)
+	}
+}
+
+func TestResolveConnectCaps(t *testing.T) {
+	sel := func(include, exclude []string) *capabilitySelection {
+		s := &capabilitySelection{include: map[string]*bool{}, exclude: map[string]*bool{}}
+		for _, c := range connectCapabilities {
+			in, ex := slices.Contains(include, c), slices.Contains(exclude, c)
+			s.include[c], s.exclude[c] = &in, &ex
+		}
+		return s
+	}
+	cases := []struct {
+		name               string
+		positional         []string
+		include, exclude   []string
+		want               []string
+		explicit, wantsErr bool
+	}{
+		{name: "nothing said", want: connectCapabilities},
+		{name: "only exclusions", exclude: []string{capOtel}, want: []string{capGateway, capSkills, capMCP}, explicit: true},
+		{name: "ticket example", include: []string{capGateway, capMCP}, exclude: []string{capOtel}, want: []string{capGateway, capMCP}, explicit: true},
+		{name: "positional and flag", positional: []string{capSkills}, include: []string{capMCP}, want: []string{capSkills, capMCP}, explicit: true},
+		{name: "both ways", include: []string{capOtel}, exclude: []string{capOtel}, wantsErr: true},
+		{name: "positional excluded", positional: []string{capMCP}, exclude: []string{capMCP}, wantsErr: true},
+		{name: "everything excluded", exclude: connectCapabilities, wantsErr: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, explicit, err := resolveConnectCaps(tc.positional, sel(tc.include, tc.exclude))
+			if tc.wantsErr {
+				if err == nil {
+					t.Fatalf("want an error, got %v", got)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(got, tc.want) || explicit != tc.explicit {
+				t.Fatalf("got %v explicit=%v, want %v explicit=%v", got, explicit, tc.want, tc.explicit)
+			}
+		})
+	}
+}
+
+func TestConnectMenuLeavesClaudeGatewayUntickedAndAsksWhoPays(t *testing.T) {
+	var offered, ticked []string
+	opts := &setupOptions{
+		pickCapsFn: func(_ string, options, defaults []string) ([]string, error) {
+			offered, ticked = options, defaults
+			return []string{capabilityLabels()[capGateway], capabilityLabels()[capMCP]}, nil
+		},
+		chooseFn: func(_ string, options []string) int { return 1 },
+	}
+	caps, err := promptConnectCapabilities(newReporter(true), opts, []string{"claude"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	labels := capabilityLabels()
+	if !slices.Contains(offered, labels[capGateway]) {
+		t.Fatalf("claude's gateway should be offered: %v", offered)
+	}
+	if slices.Contains(ticked, labels[capGateway]) || !slices.Contains(ticked, labels[capMCP]) {
+		t.Fatalf("defaults = %v: gateway must start unticked for claude, the rest ticked", ticked)
+	}
+	if !slices.Equal(caps, []string{capGateway, capMCP}) || !opts.gatewayExplicit || !opts.subscription {
+		t.Fatalf("caps=%v explicit=%v subscription=%v", caps, opts.gatewayExplicit, opts.subscription)
+	}
+}
+
+func TestConnectMenuTicksGatewayForProviderAgents(t *testing.T) {
+	var ticked []string
+	opts := &setupOptions{pickCapsFn: func(_ string, _, defaults []string) ([]string, error) {
+		ticked = defaults
+		return nil, nil
+	}}
+	if _, err := promptConnectCapabilities(newReporter(true), opts, []string{"claude", "opencode"}); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(ticked, capabilityLabels()[capGateway]) {
+		t.Fatalf("with a non-opt-in agent selected the gateway should start ticked: %v", ticked)
+	}
+}
+
+// With codex in the set the gateway box starts ticked, so it cannot be Claude's
+// opt-in: Claude gets its own question, and a no leaves Claude out of both the
+// wire and the billing question.
+func TestConnectMenuAsksSeparatelyAboutClaudeInAMixedSet(t *testing.T) {
+	var asked []string
+	var billing []string
+	opts := &setupOptions{
+		agentsChosen: true,
+		pickCapsFn: func(_ string, _, defaults []string) ([]string, error) {
+			return defaults, nil // just press enter
+		},
+		confirmFn: func(message string, def bool) bool {
+			asked = append(asked, message)
+			if def {
+				t.Errorf("the Claude question must default to no: %q", message)
+			}
+			return false
+		},
+		chooseFn: func(_ string, options []string) int {
+			billing = options
+			return 0
+		},
+	}
+	caps, err := promptConnectCapabilities(newReporter(true), opts, []string{"claude", "codex"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasCap(caps, capGateway) || len(asked) != 1 || !strings.Contains(asked[0], "Claude Code") {
+		t.Fatalf("caps=%v asked=%v", caps, asked)
+	}
+	claude, _ := lookupAgent("claude")
+	codex, _ := lookupAgent("codex")
+	if !gatewayOptedOut(claude, opts) || gatewayOptedOut(codex, opts) {
+		t.Fatalf("after a no, claude must be skipped and codex wired")
+	}
+	if len(billing) == 0 || strings.Contains(strings.Join(billing, " "), "Claude") {
+		t.Fatalf("billing question should only name ChatGPT now: %v", billing)
+	}
+}
