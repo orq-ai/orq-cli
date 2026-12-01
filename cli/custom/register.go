@@ -1037,14 +1037,20 @@ func widenServerUse(root *cobra.Command) {
 	}
 }
 
-// spanAnnotationRenames maps the generated names of the two span annotation
-// operations to the names that say what they do. The schema gives them no CLI
-// name, so bartolo falls back to the HTTP verb and `orq traces create` reads as
-// creating a trace. Like renamePreviewModelsList, this belongs in openapi.yaml,
-// which the publish job overwrites here.
+// spanAnnotationRenames maps the schema's names for the two span annotation
+// operations to names that say what they do: `orq traces create` reads as
+// creating a trace. The schema sets the old names on purpose (x-cli-name in
+// orquesta-web's traces.proto), so the lasting fix is there; openapi.yaml here
+// is overwritten by the publish job, as with renamePreviewModelsList.
 var spanAnnotationRenames = []struct{ old, name string }{
 	{"create", "annotate"},
 	{"delete", "remove-annotation"},
+}
+
+// isSpanAnnotation guards the rename: the schema may one day add a real trace
+// create or delete, and that one must keep its name.
+func isSpanAnnotation(c *cobra.Command) bool {
+	return strings.Contains(c.Use, "span-id") && strings.Contains(strings.ToLower(c.Short), "annotat")
 }
 
 func renameSpanAnnotationCommands(root *cobra.Command) {
@@ -1053,20 +1059,23 @@ func renameSpanAnnotationCommands(root *cobra.Command) {
 		return
 	}
 	for _, r := range spanAnnotationRenames {
-		c := childCommand(traces, r.old)
-		// Only the span operations: the schema may one day add a real trace
-		// create or delete, and that one must keep its name.
-		if c == nil || !strings.Contains(c.Use, "span-id") || !strings.Contains(strings.ToLower(c.Short), "annotat") {
-			continue
+		c := childCommand(traces, r.name)
+		if c == nil {
+			if c = childCommand(traces, r.old); c == nil || !isSpanAnnotation(c) {
+				continue
+			}
+			c.Use = r.name + strings.TrimPrefix(c.Use, r.old)
+			c.Example = strings.ReplaceAll(c.Example, " "+r.old+" ", " "+r.name+" ")
+			// Cobra caches the sorted child order, so a rename alone leaves the
+			// command in its old sort position.
+			traces.RemoveCommand(c)
+			traces.AddCommand(c)
 		}
-		args := strings.TrimPrefix(c.Use, r.old)
-		c.Use = r.name + args
-		c.Example = strings.ReplaceAll(c.Example, " "+r.old+" ", " "+r.name+" ")
-		// Cobra caches the sorted child order, so a rename alone leaves the
-		// command in its old sort position.
-		traces.RemoveCommand(c)
-		traces.AddCommand(c)
-		traces.AddCommand(deprecatedSpanAnnotationCommand(c, r.old, args))
+		// Once the schema ships the new name itself, the command arrives already
+		// renamed. The old name must still run for its deprecation release.
+		if isSpanAnnotation(c) && childCommand(traces, r.old) == nil {
+			traces.AddCommand(deprecatedSpanAnnotationCommand(c, r.old, strings.TrimPrefix(c.Use, r.name)))
+		}
 	}
 }
 

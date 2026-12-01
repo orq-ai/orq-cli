@@ -231,6 +231,32 @@ func TestSpanAnnotationCommandsAreRenamedAndOldNamesStillRun(t *testing.T) {
 	}
 }
 
+// When the schema ships the new names itself, the commands arrive already
+// renamed. The old names must still be added, or they vanish with no warning.
+func TestSpanAnnotationOldNamesSurviveASchemaRename(t *testing.T) {
+	traces := &cobra.Command{Use: "traces"}
+	annotate := &cobra.Command{Use: "annotate trace-id span-id", Short: "Annotate a span", RunE: func(*cobra.Command, []string) error { return nil }}
+	unrelated := &cobra.Command{Use: "delete trace-id", Short: "Delete a trace", RunE: func(*cobra.Command, []string) error { return nil }}
+	traces.AddCommand(annotate, unrelated)
+	root := &cobra.Command{Use: "orq"}
+	root.AddCommand(traces)
+
+	renameSpanAnnotationCommands(root)
+
+	if annotate.Use != "annotate trace-id span-id" || annotate.Hidden {
+		t.Errorf("the schema's own annotate was changed: Use=%q Hidden=%v", annotate.Use, annotate.Hidden)
+	}
+	old := childCommand(traces, "create")
+	if old == nil || !old.Hidden || old.Use != "create trace-id span-id" {
+		t.Fatalf("traces create = %+v; want a hidden command under the old name", old)
+	}
+	// A real trace delete is not a span annotation command: it keeps its name
+	// and gets no remove-annotation twin.
+	if unrelated.Use != "delete trace-id" || unrelated.Hidden || childCommand(traces, "remove-annotation") != nil {
+		t.Errorf("a trace-level delete was touched: Use=%q Hidden=%v", unrelated.Use, unrelated.Hidden)
+	}
+}
+
 // headings returns the group headings of the root help screen, in print order.
 func headings(root *cobra.Command) []string {
 	var out []string
