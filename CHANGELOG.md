@@ -120,6 +120,13 @@ controls on surface changes, whichever side they originate from.
 
 ## Unreleased
 
+- **Fixed:** `orq sessions list` and `orq sessions get-count` no longer fail
+  with `filters: value is required` when run without `--filters`. They now
+  send an empty filter, which matches every thread. A body piped in or read
+  with `--from-file` is sent as given.
+- **Changed:** `orq sessions --help` now says the group is trace threads and
+  points to `orq auth sessions` for the logins saved on this machine.
+
 ## [12.15.0](https://github.com/orq-ai/orq-cli/releases/tag/v12.15.0) — 2026-12-01
 
 - **Changed:** `orq traces create` is now `orq traces annotate` and
