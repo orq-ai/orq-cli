@@ -148,6 +148,9 @@ controls on surface changes, whichever side they originate from.
   `orq connect` wrote into Claude's `settings.json` overrides its own choice.
   Claude applies that file over the environment launch passes in, so
   `--no-gateway` or a different billing mode would otherwise do nothing, silently.
+
+## [12.15.1](https://github.com/orq-ai/orq-cli/releases/tag/v12.15.1) — 2026-12-01
+
 - **Fixed:** `orq sessions list` and `orq sessions get-count` no longer fail
   with `filters: value is required` when run without `--filters`. They now
   send an empty filter, which matches every thread. A body piped in or read
