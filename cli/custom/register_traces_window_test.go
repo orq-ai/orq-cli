@@ -2,6 +2,7 @@ package custom
 
 import (
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/spf13/cobra"
@@ -146,5 +147,56 @@ func TestBodyFromFlagsOnlyDefersOnAnUnreadableStdin(t *testing.T) {
 
 	if bodyFromFlagsOnly(search) {
 		t.Fatal("bodyFromFlagsOnly() = true on a stdin it could not stat, want false")
+	}
+}
+
+// Hard-coded paths again: a generated rename must fail here, not silently
+// bring back the "filters: value is required" 400.
+func TestEveryFilteredSessionCommandExists(t *testing.T) {
+	root := buildRoot(t)
+	for _, path := range filteredSessionCommands {
+		cmd := root
+		for _, name := range path {
+			if cmd = childCommand(cmd, name); cmd == nil {
+				t.Fatalf("%v: no such command", path)
+			}
+		}
+		if cmd.Flags().Lookup("filters") == nil {
+			t.Errorf("%v: no --filters flag", path)
+		}
+	}
+}
+
+func TestSessionsListDefaultsToEmptyFilters(t *testing.T) {
+	var filters string
+	list := &cobra.Command{Use: "list", RunE: func(cmd *cobra.Command, args []string) error {
+		filters, _ = cmd.Flags().GetString("filters")
+		return nil
+	}}
+	list.Flags().String("filters", "", "")
+	sessions := &cobra.Command{Use: "sessions"}
+	sessions.AddCommand(list)
+	root := &cobra.Command{Use: "orq"}
+	root.AddCommand(sessions)
+	applySessionDefaults(root)
+
+	terminal, err := os.OpenFile(os.DevNull, os.O_RDONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer terminal.Close()
+	previous := os.Stdin
+	os.Stdin = terminal
+	t.Cleanup(func() { os.Stdin = previous })
+
+	root.SetArgs([]string{"sessions", "list"})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if filters != "{}" {
+		t.Errorf("filters = %q, want {}", filters)
+	}
+	if !strings.Contains(sessions.Long, "orq auth sessions") {
+		t.Errorf("sessions help does not point at orq auth sessions: %q", sessions.Long)
 	}
 }
