@@ -2469,11 +2469,43 @@
           "type": "bool"
         },
         {
+          "name": "gateway",
+          "type": "bool"
+        },
+        {
           "name": "global",
           "type": "bool"
         },
         {
           "name": "local",
+          "type": "bool"
+        },
+        {
+          "name": "mcp",
+          "type": "bool"
+        },
+        {
+          "name": "no-gateway",
+          "type": "bool"
+        },
+        {
+          "name": "no-mcp",
+          "type": "bool"
+        },
+        {
+          "name": "no-otel",
+          "type": "bool"
+        },
+        {
+          "name": "no-skills",
+          "type": "bool"
+        },
+        {
+          "name": "otel",
+          "type": "bool"
+        },
+        {
+          "name": "skills",
           "type": "bool"
         },
         {

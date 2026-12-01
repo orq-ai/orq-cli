@@ -51,7 +51,17 @@ type setupOptions struct {
 	agents        []string
 	caps          []string
 	noGateway     bool
-	// subscription is --subscription: wire codex to keep its own ChatGPT login so model calls run on the user's subscription.
+	// gatewayExplicit marks a run whose gateway capability the user chose, by
+	// name, flag or menu tick, rather than one that came with the defaults.
+	// Only then does an opt-in agent (claude) get its gateway wired.
+	gatewayExplicit bool
+	// agentsChosen marks agents the user named or picked, as opposed to every
+	// detected agent a --yes run takes. Opt-in agents need both.
+	agentsChosen bool
+	// optInGatewayDeclined is a "no" to routing an opt-in agent picked
+	// alongside provider agents in the menu.
+	optInGatewayDeclined bool
+	// subscription is --subscription: the agent keeps its own subscription login (ChatGPT for codex, Claude for claude) so model calls run on the user's subscription.
 	subscription bool
 	noInput      bool
 	// unattended is an explicit --no-input/ORQ_NO_INPUT, as opposed to the
@@ -87,6 +97,10 @@ type setupOptions struct {
 	// onConnectSuccess runs setup persistence after a real connect completes,
 	// before connect emits its machine-readable success result.
 	onConnectSuccess func(*reporter) error
+	// capSel is connect's --gateway/--no-gateway family; nil on every other entry point.
+	capSel *capabilitySelection
+	// pickCapsFn overrides the capability multi-select, for tests.
+	pickCapsFn func(message string, options, defaults []string) ([]string, error)
 	// skillsInstalled records actual links written during this connect call;
 	// a target directory alone does not mean a foreign conflict was replaced.
 	skillsInstalled bool
@@ -310,7 +324,7 @@ left exported in your shell because setup writes persistent configuration.`),
 	// non-interactive run — install.sh, CI — names a scope at all.
 	addScopeFlags(f, &opts)
 	f.BoolVar(&opts.noProject, "no-project", false, "Skip the project step and leave the session unscoped")
-	f.BoolVar(&opts.subscription, "subscription", false, "Wire codex to bill model calls to your ChatGPT subscription through orq (openai/ models only); claude uses it via orq launch")
+	f.BoolVar(&opts.subscription, "subscription", false, subscriptionFlagHelp)
 	return cmd
 }
 
@@ -1735,11 +1749,13 @@ func instrumentAgents(rep *reporter, client *auth.Client, state *authState, opts
 		}
 		res := agentResult{Agent: id, Skills: skillDirs[id]}
 
-		if spec.writeProvider == nil {
-			// claude routes through env only, so saying nothing would read as a
-			// successful wire that never happened.
+		switch {
+		case spec.writeProvider == nil:
+			// Saying nothing would read as a successful wire that never happened.
 			rep.info("%-8s no gateway provider config for this agent — nothing to configure", id)
-		} else {
+		case gatewayOptedOut(spec, opts):
+			rep.info("%s", gatewayOptInNote(id))
+		default:
 			writeAgentProvider(rep, client, state, opts, spec, &res)
 		}
 
@@ -1840,8 +1856,8 @@ func writeAgentProvider(rep *reporter, client *auth.Client, state *authState, op
 			// An empty defaultModel is fine: codex omits the model key, kimi omits default_model.
 			writeProvider := spec.writeProvider
 			if opts.subscription {
-				if spec.writeChatGPTProvider != nil {
-					writeProvider = spec.writeChatGPTProvider
+				if spec.writeSubscriptionProvider != nil {
+					writeProvider = spec.writeSubscriptionProvider
 				} else {
 					rep.warn("%-8s provider  --subscription is not supported for this agent yet; its usage bills to the workspace", id)
 				}
@@ -1984,48 +2000,18 @@ func defaultCapabilities() []string {
 // resolveCapabilities decides what this run connects. An explicit --capability
 // flag wins, a non-interactive run (or --yes) takes the defaults, and an
 // interactive one asks.
-func resolveCapabilities(rep *reporter, opts *setupOptions) ([]string, error) {
+func resolveCapabilities(rep *reporter, opts *setupOptions, agents []string) ([]string, error) {
 	if len(opts.caps) > 0 {
 		// Validated at the entry point (runSetup), against the same grammar
 		// `orq connect` enforces.
+		opts.gatewayExplicit = hasCap(opts.caps, capGateway) || opts.subscription
 		return opts.caps, nil
 	}
 	if opts.noInput || opts.yes {
+		opts.gatewayExplicit = opts.subscription
 		return defaultCapabilities(), nil
 	}
-	return promptForCapabilities(rep)
-}
-
-// promptForCapabilities is the multi-select, modeled on promptForAgents so the
-// two questions in one wizard behave the same way.
-func promptForCapabilities(rep *reporter) ([]string, error) {
-	options := availableCapabilities()
-	labels := capabilityLabels()
-	byOption := map[string]string{}
-	display := make([]string, 0, len(options))
-	for _, c := range options {
-		label := labels[c]
-		display = append(display, label)
-		byOption[label] = c
-	}
-	defaults := make([]string, 0, len(display))
-	for _, c := range defaultCapabilities() {
-		defaults = append(defaults, labels[c])
-	}
-
-	var chosen []string
-	if err := survey.AskOne(&survey.MultiSelect{
-		Message: "What should orq connect?",
-		Options: display,
-		Default: defaults,
-	}, &chosen, promptStdio()); err != nil {
-		return nil, err
-	}
-	caps := make([]string, 0, len(chosen))
-	for _, label := range chosen {
-		caps = append(caps, byOption[label])
-	}
-	return caps, nil
+	return promptConnectCapabilities(rep, opts, agents)
 }
 
 // capabilityLabels is the one-line description the picker shows per capability.
@@ -2520,3 +2506,5 @@ const labelWidth = 11
 func padLabel(s string) string {
 	return paint(ansiDim, pad(s, labelWidth))
 }
+
+const subscriptionFlagHelp = "Bill routed model calls to your own subscription instead of the workspace: codex keeps its ChatGPT login (openai/ models), claude its Claude login (anthropic/ models). Implies the gateway"

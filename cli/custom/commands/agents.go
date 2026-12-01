@@ -46,12 +46,17 @@ type agentSpec struct {
 	providerConfig func(global bool) (string, error)
 	// writeProvider registers the provider and its models, returning how many models it listed.
 	writeProvider func(path, routerURL, apiKey string, models []auth.RouterModel, defaultModel string) (int, error)
-	// writeChatGPTProvider is writeProvider for --chatgpt: the agent keeps its own ChatGPT login as the model credential.
-	writeChatGPTProvider func(path, routerURL, apiKey string, models []auth.RouterModel, defaultModel string) (int, error)
+	// writeSubscriptionProvider is writeProvider for --subscription: the agent keeps its own subscription login (ChatGPT, Claude) as the model credential.
+	writeSubscriptionProvider func(path, routerURL, apiKey string, models []auth.RouterModel, defaultModel string) (int, error)
 	// providerPresent is the read-side pair of writeProvider, in that agent's own format; required whenever writeProvider is set.
 	providerPresent func(path string) bool
 	// removeProvider is writeProvider's inverse; required whenever the writer is set.
 	removeProvider func(path string) (bool, error)
+	// gatewayOptIn keeps the gateway off this agent unless the run asked for it
+	// by name, flag or menu tick. Claude's route lives in the settings every
+	// session reads, so a default that wired it would move the user's own
+	// Claude billing to the workspace without them choosing that.
+	gatewayOptIn bool
 	// providerEmbedsKey marks a provider config holding the credential literally rather than referencing ORQ_API_KEY.
 	providerEmbedsKey bool
 	// providerKey reads back the embedded credential. A literal copy cannot follow
@@ -104,8 +109,17 @@ func agentRegistry() []agentSpec {
 			mcpPresent: jsonProviderPresentAt("mcpServers", launch.MCPServerName),
 			removeMCP:  func(p string) (bool, error) { return removeJSONKeys(p, "mcpServers", launch.MCPServerName) },
 			mcpLogin:   "run /mcp in Claude Code, or 'claude mcp login " + launch.MCPServerName + "'",
-			otelConfig: claudeSettingsPath(),
-			writeOtel:  writeClaudeNativeOtel,
+			// The gateway writes the env `orq launch claude` sets per session into settings.json.
+			providerConfig:            claudeSettingsPath(),
+			writeProvider:             writeClaudeGateway,
+			writeSubscriptionProvider: writeClaudeGatewaySubscription,
+			providerPresent:           claudeGatewayPresent,
+			removeProvider:            removeClaudeGateway,
+			providerEmbedsKey:         true,
+			providerKey:               claudeGatewayKey,
+			gatewayOptIn:              true,
+			otelConfig:                claudeSettingsPath(),
+			writeOtel:                 writeClaudeNativeOtel,
 			otelPresent: func(path string) (bool, error) {
 				return claudeNativeOtelState(path, launch.OTLPEndpoint(launch.APIBaseFor(os.Getenv)))
 			},
@@ -115,12 +129,12 @@ func agentRegistry() []agentSpec {
 			ID:    "codex",
 			Label: "Codex",
 			// Same resolution the writers use, or a CODEX_HOME machine is never offered codex.
-			detect:               detectPath(codexPath("")),
-			providerConfig:       codexPath(codexProfileName + ".config.toml"),
-			writeProvider:        writeCodexProviderTOML,
-			writeChatGPTProvider: writeCodexChatGPTProviderTOML,
-			removeProvider:       removeCodexProfile,
-			providerPresent:      tomlTablePresent("model_providers." + launch.CodexProvider),
+			detect:                    detectPath(codexPath("")),
+			providerConfig:            codexPath(codexProfileName + ".config.toml"),
+			writeProvider:             writeCodexProviderTOML,
+			writeSubscriptionProvider: writeCodexChatGPTProviderTOML,
+			removeProvider:            removeCodexProfile,
+			providerPresent:           tomlTablePresent("model_providers." + launch.CodexProvider),
 			// The base config.toml, not the orq.config.toml profile: MCP servers are
 			// not profile-scoped in codex, and writeCodexProviderTOML owns the
 			// profile file outright and rewrites it wholesale, so an entry placed
@@ -285,16 +299,9 @@ func projectOrGlobalPath(projectRel, globalRel string) func(bool) (string, error
 // $CLAUDE_CONFIG_DIR when set, ~/.claude otherwise, the same order Claude
 // resolves it. Native telemetry is machine-wide, with no project-level write.
 func claudeSettingsPath() func(bool) (string, error) {
-	return func(bool) (string, error) {
-		if dir := strings.TrimSpace(os.Getenv("CLAUDE_CONFIG_DIR")); dir != "" {
-			return filepath.Join(dir, "settings.json"), nil
-		}
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
-		}
-		return filepath.Join(home, ".claude", "settings.json"), nil
-	}
+	// One rule with launch, which reads the same file to warn about a
+	// persistent gateway overriding a session.
+	return func(bool) (string, error) { return launch.ClaudeSettingsPath(os.Getenv) }
 }
 
 var claudeOtelSettings = map[string]string{
@@ -1425,6 +1432,11 @@ func codingAgentChecks(activeWorkspace string) []doctorCheck {
 		if wired {
 			fullyWired++
 			wiredIDs = append(wiredIDs, spec.ID)
+		}
+		if !wired && spec.gatewayOptIn {
+			// Not routing an opt-in agent is a fine end state, not a to-do.
+			detected--
+			continue
 		}
 		switch {
 		case !wired:

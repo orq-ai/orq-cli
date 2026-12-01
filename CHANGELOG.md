@@ -120,6 +120,35 @@ controls on surface changes, whichever side they originate from.
 
 ## Unreleased
 
+- **Added:** `orq connect claude gateway` routes Claude Code through the orq AI
+  Gateway persistently (RES-1988). It writes the variables `orq launch claude`
+  sets for one session into the `env` block of `~/.claude/settings.json` (or
+  `$CLAUDE_CONFIG_DIR/settings.json`). With `--subscription`, Claude keeps its
+  own login and its subscription pays for `anthropic/` models, and the orq key
+  goes in an `x-orq-api-key` header. Without it, the API key's workspace pays.
+  The values it replaces are recorded in `settings.json.orq-gateway.json`, and
+  `orq disconnect claude gateway` restores them. `--status`, `doctor` and
+  `-o json` report the wiring. Claude's gateway is opt-in: a bare or `--yes`
+  run never wires it, only one that names Claude and asks for the gateway does.
+- **Added:** `orq connect` takes a flag pair per capability: `--gateway`,
+  `--otel`, `--skills`, `--mcp`, and `--no-gateway`, `--no-otel`, `--no-skills`,
+  `--no-mcp`. Named capabilities are the whole set. With none named, every
+  capability is, minus the `--no-` ones. For example:
+  `orq connect claude --gateway --subscription --no-otel --mcp`.
+  `--subscription` now implies the gateway.
+- **Changed:** an interactive `orq connect` that names no capability shows a
+  menu of the capabilities the selected agents can receive, instead of wiring
+  all of them. When the gateway is ticked for claude or codex, it also asks
+  whether the workspace or your own subscription pays. When Claude Code is
+  picked alongside other agents, the ticked gateway does not cover it: Claude
+  gets its own question, which defaults to no. `--yes`, `--no-input`,
+  `--dry-run`, `-o json` and any named capability skip the menu, so scripts are
+  unaffected. `orq setup` uses the same menu.
+- **Changed:** `orq launch claude` warns when a gateway route that
+  `orq connect` wrote into Claude's `settings.json` overrides its own choice.
+  Claude applies that file over the environment launch passes in, so
+  `--no-gateway` or a different billing mode would otherwise do nothing, silently.
+
 ## [12.15.3](https://github.com/orq-ai/orq-cli/releases/tag/v12.15.3) — 2026-12-01
 
 - **Changed:** the embedded orq skills move to assistant-plugins v5.3.0 (was v5.0.0), with orq-trace 0.6.1. Added: `orq-build-benchmark`, `orq-grade-skill`, `orq-trace-format`.
