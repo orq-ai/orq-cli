@@ -48,7 +48,7 @@ func (r Runner) Run(ctx context.Context, hook string, args []string) {
 }
 
 func (r Runner) postCommit(ctx context.Context, gitDir string) {
-	threads := readActiveThreads(gitDir, time.Now())
+	threads := threadsToLink(gitDir, time.Now(), os.Getenv)
 	if len(threads) == 0 {
 		return
 	}
@@ -60,7 +60,7 @@ func (r Runner) postCommit(ctx context.Context, gitDir string) {
 }
 
 func (r Runner) preMergeCommit(ctx context.Context, gitDir string) {
-	if len(readActiveThreads(gitDir, time.Now())) == 0 {
+	if len(threadsToLink(gitDir, time.Now(), os.Getenv)) == 0 {
 		return
 	}
 	firstParent, err := gitOutput(ctx, "", "rev-parse", "HEAD")
@@ -89,7 +89,7 @@ func (r Runner) postMerge(ctx context.Context, gitDir string) {
 	if json.Unmarshal(data, &marker) != nil || marker.Remote {
 		return
 	}
-	threads := readActiveThreads(gitDir, time.Now())
+	threads := threadsToLink(gitDir, time.Now(), os.Getenv)
 	if len(threads) == 0 {
 		return
 	}
