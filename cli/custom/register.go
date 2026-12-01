@@ -816,6 +816,7 @@ func registerCommands(root *cobra.Command, traceAPI commands.TraceAPI) {
 	commands.HumanizeBuiltins(root)
 	attachTracesThread(root, traceAPI)
 	applyDefaultTimeWindow(root)
+	applySessionDefaults(root)
 	root.AddCommand(commands.NewManPagesCommand())
 	root.AddCommand(commands.NewLaunchCommand())
 	root.AddCommand(commands.NewOrqiCommand())
@@ -1348,32 +1349,62 @@ var timeWindowedCommands = [][]string{
 // named always wins.
 func applyDefaultTimeWindow(root *cobra.Command) {
 	for _, path := range timeWindowedCommands {
-		cmd := root
-		for _, name := range path {
-			cmd = childCommand(cmd, name)
-			if cmd == nil {
-				break
-			}
+		defaultBodyFlags(root, path, map[string]string{"from": defaultTimeWindow, "to": "now"},
+			"With no `from`/`to`, the window is the last 7 days. "+
+				"A body piped in or read with --from-file is sent as given.")
+	}
+}
+
+// filteredSessionCommands take a required `filters` object the API rejects
+// when absent, though an empty one means "no filter".
+var filteredSessionCommands = [][]string{
+	{"sessions", "list"},
+	{"sessions", "get-count"},
+}
+
+// applySessionDefaults sends `filters: {}` when none is given, and points
+// anyone looking for their logins at `orq auth sessions`: the top-level
+// `sessions` group is trace threads, which the shared name hides.
+func applySessionDefaults(root *cobra.Command) {
+	for _, path := range filteredSessionCommands {
+		defaultBodyFlags(root, path, map[string]string{"filters": "{}"},
+			"With no `filters`, every thread matches. "+
+				"A body piped in or read with --from-file is sent as given.")
+	}
+	if sessions := childCommand(root, "sessions"); sessions != nil {
+		sessions.Short = "Trace threads (saved logins: orq auth sessions)"
+		sessions.Long = "Trace threads: conversations grouped from your workspace's traces.\n\n" +
+			"Looking for the logins saved on this machine? Run `orq auth sessions`."
+	}
+}
+
+// defaultBodyFlags sets the named body flags on the command at path when the
+// user left them unset. Only when the body is being built from flags: a body
+// piped in or read with --from-file is sent as given.
+func defaultBodyFlags(root *cobra.Command, path []string, values map[string]string, note string) {
+	cmd := root
+	for _, name := range path {
+		if cmd = childCommand(cmd, name); cmd == nil {
+			return
 		}
-		if cmd == nil || cmd.RunE == nil {
-			continue
-		}
-		cmd.Long += "\n\nWith no `from`/`to`, the window is the last 7 days. " +
-			"A body piped in or read with --from-file is sent as given."
-		run := cmd.RunE
-		cmd.RunE = func(cmd *cobra.Command, args []string) error {
-			if !bodyFromFlagsOnly(cmd) {
-				return run(cmd, args)
-			}
-			for name, value := range map[string]string{"from": defaultTimeWindow, "to": "now"} {
-				if f := cmd.Flags().Lookup(name); f != nil && !f.Changed {
-					if err := cmd.Flags().Set(name, value); err != nil {
-						return err
-					}
-				}
-			}
+	}
+	if cmd.RunE == nil {
+		return
+	}
+	cmd.Long += "\n\n" + note
+	run := cmd.RunE
+	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		if !bodyFromFlagsOnly(cmd) {
 			return run(cmd, args)
 		}
+		for name, value := range values {
+			if f := cmd.Flags().Lookup(name); f != nil && !f.Changed {
+				if err := cmd.Flags().Set(name, value); err != nil {
+					return err
+				}
+			}
+		}
+		return run(cmd, args)
 	}
 }
 

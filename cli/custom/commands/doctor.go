@@ -764,29 +764,44 @@ func gatewayKeyExpiryCheck(now time.Time) (doctorCheck, bool) {
 	return check, true
 }
 
+// reasonNeedsReadPermission is the API's reason for refusing a route to a
+// credential that lacks read access (orquesta-web message id
+// authz.not_authorized_requires_read_permission).
+const reasonNeedsReadPermission = "AUTHZ_NOT_AUTHORIZED_REQUIRES_READ_PERMISSION"
+
 // gatewayKeyServerCheck verifies the gateway key against the server with one
 // authenticated call, on top of the expiry countdown. A key revoked or disabled
 // before its recorded expiry passes the date check but still 401s at runtime, so
 // wired agents fail; only the server can tell a live key from a dead one. 401 is
-// a dead key (see auth.Unauthorized); any other error is an inconclusive warning,
-// not a verdict on the key.
+// a dead key (see auth.Unauthorized). A 403 with the API's read-permission
+// reason is a live key the route does not serve: an invocation-only or
+// project-scoped gateway key has no workspace read permission, and the API only
+// gives that reason after it has authenticated the key. Any other 403 may come
+// from a proxy or firewall that never showed the key to the API, so it is a
+// warning like every other error: inconclusive, not a verdict on the key.
 func gatewayKeyServerCheck(client *auth.Client, inspect auth.SessionInspectResult) (doctorCheck, bool) {
 	if inspect.Status != auth.StatusOK || inspect.Session == nil || inspect.Session.GatewayKey == "" {
 		return doctorCheck{}, false
 	}
 	check := doctorCheck{ID: "gateway_key_valid", AlwaysShow: true}
-	if _, err := client.KeyWorkspace(inspect.Session.GatewayKey); err != nil {
-		if auth.Unauthorized(err) {
-			check.Status = "fail"
-			check.Message = "The gateway key was revoked or disabled on the server — wired agents will fail with 401. Run 'orq setup' to replace it, then 'orq connect' to rewire"
-			return check, true
-		}
+	_, err := client.KeyWorkspace(inspect.Session.GatewayKey)
+	switch {
+	case err == nil:
+		check.Status = "pass"
+		check.Message = "The gateway key is accepted by the server"
+	case auth.Unauthorized(err):
+		check.Status = "fail"
+		check.Message = "The gateway key was revoked or disabled on the server — wired agents will fail with 401. Run 'orq setup' to replace it, then 'orq connect' to rewire"
+	case auth.Forbidden(err) && auth.Reason(err) == reasonNeedsReadPermission:
+		check.Status = "pass"
+		check.Message = "The gateway key is accepted by the server (it has no workspace read permission, so only its validity was checked)"
+	default:
+		// The first line is the server's message; the lines after it are the
+		// raw error body, which nobody can act on from a doctor row.
+		summary, _, _ := strings.Cut(err.Error(), "\n")
 		check.Status = "warn"
-		check.Message = fmt.Sprintf("Could not verify the gateway key against the server: %v", err)
-		return check, true
+		check.Message = "Could not verify the gateway key against the server: " + summary
 	}
-	check.Status = "pass"
-	check.Message = "The gateway key is accepted by the server"
 	return check, true
 }
 

@@ -429,6 +429,7 @@ func withRefreshTokenRemedy(err error, server string) error {
 	return &APIError{
 		Status: apiErr.Status,
 		Msg:    apiErr.Msg + fmt.Sprintf("\nYour login for %s has expired or was revoked — run 'orq auth login'.", where),
+		Reason: apiErr.Reason,
 	}
 }
 
@@ -940,6 +941,10 @@ func (c *Client) Login(ctx context.Context, workspaceKey, clientName string) (*S
 type APIError struct {
 	Status int
 	Msg    string
+	// Reason is the API's machine-readable reason, such as
+	// AUTHZ_NOT_AUTHORIZED_REQUIRES_READ_PERMISSION. Empty when the body carried
+	// none, which is how a proxy's or firewall's answer looks.
+	Reason string
 }
 
 func (e *APIError) Error() string { return e.Msg }
@@ -1008,6 +1013,45 @@ func Forbidden(err error) bool {
 	return errors.As(err, &apiErr) && apiErr.Status == http.StatusForbidden
 }
 
+// Reason returns the API's machine-readable reason for err, or "" when err is
+// not an API error or its body named none. A status alone cannot tell the API
+// refusing a credential from a proxy in front of it answering with the same code.
+func Reason(err error) string {
+	var apiErr *APIError
+	if errors.As(err, &apiErr) {
+		return apiErr.Reason
+	}
+	return ""
+}
+
+// apiErrorReason reads details.reason from an error body. The API sends details
+// as a list of entries (the gRPC error shape) or as one object.
+func apiErrorReason(raw []byte) string {
+	var body struct {
+		Details json.RawMessage `json:"details"`
+	}
+	if json.Unmarshal(raw, &body) != nil || len(body.Details) == 0 {
+		return ""
+	}
+	type entry struct {
+		Reason string `json:"reason"`
+	}
+	var list []entry
+	if json.Unmarshal(body.Details, &list) == nil {
+		for _, e := range list {
+			if e.Reason != "" {
+				return e.Reason
+			}
+		}
+		return ""
+	}
+	var one entry
+	if json.Unmarshal(body.Details, &one) == nil {
+		return one.Reason
+	}
+	return ""
+}
+
 // NotFound reports whether err is the API saying the resource is not in this workspace.
 func NotFound(err error) bool {
 	var apiErr *APIError
@@ -1038,7 +1082,7 @@ func (c *Client) jsonRequest(method, url, bearer string, body any, out any) erro
 	defer res.Body.Close()
 	raw, _ := io.ReadAll(res.Body)
 	if res.StatusCode >= 400 {
-		return &APIError{Status: res.StatusCode, Msg: DescribeAPIError(res.StatusCode, raw)}
+		return &APIError{Status: res.StatusCode, Msg: DescribeAPIError(res.StatusCode, raw), Reason: apiErrorReason(raw)}
 	}
 	if out != nil && len(raw) > 0 {
 		if err := json.Unmarshal(raw, out); err != nil {
