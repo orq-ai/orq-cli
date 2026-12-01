@@ -11096,6 +11096,32 @@
       ]
     },
     {
+      "path": "orq traces annotate",
+      "use": "annotate trace-id span-id",
+      "flags": [
+        {
+          "name": "annotations",
+          "type": "string"
+        },
+        {
+          "name": "example",
+          "type": "bool"
+        },
+        {
+          "name": "from-file",
+          "type": "string"
+        },
+        {
+          "name": "metadata",
+          "type": "string"
+        },
+        {
+          "name": "stdin",
+          "type": "bool"
+        }
+      ]
+    },
+    {
       "path": "orq traces conversation",
       "use": "conversation trace-id [span-id]",
       "aliases": [
@@ -11142,6 +11168,7 @@
     {
       "path": "orq traces create",
       "use": "create trace-id span-id",
+      "hidden": true,
       "flags": [
         {
           "name": "annotations",
@@ -11168,6 +11195,7 @@
     {
       "path": "orq traces delete",
       "use": "delete trace-id span-id",
+      "hidden": true,
       "flags": [
         {
           "name": "example",
@@ -11342,6 +11370,40 @@
         {
           "name": "to",
           "type": "string"
+        }
+      ]
+    },
+    {
+      "path": "orq traces remove-annotation",
+      "use": "remove-annotation trace-id span-id",
+      "flags": [
+        {
+          "name": "example",
+          "type": "bool"
+        },
+        {
+          "name": "force",
+          "type": "bool"
+        },
+        {
+          "name": "from-file",
+          "type": "string"
+        },
+        {
+          "name": "keys",
+          "type": "stringSlice"
+        },
+        {
+          "name": "metadata",
+          "type": "string"
+        },
+        {
+          "name": "parent-annotation-ids",
+          "type": "stringSlice"
+        },
+        {
+          "name": "stdin",
+          "type": "bool"
         }
       ]
     },
