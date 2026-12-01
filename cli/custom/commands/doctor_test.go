@@ -1397,11 +1397,14 @@ func TestDoctorSummaryPrintsBaseURLOnce(t *testing.T) {
 	}
 }
 
-// TestGatewayKeyServerCheck covers RES-1692 item 5: doctor validates the gateway
-// key against the server, not just its recorded expiry. A revoked key 401s and
-// must read as fail; a live key passes; an unreachable server is a warn, not a
-// verdict; and no gateway key means no check.
+// TestGatewayKeyServerCheck covers doctor validating the gateway key against the
+// server, not just its recorded expiry. A revoked key 401s and must read as
+// fail; a live key passes; a key without workspace read permission 403s and
+// passes too, because the server authenticated it before refusing the route;
+// an unreachable server is a warn, not a verdict; and no gateway key means no
+// check.
 func TestGatewayKeyServerCheck(t *testing.T) {
+	const grpcDenied = `{"code":7,"message":"not authorized for this endpoint (requires the workspace read permission)","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","domain":"orq.ai","reason":"AUTHZ_NOT_AUTHORIZED_REQUIRES_READ_PERMISSION"}]}`
 	for _, tc := range []struct {
 		name       string
 		code       int
@@ -1410,7 +1413,9 @@ func TestGatewayKeyServerCheck(t *testing.T) {
 	}{
 		{"revoked key is fail", http.StatusUnauthorized, `{"message":"API key is not valid for this workspace"}`, "fail"},
 		{"live key is pass", http.StatusOK, `{"settings":{"key":"acme"}}`, "pass"},
+		{"invocation-only key is pass", http.StatusForbidden, grpcDenied, "pass"},
 		{"server error is warn", http.StatusInternalServerError, `{}`, "warn"},
+		{"server error with a details body is a one-line warn", http.StatusInternalServerError, strings.Replace(grpcDenied, `"code":7`, `"code":13`, 1), "warn"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -1425,6 +1430,9 @@ func TestGatewayKeyServerCheck(t *testing.T) {
 			}
 			if check.Status != tc.wantStatus {
 				t.Fatalf("status = %q, want %q (message %q)", check.Status, tc.wantStatus, check.Message)
+			}
+			if strings.ContainsAny(check.Message, "\n{") || strings.Contains(check.Message, "googleapis") {
+				t.Fatalf("message carries the raw error body: %q", check.Message)
 			}
 		})
 	}

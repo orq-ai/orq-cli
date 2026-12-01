@@ -768,25 +768,34 @@ func gatewayKeyExpiryCheck(now time.Time) (doctorCheck, bool) {
 // authenticated call, on top of the expiry countdown. A key revoked or disabled
 // before its recorded expiry passes the date check but still 401s at runtime, so
 // wired agents fail; only the server can tell a live key from a dead one. 401 is
-// a dead key (see auth.Unauthorized); any other error is an inconclusive warning,
-// not a verdict on the key.
+// a dead key (see auth.Unauthorized). 403 is a live key the route does not
+// serve (see auth.Forbidden): an invocation-only or project-scoped gateway key
+// has no workspace read permission, and the server only answers 403 after it
+// has authenticated the key. Any other error is an inconclusive warning, not a
+// verdict on the key.
 func gatewayKeyServerCheck(client *auth.Client, inspect auth.SessionInspectResult) (doctorCheck, bool) {
 	if inspect.Status != auth.StatusOK || inspect.Session == nil || inspect.Session.GatewayKey == "" {
 		return doctorCheck{}, false
 	}
 	check := doctorCheck{ID: "gateway_key_valid", AlwaysShow: true}
-	if _, err := client.KeyWorkspace(inspect.Session.GatewayKey); err != nil {
-		if auth.Unauthorized(err) {
-			check.Status = "fail"
-			check.Message = "The gateway key was revoked or disabled on the server — wired agents will fail with 401. Run 'orq setup' to replace it, then 'orq connect' to rewire"
-			return check, true
-		}
+	_, err := client.KeyWorkspace(inspect.Session.GatewayKey)
+	switch {
+	case err == nil:
+		check.Status = "pass"
+		check.Message = "The gateway key is accepted by the server"
+	case auth.Unauthorized(err):
+		check.Status = "fail"
+		check.Message = "The gateway key was revoked or disabled on the server — wired agents will fail with 401. Run 'orq setup' to replace it, then 'orq connect' to rewire"
+	case auth.Forbidden(err):
+		check.Status = "pass"
+		check.Message = "The gateway key is accepted by the server (it has no workspace read permission, so only its validity was checked)"
+	default:
+		// The first line is the server's message; the lines after it are the
+		// raw error body, which nobody can act on from a doctor row.
+		summary, _, _ := strings.Cut(err.Error(), "\n")
 		check.Status = "warn"
-		check.Message = fmt.Sprintf("Could not verify the gateway key against the server: %v", err)
-		return check, true
+		check.Message = "Could not verify the gateway key against the server: " + summary
 	}
-	check.Status = "pass"
-	check.Message = "The gateway key is accepted by the server"
 	return check, true
 }
 
