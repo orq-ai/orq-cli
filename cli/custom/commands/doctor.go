@@ -764,15 +764,21 @@ func gatewayKeyExpiryCheck(now time.Time) (doctorCheck, bool) {
 	return check, true
 }
 
+// reasonNeedsReadPermission is the API's reason for refusing a route to a
+// credential that lacks read access (orquesta-web message id
+// authz.not_authorized_requires_read_permission).
+const reasonNeedsReadPermission = "AUTHZ_NOT_AUTHORIZED_REQUIRES_READ_PERMISSION"
+
 // gatewayKeyServerCheck verifies the gateway key against the server with one
 // authenticated call, on top of the expiry countdown. A key revoked or disabled
 // before its recorded expiry passes the date check but still 401s at runtime, so
 // wired agents fail; only the server can tell a live key from a dead one. 401 is
-// a dead key (see auth.Unauthorized). 403 is a live key the route does not
-// serve (see auth.Forbidden): an invocation-only or project-scoped gateway key
-// has no workspace read permission, and the server only answers 403 after it
-// has authenticated the key. Any other error is an inconclusive warning, not a
-// verdict on the key.
+// a dead key (see auth.Unauthorized). A 403 with the API's read-permission
+// reason is a live key the route does not serve: an invocation-only or
+// project-scoped gateway key has no workspace read permission, and the API only
+// gives that reason after it has authenticated the key. Any other 403 may come
+// from a proxy or firewall that never showed the key to the API, so it is a
+// warning like every other error: inconclusive, not a verdict on the key.
 func gatewayKeyServerCheck(client *auth.Client, inspect auth.SessionInspectResult) (doctorCheck, bool) {
 	if inspect.Status != auth.StatusOK || inspect.Session == nil || inspect.Session.GatewayKey == "" {
 		return doctorCheck{}, false
@@ -786,7 +792,7 @@ func gatewayKeyServerCheck(client *auth.Client, inspect auth.SessionInspectResul
 	case auth.Unauthorized(err):
 		check.Status = "fail"
 		check.Message = "The gateway key was revoked or disabled on the server — wired agents will fail with 401. Run 'orq setup' to replace it, then 'orq connect' to rewire"
-	case auth.Forbidden(err):
+	case auth.Forbidden(err) && auth.Reason(err) == reasonNeedsReadPermission:
 		check.Status = "pass"
 		check.Message = "The gateway key is accepted by the server (it has no workspace read permission, so only its validity was checked)"
 	default:
