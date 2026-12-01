@@ -120,6 +120,8 @@ controls on surface changes, whichever side they originate from.
 
 ## Unreleased
 
+## [12.16.0](https://github.com/orq-ai/orq-cli/releases/tag/v12.16.0) — 2026-12-01
+
 - **Added:** `orq connect claude gateway` routes Claude Code through the orq AI
   Gateway persistently (RES-1988). It writes the variables `orq launch claude`
   sets for one session into the `env` block of `~/.claude/settings.json` (or
