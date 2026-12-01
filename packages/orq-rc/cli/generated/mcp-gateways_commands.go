@@ -320,7 +320,7 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 		cmd.Flags().String("starting-after", "", "Cursor for the page after the given item id. Mutually exclusive with `ending_before`.")
 		cmd.Flags().String("ending-before", "", "Cursor for the page before the given item id. Mutually exclusive with `starting_after`.")
 		cmd.Flags().String("search", "", "Case-insensitive match against the gateway key and display name.")
-		cmd.Flags().Bool("all-accessible-projects", false, "Spans every project the caller belongs to instead of the active one.")
+		cmd.Flags().Bool("all-accessible-projects", false, "Spans every project the caller belongs to instead of a single active project. An API key uses its `project_scope`, not a header; a key created without one reaches every project.")
 
 		bartolocli.SetCustomFlags(cmd)
 
@@ -474,7 +474,7 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 							Name:        "guardrails",
 							FlagName:    "guardrails",
 							Type:        "json",
-							Description: "Guardrails run on the arguments and result of every tool call this gateway serves.",
+							Description: "Guardrails run on the arguments and result of every tool call this gateway\n serves. An omitted field leaves the list unchanged; an explicit empty array\n removes every guardrail.",
 						},
 						{
 							Name:        "icons",
@@ -502,7 +502,7 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 							Name:        "plugins",
 							FlagName:    "plugins",
 							Type:        "json",
-							Description: "Plugins run on every tool call this gateway serves.",
+							Description: "Plugins run on every tool call this gateway serves. An omitted field leaves\n the list unchanged; an explicit empty array removes every plugin.",
 						},
 						{
 							Name:        "replace_icons",
@@ -603,7 +603,7 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 					Name:        "guardrails",
 					FlagName:    "guardrails",
 					Type:        "json",
-					Description: "Guardrails run on the arguments and result of every tool call this gateway serves.",
+					Description: "Guardrails run on the arguments and result of every tool call this gateway\n serves. An omitted field leaves the list unchanged; an explicit empty array\n removes every guardrail.",
 				},
 				{
 					Name:        "icons",
@@ -631,7 +631,7 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 					Name:        "plugins",
 					FlagName:    "plugins",
 					Type:        "json",
-					Description: "Plugins run on every tool call this gateway serves.",
+					Description: "Plugins run on every tool call this gateway serves. An omitted field leaves\n the list unchanged; an explicit empty array removes every plugin.",
 				},
 				{
 					Name:        "replace_icons",

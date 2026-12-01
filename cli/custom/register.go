@@ -802,6 +802,7 @@ func bridgeProjectFlag(cmd *cobra.Command, session *auth.Session) error {
 func registerCommands(root *cobra.Command, traceAPI commands.TraceAPI) {
 	restoreAnonymousAuth(root)
 	renamePreviewModelsList(root)
+	renameSpanAnnotationCommands(root)
 	replaceDoctor(root)
 	attachAuthSubcommands(root)
 	// whoami is deliberately absent: `orq status` carries it as an alias, and a
@@ -1034,6 +1035,67 @@ func widenServerUse(root *cobra.Command) {
 		fmt.Fprintf(bartolocli.Stdout, "Now talking to %s.\n", bartolocli.ResolveServer())
 		return nil
 	}
+}
+
+// spanAnnotationRenames maps the schema's names for the two span annotation
+// operations to names that say what they do: `orq traces create` reads as
+// creating a trace. The schema sets the old names on purpose (x-cli-name in
+// orquesta-web's traces.proto), so the lasting fix is there; openapi.yaml here
+// is overwritten by the publish job, as with renamePreviewModelsList.
+var spanAnnotationRenames = []struct{ old, name string }{
+	{"create", "annotate"},
+	{"delete", "remove-annotation"},
+}
+
+// isSpanAnnotation guards the rename: the schema may one day add a real trace
+// create or delete, and that one must keep its name.
+func isSpanAnnotation(c *cobra.Command) bool {
+	return strings.Contains(c.Use, "span-id") && strings.Contains(strings.ToLower(c.Short), "annotat")
+}
+
+func renameSpanAnnotationCommands(root *cobra.Command) {
+	traces := childCommand(root, "traces")
+	if traces == nil {
+		return
+	}
+	for _, r := range spanAnnotationRenames {
+		c := childCommand(traces, r.name)
+		if c == nil {
+			if c = childCommand(traces, r.old); c == nil || !isSpanAnnotation(c) {
+				continue
+			}
+			c.Use = r.name + strings.TrimPrefix(c.Use, r.old)
+			c.Example = strings.ReplaceAll(c.Example, " "+r.old+" ", " "+r.name+" ")
+			// Cobra caches the sorted child order, so a rename alone leaves the
+			// command in its old sort position.
+			traces.RemoveCommand(c)
+			traces.AddCommand(c)
+		}
+		// Once the schema ships the new name itself, the command arrives already
+		// renamed. The old name must still run for its deprecation release.
+		if isSpanAnnotation(c) && childCommand(traces, r.old) == nil {
+			traces.AddCommand(deprecatedSpanAnnotationCommand(c, r.old, strings.TrimPrefix(c.Use, r.name)))
+		}
+	}
+}
+
+// deprecatedSpanAnnotationCommand keeps the old name working for one release.
+// It is a hidden command of its own, not an alias: cobra lists aliases in help
+// and cannot warn on one. It shares the renamed command's flags, so the
+// generated handler reads the same values whichever name was typed.
+func deprecatedSpanAnnotationCommand(renamed *cobra.Command, old, args string) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:    old + args,
+		Short:  "Deprecated: use `orq traces " + renamed.Name() + "`",
+		Hidden: true,
+		Args:   renamed.Args,
+		RunE: func(c *cobra.Command, a []string) error {
+			commands.Warn("`orq traces %s` is deprecated and will be removed in a future release; use `orq traces %s` instead", old, renamed.Name())
+			return renamed.RunE(c, a)
+		},
+	}
+	cmd.Flags().AddFlagSet(renamed.Flags())
+	return cmd
 }
 
 func childCommand(parent *cobra.Command, name string) *cobra.Command {

@@ -149,6 +149,15 @@ controls on surface changes, whichever side they originate from.
   Claude applies that file over the environment launch passes in, so
   `--no-gateway` or a different billing mode would otherwise do nothing, silently.
 
+## [12.15.0](https://github.com/orq-ai/orq-cli/releases/tag/v12.15.0) — 2026-12-01
+
+- **Changed:** `orq traces create` is now `orq traces annotate` and
+  `orq traces delete` is now `orq traces remove-annotation` (RES-1949). Both
+  act on span annotations, not on traces. Arguments and flags are unchanged.
+- **Deprecated:** `orq traces create` and `orq traces delete`. They still run
+  for one release, are hidden from help, and print a deprecation warning on
+  stderr.
+
 ## [12.14.0](https://github.com/orq-ai/orq-cli/releases/tag/v12.14.0) — 2026-11-24
 
 - **Added:** `orq setup` and `orq connect` now wire Cursor (RES-1808).

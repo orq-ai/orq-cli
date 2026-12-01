@@ -2591,7 +2591,7 @@ components:
           properties:
             _id:
               type: "string"
-              default: "reasoning_01m8pck023hzxtfx9zd4wy8q5a"
+              default: "reasoning_01m8rqj9qpchdskd299y61mp46"
               description: "Unique identifier for the part. Format: reasoning_{ulid} (e.g., reasoning_01hxyz...)"
               example: "reasoning_01hxyz123abc"
             kind:
@@ -7406,7 +7406,7 @@ components:
                     - "decision"
                 pass_criteria:
                   type: "object"
-                  description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition."
+                  description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition. A question passes when the summed probability of its passing answers is at least `min_probability` (0 to 1, default 0.5). When the model returns no probabilities, choice and score questions use the chosen answer and ignore `min_probability`."
                   additionalProperties:
                     type: "object"
                     properties:
@@ -7425,6 +7425,12 @@ components:
                           - "integer"
                           - "null"
                         minimum: 0
+                      min_probability:
+                        type:
+                          - "number"
+                          - "null"
+                        minimum: 0
+                        maximum: 1
               required:
                 - "type"
                 - "pass_criteria"
@@ -7846,7 +7852,7 @@ components:
                     - "decision"
                 pass_criteria:
                   type: "object"
-                  description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition."
+                  description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition. A question passes when the summed probability of its passing answers is at least `min_probability` (0 to 1, default 0.5). When the model returns no probabilities, choice and score questions use the chosen answer and ignore `min_probability`."
                   additionalProperties:
                     type: "object"
                     properties:
@@ -7865,6 +7871,12 @@ components:
                           - "integer"
                           - "null"
                         minimum: 0
+                      min_probability:
+                        type:
+                          - "number"
+                          - "null"
+                        minimum: 0
+                        maximum: 1
               required:
                 - "type"
                 - "pass_criteria"
@@ -8001,7 +8013,7 @@ components:
                     - "decision"
                 pass_criteria:
                   type: "object"
-                  description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition."
+                  description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition. A question passes when the summed probability of its passing answers is at least `min_probability` (0 to 1, default 0.5). When the model returns no probabilities, choice and score questions use the chosen answer and ignore `min_probability`."
                   additionalProperties:
                     type: "object"
                     properties:
@@ -8020,6 +8032,12 @@ components:
                           - "integer"
                           - "null"
                         minimum: 0
+                      min_probability:
+                        type:
+                          - "number"
+                          - "null"
+                        minimum: 0
+                        maximum: 1
               required:
                 - "type"
                 - "pass_criteria"
@@ -8141,7 +8159,7 @@ components:
                     - "decision"
                 pass_criteria:
                   type: "object"
-                  description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition."
+                  description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition. A question passes when the summed probability of its passing answers is at least `min_probability` (0 to 1, default 0.5). When the model returns no probabilities, choice and score questions use the chosen answer and ignore `min_probability`."
                   additionalProperties:
                     type: "object"
                     properties:
@@ -8160,6 +8178,12 @@ components:
                           - "integer"
                           - "null"
                         minimum: 0
+                      min_probability:
+                        type:
+                          - "number"
+                          - "null"
+                        minimum: 0
+                        maximum: 1
               required:
                 - "type"
                 - "pass_criteria"
@@ -8414,7 +8438,7 @@ components:
                     - "decision"
                 pass_criteria:
                   type: "object"
-                  description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition."
+                  description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition. A question passes when the summed probability of its passing answers is at least `min_probability` (0 to 1, default 0.5). When the model returns no probabilities, choice and score questions use the chosen answer and ignore `min_probability`."
                   additionalProperties:
                     type: "object"
                     properties:
@@ -8433,6 +8457,12 @@ components:
                           - "integer"
                           - "null"
                         minimum: 0
+                      min_probability:
+                        type:
+                          - "number"
+                          - "null"
+                        minimum: 0
+                        maximum: 1
               required:
                 - "type"
                 - "pass_criteria"
@@ -8554,7 +8584,7 @@ components:
                     - "decision"
                 pass_criteria:
                   type: "object"
-                  description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition."
+                  description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition. A question passes when the summed probability of its passing answers is at least `min_probability` (0 to 1, default 0.5). When the model returns no probabilities, choice and score questions use the chosen answer and ignore `min_probability`."
                   additionalProperties:
                     type: "object"
                     properties:
@@ -8573,6 +8603,12 @@ components:
                           - "integer"
                           - "null"
                         minimum: 0
+                      min_probability:
+                        type:
+                          - "number"
+                          - "null"
+                        minimum: 0
+                        maximum: 1
               required:
                 - "type"
                 - "pass_criteria"
@@ -8710,7 +8746,7 @@ components:
                     - "decision"
                 pass_criteria:
                   type: "object"
-                  description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition."
+                  description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition. A question passes when the summed probability of its passing answers is at least `min_probability` (0 to 1, default 0.5). When the model returns no probabilities, choice and score questions use the chosen answer and ignore `min_probability`."
                   additionalProperties:
                     type: "object"
                     properties:
@@ -8729,6 +8765,12 @@ components:
                           - "integer"
                           - "null"
                         minimum: 0
+                      min_probability:
+                        type:
+                          - "number"
+                          - "null"
+                        minimum: 0
+                        maximum: 1
               required:
                 - "type"
                 - "pass_criteria"
@@ -10757,6 +10799,8 @@ components:
           description: "Why the span's generation stopped, for example stop, length or content_filter."
         rule_attributes:
           type: "object"
+        agent_name:
+          type: "string"
     SpanDetail:
       type: "object"
       properties:
@@ -14077,6 +14121,7 @@ components:
     AgentDeploymentRunStatus:
       type: "string"
       enum:
+        - "AGENT_DEPLOYMENT_RUN_STATUS_UNSPECIFIED"
         - "AGENT_DEPLOYMENT_RUN_STATUS_QUEUED"
         - "AGENT_DEPLOYMENT_RUN_STATUS_RUNNING"
         - "AGENT_DEPLOYMENT_RUN_STATUS_COMPLETED"
@@ -14132,19 +14177,33 @@ components:
         status:
           $ref: "#/components/schemas/AgentDeploymentStatus"
         paused_reason:
-          $ref: "#/components/schemas/AgentDeploymentPausedReason"
+          description: "Null unless the deployment is paused."
+          anyOf:
+            - allOf:
+                - $ref: "#/components/schemas/AgentDeploymentPausedReason"
+            - type: "null"
         trigger:
           $ref: "#/components/schemas/AgentDeploymentTrigger"
         payload:
           $ref: "#/components/schemas/AgentDeploymentPayload"
         budget:
-          $ref: "#/components/schemas/AgentDeploymentBudget"
+          description: "Null when the deployment has no budget."
+          anyOf:
+            - allOf:
+                - $ref: "#/components/schemas/AgentDeploymentBudget"
+            - type: "null"
         limits:
-          $ref: "#/components/schemas/AgentDeploymentLimits"
+          description: "Null on deployments migrated from legacy schedules until they are updated."
+          anyOf:
+            - allOf:
+                - $ref: "#/components/schemas/AgentDeploymentLimits"
+            - type: "null"
         stats:
           $ref: "#/components/schemas/AgentDeploymentStats"
         metadata:
-          type: "object"
+          type:
+            - "object"
+            - "null"
         created_by_id:
           type: "string"
         updated_by_id:
@@ -14171,11 +14230,15 @@ components:
         input:
           $ref: "#/components/schemas/JsonValue"
         variables:
-          type: "object"
+          type:
+            - "object"
+            - "null"
         memory_entity_id:
           type: "string"
         metadata:
-          type: "object"
+          type:
+            - "object"
+            - "null"
     AgentDeploymentBudget:
       type: "object"
       properties:
@@ -14220,16 +14283,24 @@ components:
         status:
           $ref: "#/components/schemas/AgentDeploymentRunStatus"
         error:
-          $ref: "#/components/schemas/AgentDeploymentError"
+          description: "Null unless the run failed or was skipped."
+          anyOf:
+            - allOf:
+                - $ref: "#/components/schemas/AgentDeploymentError"
+            - type: "null"
         response_id:
           type: "string"
         trace_id:
           type: "string"
         started_at:
-          type: "string"
+          type:
+            - "string"
+            - "null"
           format: "date-time"
         ended_at:
-          type: "string"
+          type:
+            - "string"
+            - "null"
           format: "date-time"
         created:
           type: "string"
@@ -14241,7 +14312,11 @@ components:
         type:
           $ref: "#/components/schemas/AgentDeploymentPauseType"
         error:
-          $ref: "#/components/schemas/AgentDeploymentError"
+          description: "Null unless the deployment was paused by a failure."
+          anyOf:
+            - allOf:
+                - $ref: "#/components/schemas/AgentDeploymentError"
+            - type: "null"
         at:
           type: "string"
           format: "date-time"
@@ -14249,7 +14324,9 @@ components:
       type: "object"
       properties:
         last_run_at:
-          type: "string"
+          type:
+            - "string"
+            - "null"
           format: "date-time"
         last_run_status:
           $ref: "#/components/schemas/AgentDeploymentRunStatus"
@@ -14259,7 +14336,9 @@ components:
           type: "number"
           format: "double"
         next_run_at:
-          type: "string"
+          type:
+            - "string"
+            - "null"
           format: "date-time"
         upcoming_runs_at:
           type: "array"
@@ -14279,7 +14358,9 @@ components:
         timezone:
           type: "string"
         ends_at:
-          type: "string"
+          type:
+            - "string"
+            - "null"
           format: "date-time"
         generation:
           type: "string"
@@ -14303,7 +14384,9 @@ components:
         type:
           $ref: "#/components/schemas/AgentDeploymentTriggerType"
         scheduled_at:
-          type: "string"
+          type:
+            - "string"
+            - "null"
           format: "date-time"
         actor_id:
           type: "string"
@@ -14337,6 +14420,7 @@ components:
     AgentDeploymentLegacyScheduleType:
       type: "string"
       enum:
+        - "AGENT_DEPLOYMENT_LEGACY_SCHEDULE_TYPE_UNSPECIFIED"
         - "AGENT_DEPLOYMENT_LEGACY_SCHEDULE_TYPE_ONCE"
         - "AGENT_DEPLOYMENT_LEGACY_SCHEDULE_TYPE_INTERVAL"
     AgentDeploymentTriggerType:
@@ -14349,6 +14433,7 @@ components:
     AgentDeploymentRunReason:
       type: "string"
       enum:
+        - "AGENT_DEPLOYMENT_RUN_REASON_UNSPECIFIED"
         - "AGENT_DEPLOYMENT_RUN_REASON_DEPLOYMENT_PAUSED"
         - "AGENT_DEPLOYMENT_RUN_REASON_DEPLOYMENT_ARCHIVED"
         - "AGENT_DEPLOYMENT_RUN_REASON_STALE_GENERATION"
@@ -14362,6 +14447,7 @@ components:
         - "AGENT_DEPLOYMENT_RUN_REASON_SERVICE_UNAVAILABLE"
         - "AGENT_DEPLOYMENT_RUN_REASON_DUPLICATE_TRIGGER"
         - "AGENT_DEPLOYMENT_RUN_REASON_SCHEDULE_COMPLETED"
+        - "AGENT_DEPLOYMENT_RUN_REASON_COST_LIMIT_REACHED"
     ListExternalAgentsResponse:
       type: "object"
       properties:
@@ -16392,7 +16478,12 @@ components:
         id:
           type: "string"
         execute_on:
+          enum:
+            - "input"
+            - "output"
+            - "both"
           type: "string"
+          description: "When the guardrail runs: `input`, `output`, or `both`."
         sample_rate:
           type: "number"
           format: "double"
@@ -17030,7 +17121,7 @@ components:
           type: "array"
           items:
             $ref: "#/components/schemas/McpGatewayPlugin"
-          description: "Plugins run on every tool call this gateway serves."
+          description: "Plugins run on every tool call this gateway serves. An omitted field leaves\n the list unchanged; an explicit empty array removes every plugin."
         skill_ids:
           type: "array"
           items:
@@ -17054,7 +17145,7 @@ components:
           type: "array"
           items:
             $ref: "#/components/schemas/GuardrailRuleGuardrail"
-          description: "Guardrails run on the arguments and result of every tool call this gateway serves."
+          description: "Guardrails run on the arguments and result of every tool call this gateway\n serves. An omitted field leaves the list unchanged; an explicit empty array\n removes every guardrail."
         expected_updated:
           type: "string"
           description: "Latest observed `McpGateway.updated` value. Required when changing resource exposure or re-enabling a link that exposes resources."
@@ -31965,7 +32056,7 @@ paths:
                                 type: "string"
                                 format: "ulid"
                                 pattern: "^[0-9A-HJKMNP-TV-Z]{26}$"
-                                default: "01M8PCK0157K4XFNEJVMQ2TV0X"
+                                default: "01M8RQJ9PSQF41RVZEMQQW0MQ5"
                                 readOnly: true
                                 description: "The unique identifier of the playground knowledge base"
                               knowledge_id:
@@ -35423,6 +35514,16 @@ paths:
           description: "Unauthorized."
         "409":
           description: "An agent with the same key already exists in this workspace."
+      x-code-samples:
+        - lang: "curl"
+          label: "cURL"
+          source: "curl --request POST \\\n  --url 'https://my.orq.ai/v2/agents' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"key\": \"support_agent\",\n    \"role\": \"Support Agent\",\n    \"description\": \"Answers customer support questions\",\n    \"instructions\": \"Be helpful and concise.\",\n    \"path\": \"Default/agents\",\n    \"model\": {\n      \"id\": \"openai/gpt-5.6-sol\",\n      \"parameters\": { \"temperature\": 1 }\n    },\n    \"settings\": {\n      \"max_iterations\": 5,\n      \"max_execution_time\": 300,\n      \"tools\": []\n    }\n  }'\n"
+        - lang: "python"
+          label: "Python"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\nagent = client.agents.create(\n    key=\"support_agent\",\n    role=\"Support Agent\",\n    description=\"Answers customer support questions\",\n    instructions=\"Be helpful and concise.\",\n    path=\"Default/agents\",\n    model={\n        \"id\": \"openai/gpt-5.6-sol\",\n        \"parameters\": {\"temperature\": 1},\n    },\n    settings={\n        \"max_iterations\": 5,\n        \"max_execution_time\": 300,\n        \"tools\": [],\n    },\n)\n\nprint(agent.key, agent.status)\n"
+        - lang: "typescript"
+          label: "Node.js"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nconst agent = await client.agents.create({\n  key: 'support_agent',\n  role: 'Support Agent',\n  description: 'Answers customer support questions',\n  instructions: 'Be helpful and concise.',\n  path: 'Default/agents',\n  model: {\n    id: 'openai/gpt-5.6-sol',\n    parameters: { temperature: 1 },\n  },\n  settings: {\n    maxIterations: 5,\n    maxExecutionTime: 300,\n    tools: [],\n  },\n});\n\nconsole.log(agent.key, agent.status);\n"
       security:
         - ApiKey: []
     get:
@@ -36517,6 +36618,16 @@ paths:
                   - "has_more"
         "401":
           description: "Unauthorized."
+      x-code-samples:
+        - lang: "curl"
+          label: "cURL"
+          source: "curl --get 'https://my.orq.ai/v2/agents' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --data-urlencode 'limit=10'\n"
+        - lang: "python"
+          label: "Python"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\npage = client.agents.list(\n    limit=10,\n)\n\nfor agent in page.data:\n    print(agent.key, agent.status)\n"
+        - lang: "typescript"
+          label: "Node.js"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nconst page = await client.agents.list(10);\n\nfor (const agent of page.data) {\n  console.log(agent.key, agent.status);\n}\n"
       security:
         - ApiKey: []
   /v2/agents/{agent_key}/responses:
@@ -36624,6 +36735,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HonoApiError"
+      x-code-samples:
+        - lang: "curl"
+          label: "cURL"
+          source: "curl --get 'https://my.orq.ai/v2/agents/support_agent/responses/task_01JQ9W6M5GJ4K8N2P3R7T9V1X0' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\"\n"
+        - lang: "python"
+          label: "Python"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\nresponse = client.agents.responses.get(\n    agent_key=\"support_agent\",\n    task_id=\"task_01JQ9W6M5GJ4K8N2P3R7T9V1X0\",\n)\n\nprint(response.status, response.output)\n"
+        - lang: "typescript"
+          label: "Node.js"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nconst response = await client.agents.responses.get({\n  agentKey: 'support_agent',\n  taskId: 'task_01JQ9W6M5GJ4K8N2P3R7T9V1X0',\n});\n\nconsole.log(response.status, response.output);\n"
       security:
         - ApiKey: []
   /v2/agents/{agent_key}:
@@ -36700,6 +36821,16 @@ paths:
                 required:
                   - "message"
                   - "deployments"
+      x-code-samples:
+        - lang: "curl"
+          label: "cURL"
+          source: "curl --request DELETE \\\n  --url 'https://my.orq.ai/v2/agents/support_agent' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\"\n"
+        - lang: "python"
+          label: "Python"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\nclient.agents.delete(\n    agent_key=\"support_agent\",\n)\n"
+        - lang: "typescript"
+          label: "Node.js"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nawait client.agents.delete('support_agent');\n"
       security:
         - ApiKey: []
     get:
@@ -37762,6 +37893,16 @@ paths:
                     type: "string"
                 required:
                   - "message"
+      x-code-samples:
+        - lang: "curl"
+          label: "cURL"
+          source: "curl --get 'https://my.orq.ai/v2/agents/support_agent' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\"\n"
+        - lang: "python"
+          label: "Python"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\nagent = client.agents.retrieve(\n    agent_key=\"support_agent\",\n)\n\nprint(agent.key, agent.status)\n"
+        - lang: "typescript"
+          label: "Node.js"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nconst agent = await client.agents.retrieve('support_agent');\n\nconsole.log(agent.key, agent.status);\n"
       security:
         - ApiKey: []
     patch:
@@ -39736,6 +39877,16 @@ paths:
                     type: "string"
                 required:
                   - "message"
+      x-code-samples:
+        - lang: "curl"
+          label: "cURL"
+          source: "curl --request PATCH \\\n  --url 'https://my.orq.ai/v2/agents/support_agent' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"description\": \"Answers billing and account questions\"\n  }'\n"
+        - lang: "python"
+          label: "Python"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\nagent = client.agents.update(\n    agent_key=\"support_agent\",\n    description=\"Answers billing and account questions\",\n)\n\nprint(agent.key, agent.version)\n"
+        - lang: "typescript"
+          label: "Node.js"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nconst agent = await client.agents.update(\n  {\n    description: 'Answers billing and account questions',\n  },\n  'support_agent',\n);\n\nconsole.log(agent.key, agent.version);\n"
       security:
         - ApiKey: []
   /v2/agents/{key}/task:
@@ -40063,6 +40214,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+      x-code-samples:
+        - lang: "curl"
+          label: "cURL"
+          source: "curl --request POST \\\n  --url 'https://my.orq.ai/v2/agents/support_agent/task' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"message\": {\n      \"role\": \"user\",\n      \"parts\": [\n        { \"kind\": \"text\", \"text\": \"How do I reset my password?\" }\n      ]\n    }\n  }'\n"
+        - lang: "python"
+          label: "Python"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\ntask = client.agents.invoke(\n    key=\"support_agent\",\n    message={\n        \"role\": \"user\",\n        \"parts\": [\n            {\"kind\": \"text\", \"text\": \"How do I reset my password?\"},\n        ],\n    },\n)\n\nprint(task.id, task.status)\n"
+        - lang: "typescript"
+          label: "Node.js"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nconst task = await client.agents.invoke('support_agent', {\n  message: {\n    role: 'user',\n    parts: [{ kind: 'text', text: 'How do I reset my password?' }],\n  },\n});\n\nconsole.log(task.id, task.status);\n"
       security:
         - ApiKey: []
   /v2/agents/run:
@@ -41417,7 +41578,7 @@ paths:
                                       properties:
                                         id:
                                           type: "string"
-                                          default: "01M8PCK039M5JNA5Q179DY7T4S"
+                                          default: "01M8RQJ9RY9D4Q0MCQZBP9Y9Q2"
                                         name:
                                           type: "string"
                                         description:
@@ -41690,6 +41851,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+      x-code-samples:
+        - lang: "curl"
+          label: "cURL"
+          source: "curl --request POST \\\n  --url 'https://my.orq.ai/v2/agents/run' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"key\": \"support_agent\",\n    \"model\": \"openai/gpt-5.6-sol\",\n    \"role\": \"Support Agent\",\n    \"instructions\": \"Be helpful and concise.\",\n    \"path\": \"Default/agents\",\n    \"settings\": {},\n    \"message\": {\n      \"role\": \"user\",\n      \"parts\": [\n        { \"kind\": \"text\", \"text\": \"How do I reset my password?\" }\n      ]\n    }\n  }'\n"
+        - lang: "python"
+          label: "Python"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\ntask = client.agents.run(\n    key=\"support_agent\",\n    model=\"openai/gpt-5.6-sol\",\n    role=\"Support Agent\",\n    instructions=\"Be helpful and concise.\",\n    path=\"Default/agents\",\n    settings={},\n    message={\n        \"role\": \"user\",\n        \"parts\": [\n            {\"kind\": \"text\", \"text\": \"How do I reset my password?\"},\n        ],\n    },\n)\n\nprint(task.id, task.status)\n"
+        - lang: "typescript"
+          label: "Node.js"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nconst task = await client.agents.run({\n  key: 'support_agent',\n  model: 'openai/gpt-5.6-sol',\n  role: 'Support Agent',\n  instructions: 'Be helpful and concise.',\n  path: 'Default/agents',\n  settings: {},\n  message: {\n    role: 'user',\n    parts: [{ kind: 'text', text: 'How do I reset my password?' }],\n  },\n});\n\nconsole.log(task.id, task.status);\n"
       security:
         - ApiKey: []
   /v2/agents/stream-run:
@@ -43044,7 +43215,7 @@ paths:
                                       properties:
                                         id:
                                           type: "string"
-                                          default: "01M8PCK03RSVZVNMXJQW500D35"
+                                          default: "01M8RQJ9SB7HQD32QDX7HNQ918"
                                         name:
                                           type: "string"
                                         description:
@@ -43277,6 +43448,16 @@ paths:
                     type: "string"
                 required:
                   - "message"
+      x-code-samples:
+        - lang: "curl"
+          label: "cURL"
+          source: "curl --no-buffer --request POST \\\n  --url 'https://my.orq.ai/v2/agents/stream-run' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --header 'Accept: text/event-stream' \\\n  --data '{\n    \"key\": \"support_agent\",\n    \"model\": \"openai/gpt-5.6-sol\",\n    \"role\": \"Support Agent\",\n    \"instructions\": \"Be helpful and concise.\",\n    \"path\": \"Default/agents\",\n    \"settings\": {},\n    \"message\": {\n      \"role\": \"user\",\n      \"parts\": [\n        { \"kind\": \"text\", \"text\": \"How do I reset my password?\" }\n      ]\n    }\n  }'\n"
+        - lang: "python"
+          label: "Python"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\nstream = client.agents.stream_run(\n    key=\"support_agent\",\n    model=\"openai/gpt-5.6-sol\",\n    role=\"Support Agent\",\n    instructions=\"Be helpful and concise.\",\n    path=\"Default/agents\",\n    settings={},\n    message={\n        \"role\": \"user\",\n        \"parts\": [\n            {\"kind\": \"text\", \"text\": \"How do I reset my password?\"},\n        ],\n    },\n)\n\nwith stream as events:\n    for event in events:\n        print(event)\n"
+        - lang: "typescript"
+          label: "Node.js"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nconst stream = await client.agents.streamRun({\n  key: 'support_agent',\n  model: 'openai/gpt-5.6-sol',\n  role: 'Support Agent',\n  instructions: 'Be helpful and concise.',\n  path: 'Default/agents',\n  settings: {},\n  message: {\n    role: 'user',\n    parts: [{ kind: 'text', text: 'How do I reset my password?' }],\n  },\n});\n\nfor await (const event of stream) {\n  console.log(event);\n}\n"
       security:
         - ApiKey: []
   /v2/agents/{key}/stream-task:
@@ -43565,6 +43746,16 @@ paths:
                     type: "string"
                 required:
                   - "message"
+      x-code-samples:
+        - lang: "curl"
+          label: "cURL"
+          source: "curl --no-buffer --request POST \\\n  --url 'https://my.orq.ai/v2/agents/support_agent/stream-task' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --header 'Accept: text/event-stream' \\\n  --data '{\n    \"message\": {\n      \"role\": \"user\",\n      \"parts\": [\n        { \"kind\": \"text\", \"text\": \"How do I reset my password?\" }\n      ]\n    }\n  }'\n"
+        - lang: "python"
+          label: "Python"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\nstream = client.agents.stream(\n    key=\"support_agent\",\n    message={\n        \"role\": \"user\",\n        \"parts\": [\n            {\"kind\": \"text\", \"text\": \"How do I reset my password?\"},\n        ],\n    },\n)\n\nwith stream as events:\n    for event in events:\n        print(event)\n"
+        - lang: "typescript"
+          label: "Node.js"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nconst stream = await client.agents.stream(\n  {\n    message: {\n      role: 'user',\n      parts: [{ kind: 'text', text: 'How do I reset my password?' }],\n    },\n  },\n  'support_agent',\n);\n\nfor await (const event of stream) {\n  console.log(event);\n}\n"
       security:
         - ApiKey: []
   /v2/prompts:
@@ -52110,7 +52301,7 @@ paths:
                           properties:
                             _id:
                               type: "string"
-                              default: "tool_01M8PCK04V4E9T0XJGM5SE2P9C"
+                              default: "tool_01M8RQJ9TDM57XWQXZ93RK2S0Q"
                             path:
                               type: "string"
                               description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -52211,7 +52402,7 @@ paths:
                           properties:
                             _id:
                               type: "string"
-                              default: "tool_01M8PCK04W7VR605JQ1KVTWVMV"
+                              default: "tool_01M8RQJ9TE9HAENSY89W2EG0PR"
                             path:
                               type: "string"
                               description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -52314,7 +52505,7 @@ paths:
                           properties:
                             _id:
                               type: "string"
-                              default: "tool_01M8PCK04W9G1A6G9W399TE8KD"
+                              default: "tool_01M8RQJ9TEKH1W03XG1GMECQNG"
                             path:
                               type: "string"
                               description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -52458,7 +52649,7 @@ paths:
                           properties:
                             _id:
                               type: "string"
-                              default: "tool_01M8PCK04XS7V82962PXZJS11M"
+                              default: "tool_01M8RQJ9THC88R7J1ARCPJZKZ0"
                             path:
                               type: "string"
                               description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -52946,7 +53137,7 @@ paths:
                     properties:
                       _id:
                         type: "string"
-                        default: "tool_01M8PCK05048YQ9EJ8ZMX74P3G"
+                        default: "tool_01M8RQJ9TME6FGPZ44EQYD92AZ"
                       path:
                         type: "string"
                         description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -53047,7 +53238,7 @@ paths:
                     properties:
                       _id:
                         type: "string"
-                        default: "tool_01M8PCK050BS90YRSSVD5FS888"
+                        default: "tool_01M8RQJ9TMWPXD1SPEDVFDKHSJ"
                       path:
                         type: "string"
                         description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -53150,7 +53341,7 @@ paths:
                     properties:
                       _id:
                         type: "string"
-                        default: "tool_01M8PCK05199NFZM0V4FQXH9J7"
+                        default: "tool_01M8RQJ9TN0GZAWAK6YMPBZGGM"
                       path:
                         type: "string"
                         description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -53294,7 +53485,7 @@ paths:
                     properties:
                       _id:
                         type: "string"
-                        default: "tool_01M8PCK051TMG0H8X0TATF9BK8"
+                        default: "tool_01M8RQJ9TNBR6RE3R060NE0H9S"
                       path:
                         type: "string"
                         description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -53799,7 +53990,7 @@ paths:
                     properties:
                       _id:
                         type: "string"
-                        default: "tool_01M8PCK0533ESW45EEV6ER97N6"
+                        default: "tool_01M8RQJ9TQ2GJGA2DPFND6XTGX"
                       path:
                         type: "string"
                         description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -53900,7 +54091,7 @@ paths:
                     properties:
                       _id:
                         type: "string"
-                        default: "tool_01M8PCK053H50ZY998AWN6GDSM"
+                        default: "tool_01M8RQJ9TQ443T1BMRY06DTWXW"
                       path:
                         type: "string"
                         description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -54003,7 +54194,7 @@ paths:
                     properties:
                       _id:
                         type: "string"
-                        default: "tool_01M8PCK053M0RDFM2NABNACDRB"
+                        default: "tool_01M8RQJ9TRZ5D0TXSA44F3P3B8"
                       path:
                         type: "string"
                         description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -54147,7 +54338,7 @@ paths:
                     properties:
                       _id:
                         type: "string"
-                        default: "tool_01M8PCK054PWD0518EMDVEGV3D"
+                        default: "tool_01M8RQJ9TRQYXF9P1QV7HEMVXZ"
                       path:
                         type: "string"
                         description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -54316,7 +54507,7 @@ paths:
                     properties:
                       _id:
                         type: "string"
-                        default: "tool_01M8PCK058CCSNV5NYTJQ2ZMQ8"
+                        default: "tool_01M8RQJ9TWXFBG3K3MND2TA1FA"
                       path:
                         type: "string"
                         description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -54417,7 +54608,7 @@ paths:
                     properties:
                       _id:
                         type: "string"
-                        default: "tool_01M8PCK05873QA2CK8PBMMDVJP"
+                        default: "tool_01M8RQJ9TWASNCKMQ8RGKMW6EM"
                       path:
                         type: "string"
                         description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -54520,7 +54711,7 @@ paths:
                     properties:
                       _id:
                         type: "string"
-                        default: "tool_01M8PCK0592F6Q6N9XDRETBRDJ"
+                        default: "tool_01M8RQJ9TXNRFXCNWBNYJ99PCH"
                       path:
                         type: "string"
                         description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -54664,7 +54855,7 @@ paths:
                     properties:
                       _id:
                         type: "string"
-                        default: "tool_01M8PCK059VW1BWWGCMWZKGSMF"
+                        default: "tool_01M8RQJ9TXW4MRRKJFX0S0C3KW"
                       path:
                         type: "string"
                         description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -63987,7 +64178,7 @@ paths:
                                     - "decision"
                                 pass_criteria:
                                   type: "object"
-                                  description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition."
+                                  description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition. A question passes when the summed probability of its passing answers is at least `min_probability` (0 to 1, default 0.5). When the model returns no probabilities, choice and score questions use the chosen answer and ignore `min_probability`."
                                   additionalProperties:
                                     type: "object"
                                     properties:
@@ -64006,6 +64197,12 @@ paths:
                                           - "integer"
                                           - "null"
                                         minimum: 0
+                                      min_probability:
+                                        type:
+                                          - "number"
+                                          - "null"
+                                        minimum: 0
+                                        maximum: 1
                               required:
                                 - "type"
                                 - "pass_criteria"
@@ -64155,7 +64352,7 @@ paths:
                                     - "decision"
                                 pass_criteria:
                                   type: "object"
-                                  description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition."
+                                  description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition. A question passes when the summed probability of its passing answers is at least `min_probability` (0 to 1, default 0.5). When the model returns no probabilities, choice and score questions use the chosen answer and ignore `min_probability`."
                                   additionalProperties:
                                     type: "object"
                                     properties:
@@ -64174,6 +64371,12 @@ paths:
                                           - "integer"
                                           - "null"
                                         minimum: 0
+                                      min_probability:
+                                        type:
+                                          - "number"
+                                          - "null"
+                                        minimum: 0
+                                        maximum: 1
                               required:
                                 - "type"
                                 - "pass_criteria"
@@ -64417,7 +64620,7 @@ paths:
                                 - "decision"
                             pass_criteria:
                               type: "object"
-                              description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition."
+                              description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition. A question passes when the summed probability of its passing answers is at least `min_probability` (0 to 1, default 0.5). When the model returns no probabilities, choice and score questions use the chosen answer and ignore `min_probability`."
                               additionalProperties:
                                 type: "object"
                                 properties:
@@ -64436,6 +64639,12 @@ paths:
                                       - "integer"
                                       - "null"
                                     minimum: 0
+                                  min_probability:
+                                    type:
+                                      - "number"
+                                      - "null"
+                                    minimum: 0
+                                    maximum: 1
                           required:
                             - "type"
                             - "pass_criteria"
@@ -64658,7 +64867,7 @@ paths:
                                   - "decision"
                               pass_criteria:
                                 type: "object"
-                                description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition."
+                                description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition. A question passes when the summed probability of its passing answers is at least `min_probability` (0 to 1, default 0.5). When the model returns no probabilities, choice and score questions use the chosen answer and ignore `min_probability`."
                                 additionalProperties:
                                   type: "object"
                                   properties:
@@ -64677,6 +64886,12 @@ paths:
                                         - "integer"
                                         - "null"
                                       minimum: 0
+                                    min_probability:
+                                      type:
+                                        - "number"
+                                        - "null"
+                                      minimum: 0
+                                      maximum: 1
                             required:
                               - "type"
                               - "pass_criteria"
@@ -65100,7 +65315,7 @@ paths:
                                   - "decision"
                               pass_criteria:
                                 type: "object"
-                                description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition."
+                                description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition. A question passes when the summed probability of its passing answers is at least `min_probability` (0 to 1, default 0.5). When the model returns no probabilities, choice and score questions use the chosen answer and ignore `min_probability`."
                                 additionalProperties:
                                   type: "object"
                                   properties:
@@ -65119,6 +65334,12 @@ paths:
                                         - "integer"
                                         - "null"
                                       minimum: 0
+                                    min_probability:
+                                      type:
+                                        - "number"
+                                        - "null"
+                                      minimum: 0
+                                      maximum: 1
                             required:
                               - "type"
                               - "pass_criteria"
@@ -65565,7 +65786,7 @@ paths:
                                   - "decision"
                               pass_criteria:
                                 type: "object"
-                                description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition."
+                                description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition. A question passes when the summed probability of its passing answers is at least `min_probability` (0 to 1, default 0.5). When the model returns no probabilities, choice and score questions use the chosen answer and ignore `min_probability`."
                                 additionalProperties:
                                   type: "object"
                                   properties:
@@ -65584,6 +65805,12 @@ paths:
                                         - "integer"
                                         - "null"
                                       minimum: 0
+                                    min_probability:
+                                      type:
+                                        - "number"
+                                        - "null"
+                                      minimum: 0
+                                      maximum: 1
                             required:
                               - "type"
                               - "pass_criteria"
@@ -65751,7 +65978,7 @@ paths:
                                   - "decision"
                               pass_criteria:
                                 type: "object"
-                                description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition."
+                                description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition. A question passes when the summed probability of its passing answers is at least `min_probability` (0 to 1, default 0.5). When the model returns no probabilities, choice and score questions use the chosen answer and ignore `min_probability`."
                                 additionalProperties:
                                   type: "object"
                                   properties:
@@ -65770,6 +65997,12 @@ paths:
                                         - "integer"
                                         - "null"
                                       minimum: 0
+                                    min_probability:
+                                      type:
+                                        - "number"
+                                        - "null"
+                                      minimum: 0
+                                      maximum: 1
                             required:
                               - "type"
                               - "pass_criteria"
@@ -65912,7 +66145,7 @@ paths:
                                   - "decision"
                               pass_criteria:
                                 type: "object"
-                                description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition."
+                                description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition. A question passes when the summed probability of its passing answers is at least `min_probability` (0 to 1, default 0.5). When the model returns no probabilities, choice and score questions use the chosen answer and ignore `min_probability`."
                                 additionalProperties:
                                   type: "object"
                                   properties:
@@ -65931,6 +66164,12 @@ paths:
                                         - "integer"
                                         - "null"
                                       minimum: 0
+                                    min_probability:
+                                      type:
+                                        - "number"
+                                        - "null"
+                                      minimum: 0
+                                      maximum: 1
                             required:
                               - "type"
                               - "pass_criteria"
@@ -66092,7 +66331,7 @@ paths:
                                   - "decision"
                               pass_criteria:
                                 type: "object"
-                                description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition."
+                                description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition. A question passes when the summed probability of its passing answers is at least `min_probability` (0 to 1, default 0.5). When the model returns no probabilities, choice and score questions use the chosen answer and ignore `min_probability`."
                                 additionalProperties:
                                   type: "object"
                                   properties:
@@ -66111,6 +66350,12 @@ paths:
                                         - "integer"
                                         - "null"
                                       minimum: 0
+                                    min_probability:
+                                      type:
+                                        - "number"
+                                        - "null"
+                                      minimum: 0
+                                      maximum: 1
                             required:
                               - "type"
                               - "pass_criteria"
@@ -66254,7 +66499,7 @@ paths:
                                   - "decision"
                               pass_criteria:
                                 type: "object"
-                                description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition."
+                                description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition. A question passes when the summed probability of its passing answers is at least `min_probability` (0 to 1, default 0.5). When the model returns no probabilities, choice and score questions use the chosen answer and ignore `min_probability`."
                                 additionalProperties:
                                   type: "object"
                                   properties:
@@ -66273,6 +66518,12 @@ paths:
                                         - "integer"
                                         - "null"
                                       minimum: 0
+                                    min_probability:
+                                      type:
+                                        - "number"
+                                        - "null"
+                                      minimum: 0
+                                      maximum: 1
                             required:
                               - "type"
                               - "pass_criteria"
@@ -66419,7 +66670,7 @@ paths:
                                   - "decision"
                               pass_criteria:
                                 type: "object"
-                                description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition."
+                                description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition. A question passes when the summed probability of its passing answers is at least `min_probability` (0 to 1, default 0.5). When the model returns no probabilities, choice and score questions use the chosen answer and ignore `min_probability`."
                                 additionalProperties:
                                   type: "object"
                                   properties:
@@ -66438,6 +66689,12 @@ paths:
                                         - "integer"
                                         - "null"
                                       minimum: 0
+                                    min_probability:
+                                      type:
+                                        - "number"
+                                        - "null"
+                                      minimum: 0
+                                      maximum: 1
                             required:
                               - "type"
                               - "pass_criteria"
@@ -66800,7 +67057,7 @@ paths:
                             - "decision"
                         pass_criteria:
                           type: "object"
-                          description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition."
+                          description: "Pass condition for each decision question, keyed by question name. Use `noul` (expected boolean) for a noul question, `choice` (options that pass) for a choice question and `score` (lowest level index that passes) for a score question. Every question needs a condition. A question passes when the summed probability of its passing answers is at least `min_probability` (0 to 1, default 0.5). When the model returns no probabilities, choice and score questions use the chosen answer and ignore `min_probability`."
                           additionalProperties:
                             type: "object"
                             properties:
@@ -66819,6 +67076,12 @@ paths:
                                   - "integer"
                                   - "null"
                                 minimum: 0
+                              min_probability:
+                                type:
+                                  - "number"
+                                  - "null"
+                                minimum: 0
+                                maximum: 1
                       required:
                         - "type"
                         - "pass_criteria"
@@ -73459,7 +73722,7 @@ paths:
       x-code-samples:
         - lang: "typescript"
           label: "Node.js"
-          source: "await orq.agentDeployments.create({ agentKey: \"my-agent\", displayName: \"Daily summary\", trigger: { schedule: { expression: \"0 0 9 * * *\", timezone: \"Europe/Amsterdam\" } } });\n"
+          source: "await orq.agentDeployments.create({ agentKey: \"my-agent\", createAgentDeploymentRequest: { displayName: \"Daily summary\", trigger: { schedule: { expression: \"0 0 9 * * *\", timezone: \"Europe/Amsterdam\" } }, payload: { input: \"Summarize yesterday's activity.\" } } });\n"
       security:
         - ApiKey: []
   /v3/deployments/{agent_key}/{deployment_id}:
@@ -73586,7 +73849,7 @@ paths:
       x-code-samples:
         - lang: "typescript"
           label: "Node.js"
-          source: "await orq.agentDeployments.update({ agentKey: \"my-agent\", deploymentId: \"01JD6KJ7B5K4YCS6QYGQBK6CTT\", status: \"AGENT_DEPLOYMENT_STATUS_PAUSED\" });\n"
+          source: "await orq.agentDeployments.update({ agentKey: \"my-agent\", deploymentId: \"01JD6KJ7B5K4YCS6QYGQBK6CTT\", updateAgentDeploymentRequest: { status: \"AGENT_DEPLOYMENT_STATUS_PAUSED\" } });\n"
       security:
         - ApiKey: []
   /v3/deployments/{agent_key}/{deployment_id}/runs:
@@ -73713,8 +73976,8 @@ paths:
               $ref: "#/components/schemas/RunAgentDeploymentRequest"
         required: true
       responses:
-        "200":
-          description: "OK"
+        "202":
+          description: "The run was accepted."
           content:
             application/json:
               schema:
@@ -73733,7 +73996,7 @@ paths:
       x-code-samples:
         - lang: "typescript"
           label: "Node.js"
-          source: "await orq.agentDeployments.run({ agentKey: \"my-agent\", deploymentId: \"01JD6KJ7B5K4YCS6QYGQBK6CTT\" });\n"
+          source: "await orq.agentDeployments.run({ agentKey: \"my-agent\", deploymentId: \"01JD6KJ7B5K4YCS6QYGQBK6CTT\", runAgentDeploymentRequest: {} });\n"
       security:
         - ApiKey: []
   /v2/agents/external:
@@ -77111,7 +77374,7 @@ paths:
             type: "string"
         - name: "all_accessible_projects"
           in: "query"
-          description: "Spans every project the caller belongs to instead of the active one."
+          description: "Spans every project the caller belongs to instead of a single active\n project. An API key uses its `project_scope`, not a header; a key created\n without one reaches every project."
           schema:
             type: "boolean"
       responses:
@@ -77469,7 +77732,7 @@ paths:
             type: "string"
         - name: "all_accessible_projects"
           in: "query"
-          description: "Spans every project the caller belongs to instead of the active one."
+          description: "Spans every project the caller belongs to instead of a single active\n project. An API key uses its `project_scope`, not a header; a key created\n without one reaches every project."
           schema:
             type: "boolean"
       responses:

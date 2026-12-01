@@ -15568,7 +15568,7 @@ func OpenapiListAgentDeploymentRuns(paramAgentKey string, paramDeploymentId stri
 	paramStatus := params.GetString("status")
 	if bartolocli.FlagPassed(params, "status") || paramStatus != "" {
 		{
-			normalized, err := bartolocli.NormalizeParam("--status", paramStatus, "", []string{"AGENT_DEPLOYMENT_RUN_STATUS_QUEUED", "AGENT_DEPLOYMENT_RUN_STATUS_RUNNING", "AGENT_DEPLOYMENT_RUN_STATUS_COMPLETED", "AGENT_DEPLOYMENT_RUN_STATUS_FAILED", "AGENT_DEPLOYMENT_RUN_STATUS_SKIPPED"})
+			normalized, err := bartolocli.NormalizeParam("--status", paramStatus, "", []string{"AGENT_DEPLOYMENT_RUN_STATUS_UNSPECIFIED", "AGENT_DEPLOYMENT_RUN_STATUS_QUEUED", "AGENT_DEPLOYMENT_RUN_STATUS_RUNNING", "AGENT_DEPLOYMENT_RUN_STATUS_COMPLETED", "AGENT_DEPLOYMENT_RUN_STATUS_FAILED", "AGENT_DEPLOYMENT_RUN_STATUS_SKIPPED"})
 			if err != nil {
 				return nil, nil, err
 			}
