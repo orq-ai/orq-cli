@@ -4,7 +4,7 @@ name: Release Build and Publish
 # npm dist-tag latest, packages/orq-rc under rc. It regenerates from the schema,
 # commits that back to main, tags and publishes a GitHub release with every
 # platform binary, then calls publish-npm.yml. Version rules, and what the orq API version means here:
-# CHANGELOG.md#versioning.
+# docs/versioning.md.
 on:
   workflow_call:
     inputs:
@@ -148,21 +148,6 @@ jobs:
         if: ${{ inputs.module_dir == '' }}
         run: printf '%s\n' "$VERSION" > VERSION
 
-      - name: Stamp the changelog
-        # Stable only: an rc is a preview of the same entries, and stamping them
-        # under an rc number would leave the stable release with nothing to say.
-        if: ${{ inputs.module_dir == '' }}
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          set -euo pipefail
-          # "## Unreleased" is written by hand, one entry per PR, and is the only
-          # description of a release anyone writes on purpose. Here it is renamed
-          # to the version being cut and becomes the notes.
-          python3 scripts/stamp-changelog.py "$VERSION" "$(date -u +%Y-%m-%d)" > release-notes-changelog.md
-          echo "--- changelog section for $VERSION ---"
-          cat release-notes-changelog.md
-
       - name: Commit regenerated code to main
         env:
           GH_TOKEN: ${{ github.token }}
@@ -175,7 +160,7 @@ jobs:
           # Per path, because a single `git add a b c || true` cannot tell a
           # missing optional path (rc has no surface.json) from a real failure,
           # and swallowing the latter releases the previous generated tree.
-          for path in "$workdir/cli/generated" "$workdir/examples" "$workdir/README.md" "$workdir/go.mod" "$workdir/go.sum" surface.json VERSION CHANGELOG.md; do
+          for path in "$workdir/cli/generated" "$workdir/examples" "$workdir/README.md" "$workdir/go.mod" "$workdir/go.sum" surface.json VERSION; do
             if [ -e "$path" ]; then git add "$path"; fi
           done
           if git diff --cached --quiet; then
@@ -296,12 +281,15 @@ jobs:
           if [ -n "$start_tag" ]; then notes_args+=(-f previous_tag_name="$start_tag"); fi
           {
             printf 'Built against **orq API %s**.\n\n' "$API_VERSION"
-            # The hand-written changelog section first - what changed, in the
-            # words of whoever changed it - then the generated commit/PR list
-            # under it as the detail nobody writes by hand.
-            if [ -s release-notes-changelog.md ]; then
-              cat release-notes-changelog.md
-              printf '\n'
+            # The hand-written "## Release notes" sections of the PRs in this
+            # release first - what changed, in the words of whoever changed it -
+            # then the generated PR list under it as the detail nobody writes.
+            if [ -n "$start_tag" ]; then
+              python3 scripts/release-notes.py "$start_tag..$target" > release-notes-prs.md
+              if [ -s release-notes-prs.md ]; then
+                cat release-notes-prs.md
+                printf '\n'
+              fi
             fi
             gh api --method POST "repos/$REPO/releases/generate-notes" \
               "${notes_args[@]}" --jq .body

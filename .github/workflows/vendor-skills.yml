@@ -56,6 +56,7 @@ jobs:
           fi
 
       - name: Vendor and record the change
+        id: vendor
         if: steps.latest.outputs.changed == 'true'
         env:
           TAG: ${{ steps.latest.outputs.tag }}
@@ -71,19 +72,11 @@ jobs:
           added="$(comm -13 <(echo "$before") <(echo "$after") | names)"
           removed="$(comm -23 <(echo "$before") <(echo "$after") | names)"
           trace="$(jq -r .version cli/custom/launch/assets/orq-trace/.claude-plugin/plugin.json)"
-          # One entry under "## Unreleased", the hand-written release notes.
+          # The release notes for this PR body; the release pipeline collects them.
           entry="**Changed:** the embedded orq skills move to assistant-plugins $TAG (was $CURRENT), with orq-trace $trace."
           [ -n "$added" ] && entry="$entry Added: $added."
           [ -n "$removed" ] && entry="$entry Removed: $removed. An existing install drops the removed skills on its next refresh; \`orq connect skills\` installs the added ones."
-          ENTRY="$entry" python3 - <<'PY'
-          import os
-          path = "CHANGELOG.md"
-          text = open(path).read()
-          marker = "## Unreleased\n"
-          assert marker in text, "CHANGELOG.md has no '## Unreleased' heading"
-          text = text.replace(marker, marker + "\n" + os.environ["ENTRY"] + "\n", 1)
-          open(path, "w").write(text)
-          PY
+          { echo "entry<<EOF"; echo "$entry"; echo "EOF"; } >> "$GITHUB_OUTPUT"
 
       - name: Test the vendored tree
         id: test
@@ -105,6 +98,7 @@ jobs:
           TAG: ${{ steps.latest.outputs.tag }}
           CURRENT: ${{ steps.latest.outputs.current }}
           RESULT: ${{ steps.test.outputs.result }}
+          NOTES: ${{ steps.vendor.outputs.entry }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
@@ -115,7 +109,7 @@ jobs:
           git config user.name "Orq GitHub Actions"
           git config user.email "admin@orq.ai"
           git switch -c "$branch"
-          git add cli/custom/skills/assets cli/custom/launch/assets/orq-trace CHANGELOG.md
+          git add cli/custom/skills/assets cli/custom/launch/assets/orq-trace
           git commit -m "$title"
           git push --force origin "$branch"
           if [ "$RESULT" = "pass" ]; then
@@ -127,7 +121,11 @@ jobs:
 
           $tests
 
-          A PR opened by this workflow starts no CI of its own (GITHUB_TOKEN), so close and reopen it, or push to it, to run the full checks before merging. Review the upstream release notes for behaviour the CLI depends on."
+          A PR opened by this workflow starts no CI of its own (GITHUB_TOKEN), so close and reopen it, or push to it, to run the full checks before merging. Review the upstream release notes for behaviour the CLI depends on.
+
+          ## Release notes
+
+          $NOTES"
           pr="$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')"
           if [ -z "$pr" ]; then
             draft=(); [ "$RESULT" = "pass" ] || draft=(--draft)

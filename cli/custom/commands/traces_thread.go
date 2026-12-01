@@ -189,7 +189,7 @@ func NewTracesThreadCommand(api TraceAPI) *cobra.Command {
 const DeprecatedTracesThreadWarning = "`orq traces thread` is deprecated and will be removed in a future release; use `orq traces conversation` (or `orq traces conv`) instead"
 
 // NewDeprecatedTracesThreadCommand builds `orq traces thread`, the name
-// `orq traces conversation` had until it was renamed. CHANGELOG's stability
+// `orq traces conversation` had until it was renamed. The stability
 // contract gives a renamed command one release in which the old spelling keeps
 // working, hidden and warning, so this is the same command, under the old
 // name and with the same flags, and its output is identical.

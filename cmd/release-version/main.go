@@ -152,7 +152,7 @@ func resolve(in input) (result, error) {
 	return result{Version: version, Tag: "v" + version, PreviousTag: "v" + in.Version, Bump: bump}, nil
 }
 
-// checkFloor is the floor rule from CHANGELOG.md#versioning, in one place for
+// checkFloor is the floor rule from docs/versioning.md, in one place for
 // every caller.
 func checkFloor(version string, tags map[string]bool) error {
 	highest, ok := highestStable(tags)

@@ -6,8 +6,8 @@ name: CI
 # regenerated from openapi.yaml, so a renamed API field or endpoint changes
 # commands and flags with nothing forcing a human to look. surface.json is the
 # committed contract; this workflow regenerates it and fails on any mismatch,
-# which turns every surface change into a reviewable diff. See CHANGELOG.md
-# for the stability contract (what users may depend on).
+# which turns every surface change into a reviewable diff. See
+# docs/stability-contract.md for the stability contract (what users may depend on).
 
 on:
   pull_request:
@@ -122,8 +122,8 @@ jobs:
             <(cd packages/orq-rc && go list -m -f '{{.Version}}' github.com/orq-ai/bartolo)
       - name: command surface matches surface.json
         run: go run ./cmd/surface-dump -check
-      - name: changelog stamping
-        run: python3 scripts/stamp-changelog.py --self-test
+      - name: release notes collection
+        run: python3 scripts/release-notes.py --self-test
       - name: stamp-only release packages stay aligned
         run: |
           set -euo pipefail

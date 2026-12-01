@@ -347,7 +347,7 @@ on SIGINT/SIGTERM, and errors go to stderr. A destructive prompt the user
 declines in a terminal exits `0` (a choice, not a failure). The full contract,
 including how
 command/flag removals are announced, lives in
-[CHANGELOG.md](./CHANGELOG.md). The command surface itself is tracked in
+[docs/stability-contract.md](./docs/stability-contract.md). The command surface itself is tracked in
 [`surface.json`](./surface.json), which CI keeps in lockstep with the code so
 surface changes are always a reviewed diff.
 
@@ -742,24 +742,21 @@ to `main`, releases when something that reaches a binary is unreleased —
 `openapi.yaml`/`.bartolo.json`, changed since that line's last tag — and calls
 `release-pipeline.yml`, which:
 
-1. Resolves the version, by the rules in [Versioning](CHANGELOG.md#versioning),
-   and takes the next free tag from it. Nobody tags by hand.
-2. Stamps `CHANGELOG.md`: the hand-written `## Unreleased` section is renamed to
-   the version being cut, a fresh empty one takes its place, and the section
-   becomes the top of the release notes. An rc release becomes
-   `<next-minor>.0-rc.<n>` and leaves the changelog alone.
-3. Regenerates `cli/generated/` from the module's schema.
-4. Commits the regenerated tree, the stamped `CHANGELOG.md` and the resolved
-   `VERSION` back to `main` (signed, through the Git Data API — `main` requires
-   verified signatures), then creates and pushes the release tag before
+1. Resolves the version, by the rules in [docs/versioning.md](docs/versioning.md),
+   and takes the next free tag from it. Nobody tags by hand. An rc release
+   becomes `<next-minor>.0-rc.<n>`.
+2. Regenerates `cli/generated/` from the module's schema.
+3. Commits the regenerated tree and the resolved `VERSION` back to `main`
+   (signed, through the Git Data API — `main` requires verified signatures), then creates and pushes the release tag before
    building. This makes the version record and its tag one release identity; a
    tag may briefly have no assets.
-5. Cross-compiles 5 platform binaries (`darwin-arm64`, `darwin-x64`,
+4. Cross-compiles 5 platform binaries (`darwin-arm64`, `darwin-x64`,
    `linux-x64`, `linux-arm64`, `win32-x64`), ad-hoc signs the macOS ones, and
    stamps version and `orqApiVersion` into all 6 `package.json` files.
-6. Creates an idempotent draft GitHub release, uploads the raw binaries, their
-   `.sha256` files, the man pages and a stamped `install.sh`, then publishes it.
-7. Calls `publish-npm.yml`, which publishes the packages under `latest`
+5. Creates an idempotent draft GitHub release whose notes are the
+   `## Release notes` sections of the PRs since the line's last tag, above
+   GitHub's generated PR list. Uploads the raw binaries, their `.sha256` files, the man pages and a stamped `install.sh`, then publishes it.
+6. Calls `publish-npm.yml`, which publishes the packages under `latest`
    (stable) or `rc` (pre-release), skipping package versions already present so
    a retry can resume. It is called rather than triggered by the release event,
    because GitHub does not start a workflow run from an event raised with
