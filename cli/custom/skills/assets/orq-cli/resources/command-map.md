@@ -365,9 +365,10 @@ There is no `experiments` group — experiments are MCP/evaluatorq-only.
 unified-annotation model (annotation review workflows); its subcommands were
 listed from `--help` and not called on either version.
 
-Note `orq evals all` (not `list`) is the evaluator listing command, and
-`orq traces create` / `orq traces delete` add and remove **span annotations**,
-not traces.
+Note `orq evals all` (not `list`) is the evaluator listing command.
+`orq traces annotate` / `orq traces remove-annotation` add and remove **span
+annotations**. On older CLI versions these are `orq traces create` /
+`orq traces delete`, which still run with a deprecation warning.
 
 **`evals` details, probed 2026-09-24 on 10.3.1 (API 4.14.20):**
 

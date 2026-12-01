@@ -164,6 +164,73 @@ func TestTracesConversationAttachesToGeneratedTracesParent(t *testing.T) {
 	}
 }
 
+// The schema names the two span annotation operations `traces create` and
+// `traces delete`, which read as creating and deleting traces. They are renamed,
+// and the old names stay as hidden commands that warn and run the same handler.
+func TestSpanAnnotationCommandsAreRenamedAndOldNamesStillRun(t *testing.T) {
+	root := buildRoot(t)
+	traces := childCommand(root, "traces")
+	if traces == nil {
+		t.Fatal("generated traces parent is not registered")
+	}
+	for _, tc := range []struct{ old, name, flag, value string }{
+		{"create", "annotate", "annotations", `[{"key":"k","value":"v"}]`},
+		{"delete", "remove-annotation", "keys", "k"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			renamed, old := childCommand(traces, tc.name), childCommand(traces, tc.old)
+			if renamed == nil || old == nil {
+				t.Fatalf("traces %s = %v, traces %s = %v; want both registered", tc.name, renamed, tc.old, old)
+			}
+			if want := tc.name + " trace-id span-id"; renamed.Use != want {
+				t.Errorf("Use = %q, want %q", renamed.Use, want)
+			}
+			if renamed.Hidden || !old.Hidden {
+				t.Errorf("hidden: %s=%v %s=%v; want only the old name hidden", tc.name, renamed.Hidden, tc.old, old.Hidden)
+			}
+			if strings.Contains(renamed.Example, " "+tc.old+" ") || !strings.Contains(renamed.Example, " "+tc.name+" ") {
+				t.Errorf("examples still show the old name:\n%s", renamed.Example)
+			}
+			if want := "Deprecated: use `orq traces " + tc.name + "`"; old.Short != want {
+				t.Errorf("old Short = %q, want %q", old.Short, want)
+			}
+
+			// The old name must reach the renamed command's handler with the
+			// flags it was given, and say what to type next time.
+			var gotArgs []string
+			var gotFlag string
+			renamed.RunE = func(c *cobra.Command, args []string) error {
+				gotArgs = args
+				gotFlag = c.Flag(tc.flag).Value.String()
+				if !c.Flags().Changed(tc.flag) {
+					t.Errorf("--%s is not marked as passed on the command that ran", tc.flag)
+				}
+				return nil
+			}
+			var stderr strings.Builder
+			restore := bartolocli.Stderr
+			bartolocli.Stderr = &stderr
+			defer func() { bartolocli.Stderr = restore }()
+			if err := old.ParseFlags([]string{"--" + tc.flag, tc.value}); err != nil {
+				t.Fatalf("old name does not accept --%s: %v", tc.flag, err)
+			}
+			if err := old.RunE(old, []string{"trace-1", "span-1"}); err != nil {
+				t.Fatalf("RunE: %v", err)
+			}
+			if !slices.Equal(gotArgs, []string{"trace-1", "span-1"}) || !strings.Contains(gotFlag, "k") {
+				t.Errorf("handler got args %v and --%s %q", gotArgs, tc.flag, gotFlag)
+			}
+			want := "`orq traces " + tc.old + "` is deprecated and will be removed in a future release; use `orq traces " + tc.name + "` instead"
+			if !strings.Contains(stderr.String(), want) {
+				t.Errorf("stderr = %q, want it to contain %q", stderr.String(), want)
+			}
+			if err := old.Args(old, []string{"trace-1"}); err == nil {
+				t.Error("old name accepts one argument; it needs trace-id and span-id like the renamed command")
+			}
+		})
+	}
+}
+
 // headings returns the group headings of the root help screen, in print order.
 func headings(root *cobra.Command) []string {
 	var out []string
