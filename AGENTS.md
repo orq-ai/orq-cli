@@ -27,7 +27,7 @@ that package), the release-packaging stamp check
 (`scripts/release-build.sh --stamp-only`), `node .github/scripts/check-release-label-config.js`
 and `node --test .github/scripts/label-pr.test.js` (release-label and PR-title
 tooling), `actionlint` over `.github/workflows/*.yml`, and
-`python3 scripts/stamp-changelog.py --self-test`.
+`python3 scripts/release-notes.py --self-test`.
 
 The second module has its own checks: `cd packages/orq-rc && go build ./... && go vet ./...`.
 
@@ -219,7 +219,7 @@ Conventional commits: `type(scope): subject`. Types in use here are `feat`,
 (`feat(auth)!: ...`) or a `BREAKING CHANGE:` footer.
 
 The type is not decoration — it is what decides the version and whether the
-changelog moves. Pick it for the user-visible effect, not the size of the diff:
+PR needs release notes. Pick it for the user-visible effect, not the size of the diff:
 a large refactor with no observable change is `refactor`, and a one-line change
 to a flag's meaning is `feat!`.
 
@@ -228,14 +228,14 @@ a "Generated with Claude Code" footer. Who wrote a change is not what a reviewer
 opens the PR to learn.
 
 Commit messages and PR titles follow the same convention, and a PR title is a
-merge gate — see [Pull request titles](#pull-request-titles). `CHANGELOG.md` is
-written by hand and stays the source of truth for the stability contract; the
-generated release notes complement it with per-PR attribution.
+merge gate — see [Pull request titles](#pull-request-titles). The hand-written
+release notes come from the PR description (see [Release notes](#release-notes));
+the generated list under them adds per-PR attribution.
 
 ## Versioning
 
-Full rules, and how the pipeline resolves a number, are in `CHANGELOG.md` under
-[Versioning](CHANGELOG.md#versioning). What you need while writing a PR: the
+Full rules, and how the pipeline resolves a number, are in
+[docs/versioning.md](docs/versioning.md). What you need while writing a PR: the
 commit type is what your change earns. The release cuts the larger of that and
 whatever the orq API version moved on its own.
 
@@ -247,7 +247,7 @@ whatever the orq API version moved on its own.
 
 **You do not tag, and you edit `VERSION` only to force a number the rules would
 not reach on their own** — how the pipeline resolves a number from the table
-above is in [Versioning](CHANGELOG.md#versioning), and stating it twice is how
+above is in [docs/versioning.md](docs/versioning.md), and stating it twice is how
 the two copies drift.
 
 **Never write a breaking commit without asking first.** A `!` on a commit
@@ -258,18 +258,18 @@ diff that earned it. Before writing one, every check below has to point at a
 major:
 
 - **Is it breaking at all?** Only a documented part of the [stability
-  contract](CHANGELOG.md#stability-contract) changing under a caller counts: a
+  contract](docs/stability-contract.md) changing under a caller counts: a
   changed `-o json` shape, a changed exit code, an existing invocation that now
   does something else, or a command or flag pulled without a deprecation
   period. New behaviour behind a new flag, a TOON rendering change, and a
   generator or internal change that leaves `surface.json` untouched are not.
   Land them as `feat:` or `refactor:`.
 - **Is it just a deprecation being collected?** Removing a spelling that
-  shipped deprecated in an earlier release — announced in the changelog, hidden
+  shipped deprecated in an earlier release — announced in the release notes, hidden
   from help, printing a notice — is **not** a major. Every caller was told a
   release ago and warned on every run since; charging the whole user base a
   major for that is noise, and it trains people to ignore majors. Land it as
-  `feat:` with a `**Removed:**` changelog entry naming the release that
+  `feat:` with a `**Removed:**` release note naming the release that
   deprecated it. Reserve the `!` for breaks nobody was warned about.
 - **Can it be additive instead?** Add the new spelling, keep the old one working
   and deprecated, remove it later — by the check above, that removal is a
@@ -281,32 +281,32 @@ major:
 
 If it still comes out a major, say so in the PR and get an explicit decision;
 otherwise land it as `feat:`/`fix:` and describe the change in the PR body and
-the changelog entry.
+its release notes.
 
-## Changelog
+## Release notes
 
-**Every PR updates `CHANGELOG.md`.** Add entries under `## Unreleased`, in the
-same PR as the change, in the same voice as the entries already there: what
-changed, what a script or a user sees differently, and why if it is not obvious.
-The release pipeline renames that section to the version being cut and publishes
-it as the release notes, so this is the only description of a release anyone
-writes.
+**Every PR with a user-visible change fills in `## Release notes` in its
+description** (the PR template has the heading), in the same voice as the notes
+in earlier [GitHub releases](https://github.com/orq-ai/orq-cli/releases): what
+changed, what a script or a user sees differently, and why if it is not
+obvious. The release pipeline (`scripts/release-notes.py`) copies that section
+of every PR in the release to the top of the GitHub release, so this is the only
+description of a release anyone writes. Edit the PR description before merge;
+an edit after the release is cut does not reach the published notes.
 
 - `feat` → `**Added:**` (or `**Changed:**` when it alters existing behaviour)
 - `fix` → `**Fixed:**`, and say what the wrong behaviour was — that is what
   tells a reader whether they were hit by it
 - breaking → `**Removed:**` or `**Changed:**`, and name the migration
 - `refactor`, `test`, `chore`, `ci`, and `docs` that do not change user-facing
-  documentation → **no entry**. The first paragraph of `CHANGELOG.md` is the
-  test: internal refactors do not belong there.
+  documentation → **leave the section empty**. Internal refactors do not belong
+  in release notes.
 
-If a PR's only changes are of the no-entry kind, say so in the PR description
-rather than inventing an entry. An empty `## Unreleased` between releases is a
-correct state; a changelog padded with refactors is not.
+`CHANGELOG.md` is a pointer to the releases; do not add entries to it.
 
 ## What scripts may depend on
 
-`CHANGELOG.md`'s [Stability contract](CHANGELOG.md#stability-contract) is
+The [stability contract](docs/stability-contract.md) is
 binding, not aspirational. The parts that most often catch a change out:
 `-o json` on stdout is the machine contract and mirrors the API response shape;
 TOON (the default terminal format) is presentation-only and may change; errors

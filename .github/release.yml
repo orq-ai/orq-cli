@@ -1,8 +1,8 @@
 # Categories GitHub uses for the auto-generated release notes ("What's Changed" +
 # contributor list) that `gh release create --generate-notes` writes in
 # .github/workflows/release-pipeline.yml. Those notes are PR-based with
-# attributions; CHANGELOG.md remains the hand-written source of truth for the
-# stability contract.
+# attributions; the hand-written "## Release notes" sections of those PRs go
+# above them (scripts/release-notes.py).
 #
 # The release:* namespace is reserved for .github/workflows/label-pr.yml.
 # .github/scripts/check-release-label-config.js fails CI if these workflow-owned

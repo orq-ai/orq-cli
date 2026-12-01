@@ -10,7 +10,7 @@ import (
 
 // TOON is the CLI's default human-facing output format, but it is
 // presentation-only: the stability-guaranteed machine contract is -o json (see
-// CHANGELOG.md). toon-go has no tagged releases, so the dependency is pinned
+// docs/stability-contract.md). toon-go has no tagged releases, so the dependency is pinned
 // to an exact pseudo-version in go.mod. This golden test is the tripwire for
 // bumping that pin: if a newer toon-go renders differently, the test fails
 // loudly and the change ships as a conscious golden update instead of a
@@ -66,7 +66,7 @@ func TestToonGoldenOutput(t *testing.T) {
 	if string(got) != string(want) {
 		t.Fatalf("TOON output changed relative to the pinned golden.\n"+
 			"If this is a deliberate toon-go bump, regenerate with UPDATE_GOLDEN=1,\n"+
-			"review the rendering diff, and mention it in CHANGELOG.md.\n--- got ---\n%s\n--- want ---\n%s",
+			"review the rendering diff, and mention it in the PR's release notes.\n--- got ---\n%s\n--- want ---\n%s",
 			got, want)
 	}
 }

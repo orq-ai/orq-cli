@@ -17,7 +17,7 @@ import (
 )
 
 // DeprecatedAPIBaseFlag re-registers --api-base-url on a command that used to
-// own it, as an alias of the global --server. CHANGELOG's stability contract
+// own it, as an alias of the global --server. The stability contract (docs/stability-contract.md)
 // gives a removed flag one release of warning before it disappears.
 //
 // Hidden, but not cobra's MarkDeprecated: pflag prints that notice through the

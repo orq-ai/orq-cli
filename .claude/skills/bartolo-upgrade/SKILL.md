@@ -57,15 +57,15 @@ repeated here. This file is the upgrade sequence and the review it requires.
    new call's source under
    `$(go env GOMODCACHE)/github.com/orq-ai/bartolo@vX.Y.Z` and, when reading
    does not settle it, exercise it in a scratch module rather than guessing.
-7. **Write the `## Unreleased` entry in `CHANGELOG.md`,** naming the commands
+7. **Write the `## Release notes` section of the PR description,** naming the commands
    from step 6, both lines when the rc tree differs, and what is unchanged for
    scripts. If step 6 genuinely found nothing a user or script can observe,
-   there is no entry and the commit is a `chore` —
-   [AGENTS.md](../../../AGENTS.md#changelog) decides that, not the size of the
-   diff. What is not allowed is skipping the entry because you skipped step 6.
+   the section stays empty and the commit is a `chore` —
+   [AGENTS.md](../../../AGENTS.md#release-notes) decides that, not the size of the
+   diff. What is not allowed is skipping the notes because you skipped step 6.
 8. **Commit as a conventional commit,** with a body naming the upstream releases
    crossed. `!` only when a documented contract in
-   [CHANGELOG.md](../../../CHANGELOG.md#stability-contract) breaks under a
+   [docs/stability-contract.md](../../../docs/stability-contract.md) breaks under a
    caller; ask before writing one. A command or flag leaving `surface.json`
    without a deprecation notice in an earlier release is that case — keep the old
    spelling alive from `cli/custom/`, announce it, and drop it a release later.
@@ -80,7 +80,7 @@ there with the pinned version, and diff — a genuine regen is byte-identical.
 
 - "Tests and the surface gate pass, so nothing user-visible changed" — the
   surface gate does not read output format. Do step 6.
-- "No changelog entry needed" before step 6 has been done. That conclusion is
+- "No release notes needed" before step 6 has been done. That conclusion is
   step 6's output, not an input.
 - "It's just a pin bump" — every bump regenerates code, and two of the three
   bumps this repo has done also changed `cli/custom/`.
