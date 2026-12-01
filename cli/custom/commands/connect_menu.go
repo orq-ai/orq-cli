@@ -24,7 +24,7 @@ func addCapabilityFlags(f *pflag.FlagSet) *capabilitySelection {
 	sel := &capabilitySelection{include: map[string]*bool{}, exclude: map[string]*bool{}}
 	help := map[string]string{
 		capGateway: "route model calls through the orq AI Gateway",
-		capOtel:    "send Claude Code's native telemetry to orq",
+		capOtel:    "capture Claude Code sessions as orq threads (native telemetry and the orq-trace plugin)",
 		capSkills:  "install the orq skills",
 		capMCP:     "register the orq MCP server",
 	}

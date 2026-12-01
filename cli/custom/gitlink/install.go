@@ -141,6 +141,13 @@ func workDir(repo string) (string, error) {
 	return abs, nil
 }
 
+// RepoRoot is the top of the git repository holding repo, or the working
+// directory when repo is empty.
+func RepoRoot(ctx context.Context, repo string) (string, error) {
+	top, _, err := locate(ctx, repo)
+	return top, err
+}
+
 func locate(ctx context.Context, repo string) (top, hooksDir string, err error) {
 	wd, err := workDir(repo)
 	if err != nil {

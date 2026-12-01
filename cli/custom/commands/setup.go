@@ -271,7 +271,11 @@ type agentResult struct {
 	// MCP failure on the same agent.
 	Otel      string `json:"otel,omitempty"`
 	OtelError string `json:"otel_error,omitempty"`
-	Error     string `json:"error,omitempty"`
+	// OtelPlugin is the orq-trace plugin installed with otel, as a one-line
+	// outcome; OtelPluginError is its failure or skip.
+	OtelPlugin      string `json:"otel_plugin,omitempty"`
+	OtelPluginError string `json:"otel_plugin_error,omitempty"`
+	Error           string `json:"error,omitempty"`
 	// MCPError is an MCP write that was attempted and failed. Separate from
 	// Error because Error is the gateway's — the final screen renders it under
 	// that label — and one agent can lose both wires in the same run. Folding
@@ -2024,7 +2028,7 @@ func resolveCapabilities(rep *reporter, opts *setupOptions, agents []string) ([]
 func capabilityLabels() map[string]string {
 	return map[string]string{
 		capGateway: fmt.Sprintf("%-9s route the agent's model calls through orq", capGateway),
-		capOtel:    fmt.Sprintf("%-9s trace the agent's sessions into orq", capOtel),
+		capOtel:    fmt.Sprintf("%-9s capture the agent's sessions as orq threads", capOtel),
 		capSkills:  fmt.Sprintf("%-9s install the orq skills so the agent knows how to use orq", capSkills),
 		capMCP:     fmt.Sprintf("%-9s give the agent orq's MCP tools (the agent logs in itself)", capMCP),
 	}
@@ -2449,6 +2453,12 @@ func printFinalScreen(rep *reporter, agents []agentResult, links map[string]stri
 			rows = append(rows, capRow{paint(ansiRed, "✗"), capOtel, a.OtelError})
 		case a.Otel != "":
 			rows = append(rows, capRow{paint(ansiOK, "✓"), capOtel, tilde(a.Otel)})
+		}
+		switch {
+		case a.OtelPluginError != "":
+			rows = append(rows, capRow{paint(ansiRed, "✗"), launch.TracePluginName, a.OtelPluginError})
+		case a.OtelPlugin != "":
+			rows = append(rows, capRow{paint(ansiOK, "✓"), launch.TracePluginName, a.OtelPlugin})
 		}
 		if len(rows) == 0 {
 			continue

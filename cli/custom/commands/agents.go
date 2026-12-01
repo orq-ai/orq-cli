@@ -88,6 +88,9 @@ type agentSpec struct {
 	otelPresent func(path string) (bool, error)
 	// removeOtel restores only native settings still matching the sidecar's last write.
 	removeOtel func(path string) (bool, error)
+	// tracePlugin installs the orq-trace plugin with the otel capability, so
+	// sessions run outside `orq launch` are captured as coding threads.
+	tracePlugin bool
 }
 
 // preferredCodingModels are matched as prefixes against the live catalogue, in order.
@@ -123,7 +126,8 @@ func agentRegistry() []agentSpec {
 			otelPresent: func(path string) (bool, error) {
 				return claudeNativeOtelState(path, launch.OTLPEndpoint(launch.APIBaseFor(os.Getenv)))
 			},
-			removeOtel: removeClaudeNativeOtel,
+			removeOtel:  removeClaudeNativeOtel,
+			tracePlugin: true,
 		},
 		{
 			ID:    "codex",
@@ -394,6 +398,9 @@ func claudeNativeOtelEnv(endpoint, apiKey string) map[string]string {
 		env[key] = value
 	}
 	env["OTEL_EXPORTER_OTLP_ENDPOINT"] = endpoint
+	// Claude Code strips OTEL_* from its hooks' env, so the orq-trace plugin
+	// takes the same destination from ORQ_OTLP_ENDPOINT.
+	env["ORQ_OTLP_ENDPOINT"] = endpoint
 	if apiKey != "" {
 		env["OTEL_EXPORTER_OTLP_HEADERS"] = "Authorization=Bearer " + apiKey
 	}
@@ -470,7 +477,7 @@ func claudeOtelManagedKeys() []string {
 	for key := range claudeOtelSettings {
 		keys = append(keys, key)
 	}
-	keys = append(keys, "OTEL_EXPORTER_OTLP_ENDPOINT", "OTEL_EXPORTER_OTLP_HEADERS")
+	keys = append(keys, "OTEL_EXPORTER_OTLP_ENDPOINT", "OTEL_EXPORTER_OTLP_HEADERS", "ORQ_OTLP_ENDPOINT")
 	sort.Strings(keys)
 	return keys
 }

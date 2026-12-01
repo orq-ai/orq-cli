@@ -891,10 +891,18 @@ type otelResult struct {
 	Skipped string `json:"skipped,omitempty"`
 	// LoginToken is set when the bearer written is the login token, which expires within the hour.
 	LoginToken bool `json:"login_token,omitempty"`
+	// Plugin is the orq-trace plugin leg for an agent that installs it:
+	// installed, already_installed or installed_by_you.
+	Plugin        string `json:"plugin,omitempty"`
+	PluginVersion string `json:"plugin_version,omitempty"`
+	PluginNoKey   bool   `json:"plugin_no_key,omitempty"`
+	PluginSkipped string `json:"plugin_skipped,omitempty"`
+	PluginError   string `json:"plugin_error,omitempty"`
 }
 
-// connectOtel configures Claude Code's native metrics and logs exporters. It
-// writes only the user's settings file and never invokes Claude's plugin CLI.
+// connectOtel configures Claude Code's native metrics and logs exporters in
+// the user's settings file, then installs the orq-trace plugin through
+// Claude's plugin manager so sessions outside `orq launch` become threads.
 func connectOtel(rep *reporter, opts *setupOptions, agents []string) (results []otelResult, failed bool) {
 	cred, credErr := durableCredential(opts)
 	if credErr == nil && cred.key == "" && opts.useLoginToken {
@@ -969,9 +977,24 @@ func connectOtel(rep *reporter, opts *setupOptions, agents []string) (results []
 			rep.warn("%-8s %-9s uses your login token: traces stop when it expires, in about an hour — %s", id, capOtel, otelKeyRemedy(id))
 		}
 		sh := detectShell(viper.GetString("config-directory"))
-		results = append(results, otelResult{
+		result := otelResult{
 			Agent: id, Path: path, Already: already, ShellExportsKey: envFileExports(sh) && cred.source != sessionTokenSource, LoginToken: cred.source == sessionTokenSource,
-		})
+		}
+		if spec.tracePlugin {
+			plugin := connectClaudeTracePlugin(path, cred.key, cred.source == sessionTokenSource)
+			result.Plugin, result.PluginVersion, result.PluginNoKey = plugin.State, plugin.Version, plugin.NoKey
+			result.PluginSkipped, result.PluginError = plugin.Skipped, plugin.Error
+			switch {
+			case plugin.Error != "":
+				rep.fail("%-8s %-9s %s plugin: %s", id, capOtel, launch.TracePluginName, plugin.Error)
+				failed = true
+			case plugin.Skipped != "":
+				rep.warn("%-8s %-9s %s plugin skipped: %s; sessions run outside 'orq launch claude' are not captured", id, capOtel, launch.TracePluginName, plugin.Skipped)
+			case !opts.finalScreen:
+				rep.ok("%-8s %-9s %s plugin %s", id, capOtel, launch.TracePluginName, tracePluginDetail(plugin))
+			}
+		}
+		results = append(results, result)
 	}
 	return results, failed
 }
@@ -1183,6 +1206,9 @@ func dryRunConnect(rep *reporter, opts *setupOptions, agents, caps []string) err
 						}
 					}
 					rep.info("%-8s otel      %s  (%s)", id, tilde(path), what)
+					if spec.tracePlugin {
+						rep.info("%-8s otel      installs the %s plugin (claude plugin install %s --marketplace %s) and sets its API key", id, launch.TracePluginName, launch.TracePluginName, launch.TraceMarketplaceRepo)
+					}
 				}
 			}
 		}
@@ -1526,6 +1552,14 @@ func wiredTargets(agents, caps []string, opts *setupOptions) []wiredTarget {
 					}
 					out = append(out, wiredTarget{agent: id, capability: capOtel, path: path, status: status})
 				}
+				if spec.tracePlugin {
+					switch wired, err := tracePluginWired(path); {
+					case err != nil:
+						out = append(out, wiredTarget{agent: id, capability: capOtel, path: launch.TracePluginRef, status: "warn"})
+					case wired:
+						out = append(out, wiredTarget{agent: id, capability: capOtel, path: launch.TracePluginRef, status: "pass"})
+					}
+				}
 			}
 		}
 	}
@@ -1765,6 +1799,21 @@ func removeWiring(rep *reporter, agents, caps []string, opts *setupOptions, path
 		}
 		if hasCap(caps, capOtel) {
 			remove(capOtel, spec.otelConfig, spec.removeOtel)
+			if spec.tracePlugin && spec.otelConfig != nil {
+				for _, path := range scopedPaths(capOtel, spec.otelConfig, opts) {
+					switch removed, err := removeClaudeTracePlugin(path); {
+					case err != nil:
+						rep.fail("%-8s %-9s %s plugin: %v", id, capOtel, launch.TracePluginName, err)
+						r.Error = err.Error()
+						failed = true
+					case removed:
+						rep.ok("orq removed the %s plugin from %s", launch.TracePluginName, id)
+						if !slices.Contains(removedFrom, capOtel) {
+							removedFrom = append(removedFrom, capOtel)
+						}
+					}
+				}
+			}
 		}
 		r.Removed = removedFrom
 		rows = append(rows, r)
@@ -2101,6 +2150,7 @@ func connectSetupCapabilities(rep *reporter, opts *setupOptions, agents []string
 	if hasCap(opts.caps, capOtel) {
 		otelResults, _ := connectOtel(rep, opts, agents)
 		results = applyOtelResults(results, otelResults)
+		offerGitLinking(rep, opts, otelResults)
 	}
 	return results
 }
@@ -2148,12 +2198,26 @@ func applyOtelResults(results []agentResult, otel []otelResult) []agentResult {
 			}
 			found = true
 			results[i].Otel, results[i].OtelError = o.Path, o.Error
+			results[i].OtelPlugin, results[i].OtelPluginError = otelPluginSummary(o)
 		}
 		if !found {
-			results = append(results, agentResult{Agent: o.Agent, Otel: o.Path, OtelError: o.Error})
+			plugin, pluginErr := otelPluginSummary(o)
+			results = append(results, agentResult{Agent: o.Agent, Otel: o.Path, OtelError: o.Error, OtelPlugin: plugin, OtelPluginError: pluginErr})
 		}
 	}
 	return results
+}
+
+// otelPluginSummary is the orq-trace row of setup's final screen: a skip is
+// shown as a failure because the sessions it would capture are not captured.
+func otelPluginSummary(o otelResult) (detail, failure string) {
+	switch {
+	case o.PluginError != "":
+		return "", o.PluginError
+	case o.PluginSkipped != "":
+		return "", o.PluginSkipped
+	}
+	return tracePluginDetail(tracePluginOutcome{State: o.Plugin, Version: o.PluginVersion, NoKey: o.PluginNoKey}), ""
 }
 
 // gatewayOptedOut reports an opt-in agent whose gateway this run did not ask

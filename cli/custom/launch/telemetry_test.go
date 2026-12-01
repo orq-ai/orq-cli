@@ -194,6 +194,20 @@ func TestTraceDefersToAnInstalledPlugin(t *testing.T) {
 	}
 }
 
+// An installed copy still wins over the shipped one, so an older install says
+// how to catch up rather than tracing silently with older hooks.
+func TestTraceWarnsWhenTheInstalledPluginIsOlder(t *testing.T) {
+	var calls []probeCall
+	listed := `[{"id": "orq-trace@orq-claude-plugin", "version": "0.1.0", "enabled": true}]`
+	plan, _ := resolveClaude(traceCtx(GatewayFlags{Trace: true}, recordingProbe(&calls, listed, "")))
+	if dir := pluginDirArg(plan); dir != "" {
+		t.Fatalf("second copy of the hooks loaded (%s)", dir)
+	}
+	if !warningsContain(plan, "older than the "+vendoredTraceVersion()) || !warningsContain(plan, "claude plugin update "+TracePluginRef) {
+		t.Fatalf("warnings: %v", plan.Warnings)
+	}
+}
+
 // A disabled install does not trace, so the session copy is still needed.
 func TestTraceIgnoresADisabledInstall(t *testing.T) {
 	var calls []probeCall
