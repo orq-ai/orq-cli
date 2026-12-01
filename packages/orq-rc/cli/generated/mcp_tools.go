@@ -115,6 +115,24 @@ func mcpTools() []mcpserver.ToolDef {
 			return decoded, err
 		}),
 		mcpserver.APITool(mcpserver.ToolDef{
+			Name:         "responses_delete",
+			Title:        "Delete response",
+			Description:  "Delete response\n\nDeletes a stored response by its ID.",
+			Group:        "responses",
+			InputSchema:  json.RawMessage(`{"additionalProperties":false,"properties":{"response_id":{"description":"The ID of the response to retrieve","type":"string"}},"required":["response_id"],"type":"object"}`),
+			OutputSchema: json.RawMessage(`{"properties":{"deleted":{"type":["boolean","null"]},"id":{"type":["string","null"]},"object":{"type":["string","null"]}},"type":"object"}`),
+			WrapResult:   false,
+			ReadOnly:     false,
+			Destructive:  true,
+			Idempotent:   true,
+			Routes: []mcpserver.ArgRoute{
+				{Prop: "response_id", WireName: "response_id", In: "path", Required: true},
+			},
+		}, func(req *mcpserver.APIRequest) (any, error) {
+			_, decoded, err := OpenapiDeleteResponse(req.Arg("path", "response_id"), req.Params)
+			return decoded, err
+		}),
+		mcpserver.APITool(mcpserver.ToolDef{
 			Name:         "responses_get",
 			Title:        "Retrieve response",
 			Description:  "Retrieve response\n\nRetrieves a previously created response by its ID.",
@@ -3789,6 +3807,24 @@ func mcpTools() []mcpserver.ToolDef {
 			Routes:       []mcpserver.ArgRoute{},
 		}, func(req *mcpserver.APIRequest) (any, error) {
 			_, decoded, err := OpenapiModelListLitellm(req.Params)
+			return decoded, err
+		}),
+		mcpserver.APITool(mcpserver.ToolDef{
+			Name:         "models_retrieve",
+			Title:        "Retrieve model",
+			Description:  "Retrieve model\n\nRetrieves a single model available through the AI Router by its ID.",
+			Group:        "models",
+			InputSchema:  json.RawMessage(`{"additionalProperties":false,"properties":{"model_id":{"description":"The model identifier in provider/model format (e.g. openai/gpt-4o).","type":"string"}},"required":["model_id"],"type":"object"}`),
+			OutputSchema: json.RawMessage(`{"properties":{"created":{"type":["integer","null"]},"id":{"type":["string","null"]},"object":{"type":["string","null"]},"owned_by":{"type":["string","null"]}},"type":"object"}`),
+			WrapResult:   false,
+			ReadOnly:     true,
+			Destructive:  false,
+			Idempotent:   true,
+			Routes: []mcpserver.ArgRoute{
+				{Prop: "model_id", WireName: "model_id", In: "path", Required: true},
+			},
+		}, func(req *mcpserver.APIRequest) (any, error) {
+			_, decoded, err := OpenapiRetrieveModel(req.Arg("path", "model_id"), req.Params)
 			return decoded, err
 		}),
 		mcpserver.APITool(mcpserver.ToolDef{

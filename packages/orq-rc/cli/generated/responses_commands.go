@@ -831,6 +831,51 @@ func registerresponsesCommands(root *cobra.Command) {
 		var examples string
 
 		cmd := &cobra.Command{
+			Use:     "delete response-id",
+			Short:   "Delete response",
+			Long:    bartolocli.Markdown("Deletes a stored response by its ID.\n\n## Arguments\n\n- `response-id` — The ID of the response to retrieve"),
+			Example: examples,
+			Args:    cobra.MinimumNArgs(1),
+			RunE: func(cmd *cobra.Command, args []string) error {
+
+				bartolocli.MarkPassedFlags(cmd, params)
+				if err := bartolocli.ConfirmDestructive(cmd, args); err != nil {
+					return err
+				}
+
+				_, decoded, err := OpenapiDeleteResponse(args[0], params)
+				if err != nil {
+					return bartolocli.OperationError(err)
+				}
+
+				if err := bartolocli.Formatter.Format(decoded); err != nil {
+					return errors.Wrap(err, "formatting failed")
+				}
+
+				return nil
+
+			},
+		}
+		bartolocli.HelpSection(parent, cmd, "AI Gateway")
+		parent.AddCommand(cmd)
+		bartolocli.AddForceFlag(cmd)
+
+		bartolocli.SetCustomFlags(cmd)
+
+		if cmd.Flags().HasFlags() {
+			params.BindPFlags(cmd.Flags())
+		}
+
+	}()
+
+	func() {
+		parent := responsesCmd
+
+		params := viper.New()
+
+		var examples string
+
+		cmd := &cobra.Command{
 			Use:     "get response-id",
 			Short:   "Retrieve response",
 			Long:    bartolocli.Markdown("Retrieves a previously created response by its ID.\n\n## Arguments\n\n- `response-id` — The ID of the response to retrieve"),

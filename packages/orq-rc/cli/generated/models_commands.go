@@ -1590,6 +1590,47 @@ func registermodelsCommands(root *cobra.Command) {
 
 		var examples string
 
+		cmd := &cobra.Command{
+			Use:     "retrieve model-id",
+			Short:   "Retrieve model",
+			Long:    bartolocli.Markdown("Retrieves a single model available through the AI Router by its ID.\n\n## Arguments\n\n- `model-id` — The model identifier in provider/model format (e.g. openai/gpt-4o)."),
+			Example: examples,
+			Args:    cobra.MinimumNArgs(1),
+			RunE: func(cmd *cobra.Command, args []string) error {
+
+				bartolocli.MarkPassedFlags(cmd, params)
+
+				_, decoded, err := OpenapiRetrieveModel(args[0], params)
+				if err != nil {
+					return bartolocli.OperationError(err)
+				}
+
+				if err := bartolocli.Formatter.Format(decoded); err != nil {
+					return errors.Wrap(err, "formatting failed")
+				}
+
+				return nil
+
+			},
+		}
+		bartolocli.HelpSection(parent, cmd, "AI Gateway")
+		parent.AddCommand(cmd)
+
+		bartolocli.SetCustomFlags(cmd)
+
+		if cmd.Flags().HasFlags() {
+			params.BindPFlags(cmd.Flags())
+		}
+
+	}()
+
+	func() {
+		parent := modelsCmd
+
+		params := viper.New()
+
+		var examples string
+
 		examples += "  " + parent.CommandPath() + " update id --example\n"
 
 		cmd := &cobra.Command{
