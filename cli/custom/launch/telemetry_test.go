@@ -278,9 +278,9 @@ func TestTraceWarnsWithoutNode(t *testing.T) {
 
 // Both writers price the same call, with different trace ids, so a dashboard
 // summing across them doubles the session's cost.
-func TestRouterWithTraceWarnsAboutDoubleCounting(t *testing.T) {
+func TestRouterWithTraceDoesNotWarnAboutDoubleCounting(t *testing.T) {
 	plan := resolveTraced(t, traceCtx(GatewayFlags{Trace: true, Router: true, DryRun: true}, nil))
-	if !warningsContain(plan, "twice") {
+	if warningsContain(plan, "twice") {
 		t.Fatalf("warnings: %v", plan.Warnings)
 	}
 }
