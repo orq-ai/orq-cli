@@ -148,6 +148,9 @@ controls on surface changes, whichever side they originate from.
   `orq connect` wrote into Claude's `settings.json` overrides its own choice.
   Claude applies that file over the environment launch passes in, so
   `--no-gateway` or a different billing mode would otherwise do nothing, silently.
+
+## [12.15.3](https://github.com/orq-ai/orq-cli/releases/tag/v12.15.3) — 2026-12-01
+
 - **Changed:** the embedded orq skills move to assistant-plugins v5.3.0 (was v5.0.0), with orq-trace 0.6.1. Added: `orq-build-benchmark`, `orq-grade-skill`, `orq-trace-format`.
 
 ## [12.15.1](https://github.com/orq-ai/orq-cli/releases/tag/v12.15.1) — 2026-12-01
