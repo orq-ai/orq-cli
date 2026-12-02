@@ -65,6 +65,7 @@ var commandGroup = map[string]string{
 	"logout":     groupGetStarted,
 	"status":     groupGetStarted,
 	"switch":     groupGetStarted,
+	"search":     groupUtilities,
 
 	"models":          groupGateway,
 	"model-catalog":   groupGateway,

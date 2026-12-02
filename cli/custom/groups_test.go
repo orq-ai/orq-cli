@@ -43,7 +43,7 @@ func buildRoot(t *testing.T) *cobra.Command {
 	root := bartolocli.Root
 	RegisterHelpGroups(root)
 	generated.Register(root)
-	Register(root, commands.TraceAPI{})
+	Register(root, commands.TraceAPI{}, nil)
 	return root
 }
 
@@ -421,6 +421,6 @@ func buildSectionedRoot(t *testing.T, stampLeaves bool, unknownFor string) *cobr
 			}
 		}
 	}
-	Register(root, commands.TraceAPI{})
+	Register(root, commands.TraceAPI{}, nil)
 	return root
 }
