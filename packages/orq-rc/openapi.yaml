@@ -2591,7 +2591,7 @@ components:
           properties:
             _id:
               type: "string"
-              default: "reasoning_01m8v1pgvw655m5060s5rzwyk7"
+              default: "reasoning_01m8vbfk8rgqw4vwz8h648e9bb"
               description: "Unique identifier for the part. Format: reasoning_{ulid} (e.g., reasoning_01hxyz...)"
               example: "reasoning_01hxyz123abc"
             kind:
@@ -10721,24 +10721,32 @@ components:
           $ref: "#/components/schemas/TraceCost"
         id:
           type: "string"
+          description: "Root span ID; same value as `root_span_id` and `span_id`."
         span_id:
           type: "string"
+          description: "Root span ID; same value as `root_span_id` and `id`."
         parent_id:
           type: "string"
+          description: "Parent span ID of the root span; empty for a top-level trace."
         type:
           type: "string"
+          description: "Span type of the root span; `trace` for a trace summary."
         context:
           $ref: "#/components/schemas/TraceContext"
         attributes:
           type: "object"
+          description: "Attributes recorded on the root span."
         start_time:
           type: "string"
+          description: "Root span start time; same value as `started_at`."
           format: "date-time"
         end_time:
           type: "string"
+          description: "Root span end time; same value as `ended_at`."
           format: "date-time"
         duration:
           type: "number"
+          description: "Root span duration in milliseconds; same value as `duration_ms`."
           format: "double"
     SpanSummary:
       type: "object"
@@ -10934,6 +10942,7 @@ components:
           type: "string"
         span_id:
           type: "string"
+      description: "Trace and root span identifiers carried by the trace summary."
     ListViewsResponse:
       type: "object"
       properties:
@@ -32056,7 +32065,7 @@ paths:
                                 type: "string"
                                 format: "ulid"
                                 pattern: "^[0-9A-HJKMNP-TV-Z]{26}$"
-                                default: "01M8V1PGV1AJ331HTSNDQCRVRS"
+                                default: "01M8VBFK7VF1DQ6FPFVB1D1Q1D"
                                 readOnly: true
                                 description: "The unique identifier of the playground knowledge base"
                               knowledge_id:
@@ -41578,7 +41587,7 @@ paths:
                                       properties:
                                         id:
                                           type: "string"
-                                          default: "01M8V1PGX19RXAYEDS3GDVPDKT"
+                                          default: "01M8VBFK9Z33PH8ETMPB1ZEDZY"
                                         name:
                                           type: "string"
                                         description:
@@ -43215,7 +43224,7 @@ paths:
                                       properties:
                                         id:
                                           type: "string"
-                                          default: "01M8V1PGXCVZM0G6YC7QGZ9ZM2"
+                                          default: "01M8VBFKAB19R8DJDVZ9H94N0J"
                                         name:
                                           type: "string"
                                         description:
@@ -52301,7 +52310,7 @@ paths:
                           properties:
                             _id:
                               type: "string"
-                              default: "tool_01M8V1PGYBK5A57FZNKS09DX6W"
+                              default: "tool_01M8VBFKBC2XE9HNVY99E6CSWR"
                             path:
                               type: "string"
                               description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -52402,7 +52411,7 @@ paths:
                           properties:
                             _id:
                               type: "string"
-                              default: "tool_01M8V1PGYCV1FH5T2XZMCCDAMT"
+                              default: "tool_01M8VBFKBDVT2ZBMC4NKC9YS27"
                             path:
                               type: "string"
                               description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -52505,7 +52514,7 @@ paths:
                           properties:
                             _id:
                               type: "string"
-                              default: "tool_01M8V1PGYCBBNQBB8298ATQW9W"
+                              default: "tool_01M8VBFKBDM64DJR97F925X1HE"
                             path:
                               type: "string"
                               description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -52649,7 +52658,7 @@ paths:
                           properties:
                             _id:
                               type: "string"
-                              default: "tool_01M8V1PGYD7J3RHP44TWZ7ZGGX"
+                              default: "tool_01M8VBFKBEYFEZHE0NA5XW197M"
                             path:
                               type: "string"
                               description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -53137,7 +53146,7 @@ paths:
                     properties:
                       _id:
                         type: "string"
-                        default: "tool_01M8V1PGYFWGCECFSV5C5TA5XK"
+                        default: "tool_01M8VBFKBMRNNTJN32ENFM7XP8"
                       path:
                         type: "string"
                         description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -53238,7 +53247,7 @@ paths:
                     properties:
                       _id:
                         type: "string"
-                        default: "tool_01M8V1PGYMWESPB3VBW3JDNGD5"
+                        default: "tool_01M8VBFKBMQFXVGFHBWEMWD28G"
                       path:
                         type: "string"
                         description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -53341,7 +53350,7 @@ paths:
                     properties:
                       _id:
                         type: "string"
-                        default: "tool_01M8V1PGYN2PZ20S2ZCN5YM92E"
+                        default: "tool_01M8VBFKBN5QMP9GCJZFJAMMBH"
                       path:
                         type: "string"
                         description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -53485,7 +53494,7 @@ paths:
                     properties:
                       _id:
                         type: "string"
-                        default: "tool_01M8V1PGYNH0PB6MWXYKF7DY9H"
+                        default: "tool_01M8VBFKBNB01K7THQAHGBTY30"
                       path:
                         type: "string"
                         description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -53990,7 +53999,7 @@ paths:
                     properties:
                       _id:
                         type: "string"
-                        default: "tool_01M8V1PGYQ18MMKYJB3DP5D28P"
+                        default: "tool_01M8VBFKBQSWVY0E6G1M2SPBXM"
                       path:
                         type: "string"
                         description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -54091,7 +54100,7 @@ paths:
                     properties:
                       _id:
                         type: "string"
-                        default: "tool_01M8V1PGYQXGXTP1Y07E0WVZM3"
+                        default: "tool_01M8VBFKBQJ4KENWWED06F1SPJ"
                       path:
                         type: "string"
                         description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -54194,7 +54203,7 @@ paths:
                     properties:
                       _id:
                         type: "string"
-                        default: "tool_01M8V1PGYQEWJKK0TYVMGZEF0B"
+                        default: "tool_01M8VBFKBR1ZNZ0MWVKRZEN6T3"
                       path:
                         type: "string"
                         description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -54338,7 +54347,7 @@ paths:
                     properties:
                       _id:
                         type: "string"
-                        default: "tool_01M8V1PGYRV7SJF51KAGAFYEH9"
+                        default: "tool_01M8VBFKBR9D06Y8YN642PKC4J"
                       path:
                         type: "string"
                         description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -54507,7 +54516,7 @@ paths:
                     properties:
                       _id:
                         type: "string"
-                        default: "tool_01M8V1PGYVN8Y8RXRFZW0DE5PN"
+                        default: "tool_01M8VBFKBWK2E56N3X3P9M0FJ9"
                       path:
                         type: "string"
                         description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -54608,7 +54617,7 @@ paths:
                     properties:
                       _id:
                         type: "string"
-                        default: "tool_01M8V1PGYW10680DV7VQHWPJNP"
+                        default: "tool_01M8VBFKBWKGKE3X189N7EW090"
                       path:
                         type: "string"
                         description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -54711,7 +54720,7 @@ paths:
                     properties:
                       _id:
                         type: "string"
-                        default: "tool_01M8V1PGYW7XZ2QGRW9TGAHH6S"
+                        default: "tool_01M8VBFKBWDBPJBJS8XX27S71W"
                       path:
                         type: "string"
                         description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -54855,7 +54864,7 @@ paths:
                     properties:
                       _id:
                         type: "string"
-                        default: "tool_01M8V1PGYWMHH7SY1DR0R36YEW"
+                        default: "tool_01M8VBFKBX7EZ05FERZCR05H5V"
                       path:
                         type: "string"
                         description: "Entity storage path.\n\nWith workspace-level API keys, use the format `project/folder/subfolder/...`. The first element must be the display name of an existing project, followed by nested folders (auto-created as needed). Example: `Default Project/agents`.\n\nWith project-level API keys, the project is predetermined by the API key, so the path is relative to that project. Example: `agents`. For backward compatibility, a leading project name is ignored when it matches the scoped project."
@@ -69051,6 +69060,16 @@ paths:
       x-cli-list-fields:
         - "group"
         - "metrics"
+      x-code-samples:
+        - lang: "curl"
+          label: "cURL"
+          source: "curl --request POST \\\n  --url 'https://my.orq.ai/v3/traces/aggregate' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"from\": \"2026-10-01T00:00:00Z\",\n    \"to\": \"2026-10-02T00:00:00Z\",\n    \"group_by\": [\"provider\"],\n    \"compute\": [{ \"metric\": \"trace_count\", \"op\": \"count\" }],\n    \"limit\": 10\n  }'\n"
+        - lang: "python"
+          label: "Python"
+          source: "import os\n\nfrom orq_ai_sdk import Orq\nfrom orq_ai_sdk.utils import parse_datetime\n\nwith Orq(\n    api_key=os.getenv(\"ORQ_API_KEY\"),\n) as orq:\n    result = orq.traces.aggregate(\n        from_=parse_datetime(\"2026-10-01T00:00:00Z\"),\n        to=parse_datetime(\"2026-10-02T00:00:00Z\"),\n        group_by=[\"provider\"],\n        compute=[{\"metric\": \"trace_count\", \"op\": \"count\"}],\n        limit=10,\n    )\n\n    print(result)\n"
+        - lang: "typescript"
+          label: "Node.js"
+          source: "import { Orq } from \"@orq-ai/node\";\n\nconst orq = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nasync function run() {\n  const result = await orq.traces.aggregate({\n    from: new Date(\"2026-10-01T00:00:00Z\"),\n    to: new Date(\"2026-10-02T00:00:00Z\"),\n    groupBy: [\"provider\"],\n    compute: [{ metric: \"trace_count\", op: \"count\" }],\n    limit: 10,\n  });\n\n  console.log(result);\n}\n\nrun();\n"
       security:
         - ApiKey: []
   /v3/traces/facets:
@@ -69078,6 +69097,16 @@ paths:
       x-cli-group: "traces"
       x-cli-name: "listFacets"
       x-cli-help-section: "Observability"
+      x-code-samples:
+        - lang: "curl"
+          label: "cURL"
+          source: "curl --get 'https://my.orq.ai/v3/traces/facets' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\"\n"
+        - lang: "python"
+          label: "Python"
+          source: "import os\n\nfrom orq_ai_sdk import Orq\n\nwith Orq(\n    api_key=os.getenv(\"ORQ_API_KEY\"),\n) as orq:\n    result = orq.traces.list_facets()\n\n    print(result)\n"
+        - lang: "typescript"
+          label: "Node.js"
+          source: "import { Orq } from \"@orq-ai/node\";\n\nconst orq = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nasync function run() {\n  const result = await orq.traces.listFacets();\n\n  console.log(result);\n}\n\nrun();\n"
       security:
         - ApiKey: []
   /v3/traces/facets/{field}:
@@ -69141,6 +69170,16 @@ paths:
       x-cli-group: "traces"
       x-cli-name: "listFacetValues"
       x-cli-help-section: "Observability"
+      x-code-samples:
+        - lang: "curl"
+          label: "cURL"
+          source: "curl --get 'https://my.orq.ai/v3/traces/facets/status' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --data-urlencode 'from=2026-10-01T00:00:00Z' \\\n  --data-urlencode 'to=2026-10-02T00:00:00Z' \\\n  --data-urlencode 'limit=10'\n"
+        - lang: "python"
+          label: "Python"
+          source: "import os\n\nfrom orq_ai_sdk import Orq\nfrom orq_ai_sdk.utils import parse_datetime\n\nwith Orq(\n    api_key=os.getenv(\"ORQ_API_KEY\"),\n) as orq:\n    result = orq.traces.list_facet_values(\n        field=\"status\",\n        from_=parse_datetime(\"2026-10-01T00:00:00Z\"),\n        to=parse_datetime(\"2026-10-02T00:00:00Z\"),\n        limit=10,\n    )\n\n    print(result)\n"
+        - lang: "typescript"
+          label: "Node.js"
+          source: "import { Orq } from \"@orq-ai/node\";\n\nconst orq = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nasync function run() {\n  const result = await orq.traces.listFacetValues({\n    field: \"status\",\n    from: new Date(\"2026-10-01T00:00:00Z\"),\n    to: new Date(\"2026-10-02T00:00:00Z\"),\n    limit: 10,\n  });\n\n  console.log(result);\n}\n\nrun();\n"
       security:
         - ApiKey: []
   /v3/traces/fields:
@@ -69174,6 +69213,16 @@ paths:
       x-cli-group: "traces"
       x-cli-name: "listFields"
       x-cli-help-section: "Observability"
+      x-code-samples:
+        - lang: "curl"
+          label: "cURL"
+          source: "curl --get 'https://my.orq.ai/v3/traces/fields' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\"\n"
+        - lang: "python"
+          label: "Python"
+          source: "import os\n\nfrom orq_ai_sdk import Orq\n\nwith Orq(\n    api_key=os.getenv(\"ORQ_API_KEY\"),\n) as orq:\n    result = orq.traces.list_fields()\n\n    print(result)\n"
+        - lang: "typescript"
+          label: "Node.js"
+          source: "import { Orq } from \"@orq-ai/node\";\n\nconst orq = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nasync function run() {\n  const result = await orq.traces.listFields();\n\n  console.log(result);\n}\n\nrun();\n"
       security:
         - ApiKey: []
   /v3/traces/filters:
@@ -69207,6 +69256,16 @@ paths:
       x-cli-group: "traces"
       x-cli-name: "listFilters"
       x-cli-help-section: "Observability"
+      x-code-samples:
+        - lang: "curl"
+          label: "cURL"
+          source: "curl --get 'https://my.orq.ai/v3/traces/filters' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\"\n"
+        - lang: "python"
+          label: "Python"
+          source: "import os\n\nfrom orq_ai_sdk import Orq\n\nwith Orq(\n    api_key=os.getenv(\"ORQ_API_KEY\"),\n) as orq:\n    result = orq.traces.list_filters()\n\n    print(result)\n"
+        - lang: "typescript"
+          label: "Node.js"
+          source: "import { Orq } from \"@orq-ai/node\";\n\nconst orq = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nasync function run() {\n  const result = await orq.traces.listFilters();\n\n  console.log(result);\n}\n\nrun();\n"
       security:
         - ApiKey: []
   /v3/traces/query:
@@ -69240,6 +69299,16 @@ paths:
       x-cli-group: "traces"
       x-cli-name: "queryOql"
       x-cli-help-section: "Observability"
+      x-code-samples:
+        - lang: "curl"
+          label: "cURL"
+          source: "curl --request POST \\\n  --url 'https://my.orq.ai/v3/traces/query' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"from\": \"2026-10-01T00:00:00Z\",\n    \"to\": \"2026-10-02T00:00:00Z\",\n    \"oql\": \"fetch traces | filter status == \\\"error\\\" | limit 20\"\n  }'\n"
+        - lang: "python"
+          label: "Python"
+          source: "import os\n\nfrom orq_ai_sdk import Orq\nfrom orq_ai_sdk.utils import parse_datetime\n\nwith Orq(\n    api_key=os.getenv(\"ORQ_API_KEY\"),\n) as orq:\n    result = orq.traces.query(\n        from_=parse_datetime(\"2026-10-01T00:00:00Z\"),\n        to=parse_datetime(\"2026-10-02T00:00:00Z\"),\n        oql='fetch traces | filter status == \"error\" | limit 20',\n    )\n\n    print(result)\n"
+        - lang: "typescript"
+          label: "Node.js"
+          source: "import { Orq } from \"@orq-ai/node\";\n\nconst orq = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nasync function run() {\n  const result = await orq.traces.query({\n    from: new Date(\"2026-10-01T00:00:00Z\"),\n    to: new Date(\"2026-10-02T00:00:00Z\"),\n    oql: 'fetch traces | filter status == \"error\" | limit 20',\n  });\n\n  console.log(result);\n}\n\nrun();\n"
       security:
         - ApiKey: []
   /v3/traces/search:
@@ -69280,6 +69349,16 @@ paths:
         - "models"
         - "usage.total_tokens"
         - "cost.total"
+      x-code-samples:
+        - lang: "curl"
+          label: "cURL"
+          source: "curl --request POST \\\n  --url 'https://my.orq.ai/v3/traces/search' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"from\": \"2026-10-01T00:00:00Z\",\n    \"to\": \"2026-10-02T00:00:00Z\",\n    \"query\": \"checkout\",\n    \"limit\": 10\n  }'\n"
+        - lang: "python"
+          label: "Python"
+          source: "import os\n\nfrom orq_ai_sdk import Orq\nfrom orq_ai_sdk.utils import parse_datetime\n\nwith Orq(\n    api_key=os.getenv(\"ORQ_API_KEY\"),\n) as orq:\n    result = orq.traces.search(\n        from_=parse_datetime(\"2026-10-01T00:00:00Z\"),\n        to=parse_datetime(\"2026-10-02T00:00:00Z\"),\n        query=\"checkout\",\n        limit=10,\n    )\n\n    print(result)\n"
+        - lang: "typescript"
+          label: "Node.js"
+          source: "import { Orq } from \"@orq-ai/node\";\n\nconst orq = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nasync function run() {\n  const result = await orq.traces.search({\n    from: new Date(\"2026-10-01T00:00:00Z\"),\n    to: new Date(\"2026-10-02T00:00:00Z\"),\n    query: \"checkout\",\n    limit: 10,\n  });\n\n  console.log(result);\n}\n\nrun();\n"
       security:
         - ApiKey: []
   /v3/traces/{trace_id}:
@@ -69324,6 +69403,16 @@ paths:
       x-cli-group: "traces"
       x-cli-name: "get"
       x-cli-help-section: "Observability"
+      x-code-samples:
+        - lang: "curl"
+          label: "cURL"
+          source: "curl --get 'https://my.orq.ai/v3/traces/6b9bf4d94704f936d11b3f4ffb7bcd78' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\"\n"
+        - lang: "python"
+          label: "Python"
+          source: "import os\n\nfrom orq_ai_sdk import Orq\n\nwith Orq(\n    api_key=os.getenv(\"ORQ_API_KEY\"),\n) as orq:\n    result = orq.traces.get(\n        trace_id=\"6b9bf4d94704f936d11b3f4ffb7bcd78\",\n    )\n\n    print(result)\n"
+        - lang: "typescript"
+          label: "Node.js"
+          source: "import { Orq } from \"@orq-ai/node\";\n\nconst orq = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nasync function run() {\n  const result = await orq.traces.get({\n    traceId: \"6b9bf4d94704f936d11b3f4ffb7bcd78\",\n  });\n\n  console.log(result);\n}\n\nrun();\n"
       security:
         - ApiKey: []
   /v3/traces/{trace_id}/conversation:
@@ -69427,6 +69516,16 @@ paths:
         - "model"
         - "usage.total_tokens"
         - "duration_ms"
+      x-code-samples:
+        - lang: "curl"
+          label: "cURL"
+          source: "curl --get 'https://my.orq.ai/v3/traces/6b9bf4d94704f936d11b3f4ffb7bcd78/spans' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --data-urlencode 'limit=10'\n"
+        - lang: "python"
+          label: "Python"
+          source: "import os\n\nfrom orq_ai_sdk import Orq\n\nwith Orq(\n    api_key=os.getenv(\"ORQ_API_KEY\"),\n) as orq:\n    result = orq.traces.list_spans(\n        trace_id=\"6b9bf4d94704f936d11b3f4ffb7bcd78\",\n        limit=10,\n    )\n\n    print(result)\n"
+        - lang: "typescript"
+          label: "Node.js"
+          source: "import { Orq } from \"@orq-ai/node\";\n\nconst orq = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nasync function run() {\n  const result = await orq.traces.listSpans({\n    traceId: \"6b9bf4d94704f936d11b3f4ffb7bcd78\",\n    limit: 10,\n  });\n\n  console.log(result);\n}\n\nrun();\n"
       security:
         - ApiKey: []
   /v3/traces/{trace_id}/spans/{span_id}:
@@ -69477,6 +69576,16 @@ paths:
       x-cli-group: "traces"
       x-cli-name: "getSpan"
       x-cli-help-section: "Observability"
+      x-code-samples:
+        - lang: "curl"
+          label: "cURL"
+          source: "curl --get 'https://my.orq.ai/v3/traces/6b9bf4d94704f936d11b3f4ffb7bcd78/spans/4ebad350b30f2a68' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\"\n"
+        - lang: "python"
+          label: "Python"
+          source: "import os\n\nfrom orq_ai_sdk import Orq\n\nwith Orq(\n    api_key=os.getenv(\"ORQ_API_KEY\"),\n) as orq:\n    result = orq.traces.get_span(\n        trace_id=\"6b9bf4d94704f936d11b3f4ffb7bcd78\",\n        span_id=\"4ebad350b30f2a68\",\n    )\n\n    print(result)\n"
+        - lang: "typescript"
+          label: "Node.js"
+          source: "import { Orq } from \"@orq-ai/node\";\n\nconst orq = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nasync function run() {\n  const result = await orq.traces.getSpan({\n    traceId: \"6b9bf4d94704f936d11b3f4ffb7bcd78\",\n    spanId: \"4ebad350b30f2a68\",\n  });\n\n  console.log(result);\n}\n\nrun();\n"
       security:
         - ApiKey: []
   /v3/traces/{trace_id}/spans/{span_id}/evaluate:
