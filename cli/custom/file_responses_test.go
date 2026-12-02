@@ -1,8 +1,11 @@
 package custom
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -15,6 +18,7 @@ const (
 	jsonlBody = "{\"row\":1}\n{\"row\":2}" // the live API sends no trailing newline
 	csvBody   = "row,answer\n1,\"a, b\"\n"
 	jsonBody  = `[{"row":1},{"row":2}]`
+	batchBody = "{\"custom_id\":\"a\"}\n{\"custom_id\":\"b\"}"
 )
 
 type exportServer struct {
@@ -31,6 +35,11 @@ func newExportServer(t *testing.T) *exportServer {
 		s.requests.Add(1)
 		s.path.Store(r.URL.Path)
 		s.format.Store(r.URL.Query().Get("format"))
+		if r.URL.Path == "/v3/router/batches/B/results" {
+			w.Header().Set("Content-Type", "application/jsonl")
+			_, _ = w.Write([]byte(batchBody))
+			return
+		}
 		if strings.Contains(r.URL.Path, "/MISSING/") {
 			http.Error(w, `{"message":"not found"}`, http.StatusNotFound)
 			return
@@ -139,5 +148,76 @@ func TestExportRunGeneratedOpReturnsBodyString(t *testing.T) {
 				t.Errorf("decoded = %#v, want %q", decoded, want)
 			}
 		})
+	}
+}
+
+// --output-file writes what stdout would get for jsonl and csv, and JSON (not
+// TOON or a table) for --format json; stdout stays empty.
+func TestExportRunOutputFile(t *testing.T) {
+	srv := newExportServer(t)
+	for format, want := range map[string]string{"jsonl": jsonlBody + "\n", "csv": csvBody} {
+		t.Run(format, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "run."+format)
+			stdout, stderr, err := runExport(t, srv, "EXP", "RUN", "--format", format, "--output-file", path)
+			if err != nil {
+				t.Fatalf("export-run: %v (stderr %q)", err, stderr)
+			}
+			got, _ := os.ReadFile(path)
+			if string(got) != want || stdout != "" {
+				t.Errorf("file = %q, stdout = %q; want file %q and no stdout", got, stdout, want)
+			}
+			if !strings.Contains(stderr, "Wrote") {
+				t.Errorf("stderr = %q, want a Wrote line", stderr)
+			}
+		})
+	}
+	t.Run("json", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "run.json")
+		if _, stderr, err := runExport(t, srv, "EXP", "RUN", "--format", "json", "--output-file", path); err != nil {
+			t.Fatalf("export-run: %v (stderr %q)", err, stderr)
+		}
+		got, _ := os.ReadFile(path)
+		var rows []map[string]any
+		if err := json.Unmarshal(got, &rows); err != nil || len(rows) != 2 {
+			t.Errorf("file = %q, want a JSON array of 2 rows (%v)", got, err)
+		}
+	})
+	t.Run("error writes no file", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "run.csv")
+		if _, _, err := runExport(t, srv, "MISSING", "RUN", "--format", "csv", "--output-file", path); err == nil {
+			t.Fatal("want an error for a 404")
+		}
+		if _, err := os.Stat(path); !os.IsNotExist(err) {
+			t.Errorf("file exists after a failed export: %v", err)
+		}
+	})
+}
+
+// batches download-results is the other file-response operation: its body is
+// always jsonl, through the CLI, --output-file and the generated op (MCP).
+func TestBatchDownloadResultsIsAFile(t *testing.T) {
+	srv := newExportServer(t)
+	t.Setenv("ORQ_API_KEY", "sk-test")
+	run := func(args ...string) (string, string, error) {
+		root := buildRoot(t)
+		root.SetArgs(append([]string{"--server", srv.URL, "batches", "download-results", "B"}, args...))
+		var err error
+		stdout, stderr := captureOutput(t, func() { err = root.Execute() })
+		return stdout, stderr, err
+	}
+	stdout, stderr, err := run()
+	if err != nil || stdout != batchBody+"\n" {
+		t.Fatalf("stdout = %q, err = %v (stderr %q)", stdout, err, stderr)
+	}
+	path := filepath.Join(t.TempDir(), "results.jsonl")
+	if _, stderr, err := run("--output-file", path); err != nil {
+		t.Fatalf("--output-file: %v (stderr %q)", err, stderr)
+	}
+	if got, _ := os.ReadFile(path); string(got) != batchBody+"\n" {
+		t.Errorf("file = %q", got)
+	}
+	_, decoded, err := generated.OpenapiDownloadBatchResults("B", viper.New())
+	if err != nil || decoded != batchBody {
+		t.Errorf("generated op: decoded = %#v, err = %v", decoded, err)
 	}
 }
