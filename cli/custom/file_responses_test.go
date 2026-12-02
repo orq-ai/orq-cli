@@ -10,7 +10,10 @@ import (
 	"sync/atomic"
 	"testing"
 
+	bartolocli "github.com/orq-ai/bartolo/cli"
 	"github.com/spf13/viper"
+	"orq/cli/custom/auth"
+	"orq/cli/custom/commands"
 	"orq/cli/generated"
 )
 
@@ -64,9 +67,26 @@ func newExportServer(t *testing.T) *exportServer {
 
 func runExport(t *testing.T, srv *exportServer, args ...string) (stdout, stderr string, err error) {
 	t.Helper()
+	return executeIsolated(t, append([]string{"--server", srv.URL, "experiments", "export-run"}, args...)...)
+}
+
+// executeIsolated runs the real command tree under a throwaway HOME. Execute
+// leaves package globals behind (the resolved --server, which picks the session
+// file later auth tests read, viper, the explicit-key flag, bartolocli.Creds).
+func executeIsolated(t *testing.T, args ...string) (stdout, stderr string, err error) {
+	t.Helper()
+	t.Setenv("HOME", t.TempDir())
 	t.Setenv("ORQ_API_KEY", "sk-test")
+	prevCreds, prevExplicit := bartolocli.Creds, commands.UsingExplicitAPIKey()
+	prevServer, prevSource := auth.Server(), auth.ServerSource()
+	t.Cleanup(func() {
+		viper.Reset()
+		bartolocli.Creds = prevCreds
+		commands.SetExplicitAPIKey(prevExplicit)
+		auth.SetServer(prevServer, prevSource)
+	})
 	root := buildRoot(t)
-	root.SetArgs(append([]string{"--server", srv.URL, "experiments", "export-run"}, args...))
+	root.SetArgs(args)
 	stdout, stderr = captureOutput(t, func() { err = root.Execute() })
 	return
 }
@@ -197,13 +217,8 @@ func TestExportRunOutputFile(t *testing.T) {
 // always jsonl, through the CLI, --output-file and the generated op (MCP).
 func TestBatchDownloadResultsIsAFile(t *testing.T) {
 	srv := newExportServer(t)
-	t.Setenv("ORQ_API_KEY", "sk-test")
 	run := func(args ...string) (string, string, error) {
-		root := buildRoot(t)
-		root.SetArgs(append([]string{"--server", srv.URL, "batches", "download-results", "B"}, args...))
-		var err error
-		stdout, stderr := captureOutput(t, func() { err = root.Execute() })
-		return stdout, stderr, err
+		return executeIsolated(t, append([]string{"--server", srv.URL, "batches", "download-results", "B"}, args...)...)
 	}
 	stdout, stderr, err := run()
 	if err != nil || stdout != batchBody+"\n" {
