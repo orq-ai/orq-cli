@@ -221,6 +221,20 @@ func TestCodexLaunchPassesOTLPEndpoint(t *testing.T) {
 	}
 }
 
+func TestCodexLaunchSetsActiveProfile(t *testing.T) {
+	probe := codexTraceProbe("codex-cli 0.173.0", codexTraceListJSON)
+	plan := resolveCodexTraced(t, codexCtx(codexHomeWith(t, ""), GatewayFlags{Trace: true, Model: "openai/gpt-5.4"}, probe))
+	if _, set := plan.Env["ORQ_ACTIVE_PROFILE"]; set {
+		t.Fatalf("no profile: ORQ_ACTIVE_PROFILE = %q, want unset", plan.Env["ORQ_ACTIVE_PROFILE"])
+	}
+	ctx := codexCtx(codexHomeWith(t, ""), GatewayFlags{Trace: true, Model: "openai/gpt-5.4"}, probe)
+	ctx.Creds.Profile = "work"
+	plan = resolveCodexTraced(t, ctx)
+	if plan.Env["ORQ_ACTIVE_PROFILE"] != "work" {
+		t.Fatalf("ORQ_ACTIVE_PROFILE = %q, want work", plan.Env["ORQ_ACTIVE_PROFILE"])
+	}
+}
+
 func TestCodexLaunchSendsGitRemoteHeader(t *testing.T) {
 	probe := codexTraceProbe("codex-cli 0.173.0", codexTraceListJSON)
 	ctx := codexCtx(codexHomeWith(t, ""), GatewayFlags{Trace: true, Model: "openai/gpt-5.4"}, probe)

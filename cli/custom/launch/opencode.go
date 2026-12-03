@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 )
 
 // openCodeSessionPlugin is the opencode-session plugin vendored from
@@ -129,6 +130,9 @@ func resolveOpenCodeFamily(ctx *AgentContext, family openCodeFamily) (*LaunchPla
 			"ORQ_SERVER":  ctx.Creds.APIBaseURL,
 		},
 	}
+	if ctx.Creds.Profile != "" {
+		plan.Env["ORQ_ACTIVE_PROFILE"] = ctx.Creds.Profile
+	}
 	var plugins []string
 	if family.sessionPlugin {
 		pluginDir, err := wireOpenCodeSession(ctx, plan)
@@ -214,6 +218,9 @@ func wireOpenCodeSession(ctx *AgentContext, plan *LaunchPlan) (string, error) {
 		return "", nil
 	}
 	plan.Env["ORQ_OTLP_ENDPOINT"] = OTLPEndpoint(ctx.Creds.APIBaseURL)
+	if openCodeSessionConnected(ctx) {
+		return "", nil
+	}
 	if ctx.Flags.DryRun {
 		return filepath.Join("<session tempdir>", openCodeSessionPluginName), nil
 	}
@@ -232,6 +239,55 @@ func wireOpenCodeSession(ctx *AgentContext, plan *LaunchPlan) (string, error) {
 		return "", err
 	}
 	return pluginDir, nil
+}
+
+// openCodeSessionConnected reports the entry `orq connect opencode otel` owns
+// in the global opencode.json: its sidecar claims the entry and the entry is
+// still listed. OpenCode would load a launch copy as a second plugin, so every
+// fact would be sent twice.
+func openCodeSessionConnected(ctx *AgentContext) bool {
+	home := ctx.HomeDir
+	if home == nil {
+		home = os.UserHomeDir
+	}
+	homeDir, err := home()
+	if err != nil || homeDir == "" {
+		return false
+	}
+	configPath := filepath.Join(homeDir, ".config", "opencode", "opencode.json")
+	raw, err := os.ReadFile(configPath + ".orq-session-plugin.json")
+	if err != nil {
+		return false
+	}
+	var owned struct {
+		Version   int    `json:"version"`
+		PluginDir string `json:"plugin_dir"`
+		Entry     bool   `json:"entry"`
+	}
+	if json.Unmarshal(raw, &owned) != nil || owned.Version != 1 || !owned.Entry {
+		return false
+	}
+	pluginDir := owned.PluginDir
+	if pluginDir == "" {
+		pluginDir = filepath.Join(filepath.Dir(configPath), "orq", openCodeSessionPluginName)
+	}
+	raw, err = os.ReadFile(configPath)
+	if err != nil {
+		return false
+	}
+	var config struct {
+		Plugins []any `json:"plugins"`
+	}
+	if json.Unmarshal(raw, &config) != nil {
+		return false
+	}
+	return slices.ContainsFunc(config.Plugins, func(entry any) bool {
+		target, _ := entry.(string)
+		if object, ok := entry.(map[string]any); ok {
+			target, _ = object["package"].(string)
+		}
+		return target != "" && filepath.Clean(target) == filepath.Clean(pluginDir)
+	})
 }
 
 type openCodeProvider struct {

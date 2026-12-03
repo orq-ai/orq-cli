@@ -75,6 +75,9 @@ func resolveCodex(ctx *AgentContext) (*LaunchPlan, error) {
 			"ORQ_OTLP_ENDPOINT": OTLPEndpoint(ctx.Creds.APIBaseURL),
 		},
 	}
+	if ctx.Creds.Profile != "" {
+		plan.Env["ORQ_ACTIVE_PROFILE"] = ctx.Creds.Profile
+	}
 	plan.Capture = CaptureMode(ctx.Flags)
 	appendModelWarnings(plan, resolved, codexNormalize, "openai/gpt-5.4")
 

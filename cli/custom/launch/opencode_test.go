@@ -19,6 +19,7 @@ func openCodeCtx(flags GatewayFlags, version string, probeErr error) *AgentConte
 		ExecProbe: func(string, ...string) (string, error) {
 			return version, probeErr
 		},
+		HomeDir: func() (string, error) { return "", errors.New("no home in tests") },
 	}
 }
 
@@ -63,6 +64,55 @@ func TestOpenCodeLaunchAddsSessionPlugin(t *testing.T) {
 	plan.Cleanup()
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
 		t.Fatalf("cleanup left %s behind", dir)
+	}
+}
+
+func TestOpenCodeLaunchSetsActiveProfile(t *testing.T) {
+	plan, _ := resolveOpenCodeLaunch(t, opencodeAgent(), openCodeCtx(GatewayFlags{Trace: true}, "2.4.4", nil))
+	if _, set := plan.Env["ORQ_ACTIVE_PROFILE"]; set {
+		t.Fatalf("no profile: ORQ_ACTIVE_PROFILE = %q, want unset", plan.Env["ORQ_ACTIVE_PROFILE"])
+	}
+	ctx := openCodeCtx(GatewayFlags{Trace: true}, "2.4.4", nil)
+	ctx.Creds.Profile = "work"
+	plan, _ = resolveOpenCodeLaunch(t, opencodeAgent(), ctx)
+	if plan.Env["ORQ_ACTIVE_PROFILE"] != "work" {
+		t.Fatalf("ORQ_ACTIVE_PROFILE = %q, want work", plan.Env["ORQ_ACTIVE_PROFILE"])
+	}
+}
+
+func TestOpenCodeLaunchSkipsCopyWhenConnectOwnsTheEntry(t *testing.T) {
+	home := t.TempDir()
+	configDir := filepath.Join(home, ".config", "opencode")
+	pluginDir := filepath.Join(configDir, "orq", "opencode-session")
+	if err := os.MkdirAll(configDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	configPath := filepath.Join(configDir, "opencode.json")
+	config := `{"plugins":[{"package":"` + pluginDir + `","options":{"endpoint":"https://api.orq.ai/v2/otel"}}]}`
+	if err := os.WriteFile(configPath, []byte(config), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sidecar := `{"version":1,"plugin_dir":"` + pluginDir + `","entry":true}`
+	if err := os.WriteFile(configPath+".orq-session-plugin.json", []byte(sidecar), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx := openCodeCtx(GatewayFlags{Trace: true}, "2.4.4", nil)
+	ctx.HomeDir = func() (string, error) { return home, nil }
+	plan, launchConfig := resolveOpenCodeLaunch(t, opencodeAgent(), ctx)
+	if _, ok := launchConfig["plugins"]; ok {
+		t.Fatalf("plugins should be absent when connect owns the entry: %v", launchConfig["plugins"])
+	}
+	if plan.Env["ORQ_OTLP_ENDPOINT"] != OTLPEndpoint(DefaultGatewayAPIBaseURL) {
+		t.Fatalf("ORQ_OTLP_ENDPOINT = %q", plan.Env["ORQ_OTLP_ENDPOINT"])
+	}
+
+	if err := os.WriteFile(configPath, []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, launchConfig = resolveOpenCodeLaunch(t, opencodeAgent(), ctx)
+	if plugins, _ := launchConfig["plugins"].([]any); len(plugins) != 1 {
+		t.Fatalf("a sidecar whose entry was removed should not stop the launch copy: %v", launchConfig["plugins"])
 	}
 }
 
