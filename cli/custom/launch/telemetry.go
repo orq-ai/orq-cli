@@ -110,14 +110,17 @@ func wireTrace(ctx *AgentContext, plan *LaunchPlan) error {
 	}
 
 	// A second copy of the hooks would write every span twice.
-	installed, err := TracePluginInstalled(ctx.ExecProbe)
+	installed, version, err := tracePluginInstall(ctx.ExecProbe)
 	if err != nil {
 		plan.Warnings = append(plan.Warnings, fmt.Sprintf(
 			"could not read your installed claude plugins (%v); if orq-trace is installed and enabled there, this session writes every span twice", err))
 	}
 	if installed {
-		plan.Warnings = append(plan.Warnings,
-			"using the orq-trace plugin already installed in your claude config instead of loading the one this CLI ships")
+		warning := "using the orq-trace plugin already installed in your claude config instead of loading the one this CLI ships"
+		if shipped := vendoredTraceVersion(); version != "" && shipped != "" && !versionAtLeast(version, shipped) {
+			warning = fmt.Sprintf("using the orq-trace plugin %s installed in your claude config, older than the %s this CLI ships; update it with 'claude plugin update %s'", version, shipped, TracePluginRef)
+		}
+		plan.Warnings = append(plan.Warnings, warning)
 		return nil
 	}
 	pluginDir := filepath.Join(dir, TracePluginName)
@@ -184,7 +187,27 @@ const traceSwitchVersion = "0.5.0"
 // reports it. An unreadable or absent version counts as too old, because the
 // cost of guessing wrong is a session traced after the user declined.
 func honoursTraceSwitch(version string) bool {
-	want := strings.Split(traceSwitchVersion, ".")
+	return versionAtLeast(version, traceSwitchVersion)
+}
+
+// vendoredTraceVersion is the version of the orq-trace copy this CLI ships.
+func vendoredTraceVersion() string {
+	raw, err := fs.ReadFile(tracePlugin, "assets/orq-trace/package.json")
+	if err != nil {
+		return ""
+	}
+	var manifest struct {
+		Version string `json:"version"`
+	}
+	if json.Unmarshal(raw, &manifest) != nil {
+		return ""
+	}
+	return manifest.Version
+}
+
+// versionAtLeast compares dotted versions; an unreadable version is never at least min.
+func versionAtLeast(version, min string) bool {
+	want := strings.Split(min, ".")
 	got := strings.Split(strings.TrimPrefix(strings.TrimSpace(version), "v"), ".")
 	if len(got) < len(want) {
 		return false

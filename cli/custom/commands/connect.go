@@ -100,7 +100,7 @@ func agentReceives(spec agentSpec, caps []string) bool {
 	return (hasCap(caps, capGateway) && spec.writeProvider != nil) ||
 		(hasCap(caps, capSkills) && skills.Receives(spec.ID)) ||
 		(hasCap(caps, capMCP) && spec.writeMCP != nil) ||
-		(hasCap(caps, capOtel) && spec.writeOtel != nil)
+		(hasCap(caps, capOtel) && spec.receivesOtel())
 }
 
 // agentReceivesByDefault is agentReceives for a run that did not name the
@@ -294,7 +294,7 @@ func reportUnwirableAgents(rep *reporter, agents, caps []string) []string {
 			rep.info("%-8s no MCP support in this agent — nothing to configure", id)
 			unreachable++
 		}
-		if wantOtel && spec.writeOtel == nil {
+		if wantOtel && !spec.receivesOtel() {
 			rep.info("%-8s no native OTel settings for this agent — nothing to configure", id)
 			unreachable++
 		}
@@ -332,10 +332,11 @@ Capabilities:
             session can reach your workspace's tools. The entry is a URL and
             nothing else: the agent logs in to the server itself, over OAuth, so
             this needs no credential either.
-  otel      Configures Claude Code's native metrics and logs exporters to send
-            telemetry to your resolved orq server. Claude Code only for now.
-            A durable credential is written into its user settings when one is
-            available; without one, exporter settings are saved with a warning.
+  otel      Captures coding sessions as orq threads. For Claude Code it configures
+            the native metrics and logs exporters and installs the orq-trace
+            plugin; for Codex it installs the codex-trace plugin and stores its
+            API key under CODEX_HOME. Both need a durable credential; without
+            one, nothing is written.
 
 ` + "`mcp`" + ` is written machine-wide by default. ` + "`--local`" + ` writes it into this project
 instead, for the agents that read a project config (Claude Code, Codex, Kimi Code, OpenCode, Kilo and Cursor).
@@ -749,7 +750,7 @@ func connectSelected(cmd *cobra.Command, rep *reporter, opts *setupOptions, agen
 		completedCapability = completedCapability || result.Path != ""
 	}
 	for _, result := range otelResults {
-		completedCapability = completedCapability || result.Path != ""
+		completedCapability = completedCapability || result.Path != "" || result.Plugin != ""
 	}
 	var finalizeErr error
 	if opts.onConnectSuccess != nil && !failed && completedCapability {
@@ -891,10 +892,18 @@ type otelResult struct {
 	Skipped string `json:"skipped,omitempty"`
 	// LoginToken is set when the bearer written is the login token, which expires within the hour.
 	LoginToken bool `json:"login_token,omitempty"`
+	// Plugin is the orq-trace plugin leg for an agent that installs it:
+	// installed, already_installed or installed_by_you.
+	Plugin        string `json:"plugin,omitempty"`
+	PluginVersion string `json:"plugin_version,omitempty"`
+	PluginNoKey   bool   `json:"plugin_no_key,omitempty"`
+	PluginSkipped string `json:"plugin_skipped,omitempty"`
+	PluginError   string `json:"plugin_error,omitempty"`
 }
 
-// connectOtel configures Claude Code's native metrics and logs exporters. It
-// writes only the user's settings file and never invokes Claude's plugin CLI.
+// connectOtel configures Claude Code's native metrics and logs exporters in
+// the user's settings file, then installs the orq-trace plugin through
+// Claude's plugin manager so sessions outside `orq launch` become threads.
 func connectOtel(rep *reporter, opts *setupOptions, agents []string) (results []otelResult, failed bool) {
 	cred, credErr := durableCredential(opts)
 	if credErr == nil && cred.key == "" && opts.useLoginToken {
@@ -907,7 +916,7 @@ func connectOtel(rep *reporter, opts *setupOptions, agents []string) (results []
 		if !ok {
 			continue
 		}
-		if !spec.nativeOtel() {
+		if !spec.receivesOtel() {
 			rep.info("%-8s %-9s native OTel settings are not supported for this agent", id, capOtel)
 			results = append(results, otelResult{Agent: id, Skipped: "native OTel settings are not supported for this agent"})
 			continue
@@ -924,11 +933,13 @@ func connectOtel(rep *reporter, opts *setupOptions, agents []string) (results []
 		}
 		// Validate the document before deciding whether to update it. A host or
 		// auth mismatch is repairable; unreadable JSON is not safe to overwrite.
-		if _, err := readJSONConfig(path); err != nil {
-			rep.fail("%-8s %-9s %v", id, capOtel, err)
-			results = append(results, otelResult{Agent: id, Error: err.Error()})
-			failed = true
-			continue
+		if spec.nativeOtel() {
+			if _, err := readJSONConfig(path); err != nil {
+				rep.fail("%-8s %-9s %v", id, capOtel, err)
+				results = append(results, otelResult{Agent: id, Error: err.Error()})
+				failed = true
+				continue
+			}
 		}
 		if credErr != nil {
 			rep.fail("%-8s %-9s %v", id, capOtel, credErr)
@@ -944,34 +955,55 @@ func connectOtel(rep *reporter, opts *setupOptions, agents []string) (results []
 			continue
 		}
 		endpoint := launch.OTLPEndpoint(launch.APIBaseFor(os.Getenv))
-		// Already means the header holds this exact key: a login token swapped
-		// for a durable key is a change.
-		present, _ := spec.otelPresent(path)
-		already := present && otelBearer(path) == cred.key
-		err = spec.writeOtel(path, claudeNativeOtelEnv(endpoint, cred.key))
-		if err == nil {
-			err = setOtelLoginToken(path, cred.source == sessionTokenSource)
-		}
-		if err != nil {
-			rep.fail("%-8s %-9s %v", id, capOtel, err)
-			results = append(results, otelResult{Agent: id, Error: err.Error()})
-			failed = true
-			continue
-		}
-		if !opts.finalScreen {
-			if already {
-				rep.ok("%-8s %-9s %s  (already configured)", id, capOtel, tilde(path))
-			} else {
-				rep.ok("%-8s %-9s %s", id, capOtel, tilde(path))
+		result := otelResult{Agent: id}
+		if spec.nativeOtel() {
+			// Already means the header holds this exact key: a login token swapped
+			// for a durable key is a change.
+			present, _ := spec.otelPresent(path)
+			already := present && otelBearer(path) == cred.key
+			err = spec.writeOtel(path, claudeNativeOtelEnv(endpoint, cred.key))
+			if err == nil {
+				err = setOtelLoginToken(path, cred.source == sessionTokenSource)
+			}
+			if err != nil {
+				rep.fail("%-8s %-9s %v", id, capOtel, err)
+				results = append(results, otelResult{Agent: id, Error: err.Error()})
+				failed = true
+				continue
+			}
+			if !opts.finalScreen {
+				if already {
+					rep.ok("%-8s %-9s %s  (already configured)", id, capOtel, tilde(path))
+				} else {
+					rep.ok("%-8s %-9s %s", id, capOtel, tilde(path))
+				}
+			}
+			if cred.source == sessionTokenSource {
+				rep.warn("%-8s %-9s uses your login token: traces stop when it expires, in about an hour — %s", id, capOtel, otelKeyRemedy(id))
+			}
+			sh := detectShell(viper.GetString("config-directory"))
+			result = otelResult{
+				Agent: id, Path: path, Already: already, ShellExportsKey: envFileExports(sh) && cred.source != sessionTokenSource, LoginToken: cred.source == sessionTokenSource,
 			}
 		}
-		if cred.source == sessionTokenSource {
-			rep.warn("%-8s %-9s uses your login token: traces stop when it expires, in about an hour — %s", id, capOtel, otelKeyRemedy(id))
+		if spec.connectTracePlugin != nil {
+			plugin := spec.connectTracePlugin(path, cred.key, endpoint, cred.source == sessionTokenSource)
+			result.Plugin, result.PluginVersion, result.PluginNoKey = plugin.State, plugin.Version, plugin.NoKey
+			result.PluginSkipped, result.PluginError = plugin.Skipped, plugin.Error
+			switch {
+			case plugin.Error != "":
+				rep.fail("%-8s %-9s %s plugin: %s", id, capOtel, spec.tracePluginName, plugin.Error)
+				failed = true
+			case plugin.Skipped != "":
+				rep.warn("%-8s %-9s %s plugin skipped: %s; sessions run outside 'orq launch %s' are not captured", id, capOtel, spec.tracePluginName, plugin.Skipped, id)
+			case !opts.finalScreen:
+				rep.ok("%-8s %-9s %s plugin %s", id, capOtel, spec.tracePluginName, tracePluginDetail(plugin))
+			}
+			if plugin.Error == "" && plugin.Skipped == "" && spec.tracePluginHint != "" {
+				rep.info("%-8s %-9s %s", id, capOtel, spec.tracePluginHint)
+			}
 		}
-		sh := detectShell(viper.GetString("config-directory"))
-		results = append(results, otelResult{
-			Agent: id, Path: path, Already: already, ShellExportsKey: envFileExports(sh) && cred.source != sessionTokenSource, LoginToken: cred.source == sessionTokenSource,
-		})
+		results = append(results, result)
 	}
 	return results, failed
 }
@@ -981,16 +1013,16 @@ func connectOtel(rep *reporter, opts *setupOptions, agents []string) (results []
 // enough: OTLP ingest checks no permission domain, only that the key is valid.
 // Unattended runs never mint: otel then skips its agents and names the fix.
 func otelWantsKey(opts *setupOptions, agents, caps []string) bool {
-	if !hasCap(caps, capOtel) || opts.noInput || opts.yes || opts.useLoginToken || !anyNativeOtelAgent(agents) {
+	if !hasCap(caps, capOtel) || opts.noInput || opts.yes || opts.useLoginToken || !anyOtelAgent(agents) {
 		return false
 	}
 	cred, err := durableCredential(opts)
 	return err == nil && cred.key == ""
 }
 
-func anyNativeOtelAgent(agents []string) bool {
+func anyOtelAgent(agents []string) bool {
 	for _, id := range agents {
-		if spec, ok := lookupAgent(id); ok && spec.nativeOtel() {
+		if spec, ok := lookupAgent(id); ok && spec.receivesOtel() {
 			return true
 		}
 	}
@@ -1154,7 +1186,7 @@ func dryRunConnect(rep *reporter, opts *setupOptions, agents, caps []string) err
 		}
 		if hasCap(caps, capOtel) {
 			switch {
-			case spec.writeOtel == nil || spec.otelConfig == nil:
+			case !spec.receivesOtel():
 				rep.info("%-8s otel      native OTel settings are not supported for this agent", id)
 			default:
 				path, err := spec.otelConfig(true)
@@ -1166,6 +1198,10 @@ func dryRunConnect(rep *reporter, opts *setupOptions, agents, caps []string) err
 					rep.warn("%-8s otel      %v", id, err)
 				case path == "":
 					rep.warn("%-8s otel      no config path for this agent", id)
+				case !spec.nativeOtel() && spec.tracePluginDryRun != "":
+					rep.info("%-8s otel      %s  (%s)", id, tilde(path), spec.tracePluginDryRun)
+				case !spec.nativeOtel():
+					rep.info("%-8s otel      %s  (%s)", id, tilde(path), fmt.Sprintf("installs %s from %s and stores its API key", spec.tracePluginName, launch.TraceMarketplaceRepo))
 				default:
 					what := "writes Claude native OTel exporter settings"
 					if spec.otelPresent != nil {
@@ -1183,6 +1219,9 @@ func dryRunConnect(rep *reporter, opts *setupOptions, agents, caps []string) err
 						}
 					}
 					rep.info("%-8s otel      %s  (%s)", id, tilde(path), what)
+					if spec.connectTracePlugin != nil {
+						rep.info("%-8s otel      installs the %s plugin (claude plugin install %s --marketplace %s) and sets its API key", id, spec.tracePluginName, spec.tracePluginName, launch.TraceMarketplaceRepo)
+					}
 				}
 			}
 		}
@@ -1221,7 +1260,7 @@ func resolveConnectAuth(cmd *cobra.Command, rep *reporter, opts *setupOptions) (
 		}
 		session, _ := auth.ReadSession()
 		offerLogin := session != nil && !opts.noLoginToken && !profileInForce() &&
-			hasCap(opts.caps, capOtel) && anyNativeOtelAgent(opts.agents)
+			hasCap(opts.caps, capOtel) && anyOtelAgent(opts.agents)
 		switch {
 		case offerLogin:
 			// otel alone can take the login token; the gateway still skips.
@@ -1510,21 +1549,31 @@ func wiredTargets(agents, caps []string, opts *setupOptions) []wiredTarget {
 		if hasCap(caps, capMCP) {
 			out = append(out, wiredMCPTargets(id, spec, opts)...)
 		}
-		if hasCap(caps, capOtel) && spec.otelConfig != nil && spec.otelPresent != nil {
+		if hasCap(caps, capOtel) && spec.otelConfig != nil {
 			path, err := spec.otelConfig(true)
 			if err == nil && path != "" {
-				switch on, err := spec.otelPresent(path); {
-				case err != nil:
-					// Listed, so a disconnect reaches the read and reports it.
-					// Left out, an unreadable config exits the run clean over a
-					// possibly active exporter.
-					out = append(out, wiredTarget{agent: id, capability: capOtel, path: path, status: "warn"})
-				case on:
-					status := "pass"
-					if otelLoginToken(path) {
-						status = "warn"
+				if spec.otelPresent != nil {
+					switch on, err := spec.otelPresent(path); {
+					case err != nil:
+						// Listed, so a disconnect reaches the read and reports it.
+						// Left out, an unreadable config exits the run clean over a
+						// possibly active exporter.
+						out = append(out, wiredTarget{agent: id, capability: capOtel, path: path, status: "warn"})
+					case on:
+						status := "pass"
+						if otelLoginToken(path) {
+							status = "warn"
+						}
+						out = append(out, wiredTarget{agent: id, capability: capOtel, path: path, status: status})
 					}
-					out = append(out, wiredTarget{agent: id, capability: capOtel, path: path, status: status})
+				}
+				if spec.tracePluginWired != nil {
+					switch wired, err := spec.tracePluginWired(path); {
+					case err != nil:
+						out = append(out, wiredTarget{agent: id, capability: capOtel, path: spec.tracePluginRef, status: "warn"})
+					case wired:
+						out = append(out, wiredTarget{agent: id, capability: capOtel, path: spec.tracePluginRef, status: "pass"})
+					}
 				}
 			}
 		}
@@ -1765,6 +1814,21 @@ func removeWiring(rep *reporter, agents, caps []string, opts *setupOptions, path
 		}
 		if hasCap(caps, capOtel) {
 			remove(capOtel, spec.otelConfig, spec.removeOtel)
+			if spec.removeTracePlugin != nil && spec.otelConfig != nil {
+				for _, path := range scopedPaths(capOtel, spec.otelConfig, opts) {
+					switch removed, err := spec.removeTracePlugin(path); {
+					case err != nil:
+						rep.fail("%-8s %-9s %s plugin: %v", id, capOtel, spec.tracePluginName, err)
+						r.Error = err.Error()
+						failed = true
+					case removed:
+						rep.ok("orq removed the %s plugin from %s", spec.tracePluginName, id)
+						if !slices.Contains(removedFrom, capOtel) {
+							removedFrom = append(removedFrom, capOtel)
+						}
+					}
+				}
+			}
 		}
 		r.Removed = removedFrom
 		rows = append(rows, r)
@@ -2101,6 +2165,7 @@ func connectSetupCapabilities(rep *reporter, opts *setupOptions, agents []string
 	if hasCap(opts.caps, capOtel) {
 		otelResults, _ := connectOtel(rep, opts, agents)
 		results = applyOtelResults(results, otelResults)
+		offerGitLinking(rep, opts, otelResults)
 	}
 	return results
 }
@@ -2138,7 +2203,7 @@ func applyMCPResults(results []agentResult, mcp []mcpResult) []agentResult {
 // A skip for an unsupported agent is informational, like connect.
 func applyOtelResults(results []agentResult, otel []otelResult) []agentResult {
 	for _, o := range otel {
-		if o.Error == "" && o.Path == "" {
+		if o.Error == "" && o.Path == "" && o.Plugin == "" && o.PluginError == "" && o.PluginSkipped == "" {
 			continue
 		}
 		found := false
@@ -2148,12 +2213,26 @@ func applyOtelResults(results []agentResult, otel []otelResult) []agentResult {
 			}
 			found = true
 			results[i].Otel, results[i].OtelError = o.Path, o.Error
+			results[i].OtelPlugin, results[i].OtelPluginError = otelPluginSummary(o)
 		}
 		if !found {
-			results = append(results, agentResult{Agent: o.Agent, Otel: o.Path, OtelError: o.Error})
+			plugin, pluginErr := otelPluginSummary(o)
+			results = append(results, agentResult{Agent: o.Agent, Otel: o.Path, OtelError: o.Error, OtelPlugin: plugin, OtelPluginError: pluginErr})
 		}
 	}
 	return results
+}
+
+// otelPluginSummary is the orq-trace row of setup's final screen: a skip is
+// shown as a failure because the sessions it would capture are not captured.
+func otelPluginSummary(o otelResult) (detail, failure string) {
+	switch {
+	case o.PluginError != "":
+		return "", o.PluginError
+	case o.PluginSkipped != "":
+		return "", o.PluginSkipped
+	}
+	return tracePluginDetail(tracePluginOutcome{State: o.Plugin, Version: o.PluginVersion, NoKey: o.PluginNoKey}), ""
 }
 
 // gatewayOptedOut reports an opt-in agent whose gateway this run did not ask

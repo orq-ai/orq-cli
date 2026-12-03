@@ -194,6 +194,20 @@ func TestTraceDefersToAnInstalledPlugin(t *testing.T) {
 	}
 }
 
+// An installed copy still wins over the shipped one, so an older install says
+// how to catch up rather than tracing silently with older hooks.
+func TestTraceWarnsWhenTheInstalledPluginIsOlder(t *testing.T) {
+	var calls []probeCall
+	listed := `[{"id": "orq-trace@orq-claude-plugin", "version": "0.1.0", "enabled": true}]`
+	plan, _ := resolveClaude(traceCtx(GatewayFlags{Trace: true}, recordingProbe(&calls, listed, "")))
+	if dir := pluginDirArg(plan); dir != "" {
+		t.Fatalf("second copy of the hooks loaded (%s)", dir)
+	}
+	if !warningsContain(plan, "older than the "+vendoredTraceVersion()) || !warningsContain(plan, "claude plugin update "+TracePluginRef) {
+		t.Fatalf("warnings: %v", plan.Warnings)
+	}
+}
+
 // A disabled install does not trace, so the session copy is still needed.
 func TestTraceIgnoresADisabledInstall(t *testing.T) {
 	var calls []probeCall
@@ -278,9 +292,9 @@ func TestTraceWarnsWithoutNode(t *testing.T) {
 
 // Both writers price the same call, with different trace ids, so a dashboard
 // summing across them doubles the session's cost.
-func TestRouterWithTraceWarnsAboutDoubleCounting(t *testing.T) {
+func TestRouterWithTraceDoesNotWarnAboutDoubleCounting(t *testing.T) {
 	plan := resolveTraced(t, traceCtx(GatewayFlags{Trace: true, Router: true, DryRun: true}, nil))
-	if !warningsContain(plan, "twice") {
+	if warningsContain(plan, "twice") {
 		t.Fatalf("warnings: %v", plan.Warnings)
 	}
 }
@@ -453,26 +467,35 @@ func TestNoOtelSetsTheSwitchWithoutProbing(t *testing.T) {
 	}
 }
 
-// vendor-skills.sh rebuilds the manifest from assistant-plugins'
-// marketplace entry. A shape change upstream would load a plugin with no hooks,
-// which traces nothing and reports no error.
+// vendor-skills.sh rebuilds the manifest and the hooks file from
+// assistant-plugins' marketplace entry. A shape change upstream would load a
+// plugin with no hooks, which traces nothing and reports no error.
 func TestEmbeddedTracePluginManifest(t *testing.T) {
-	raw, err := fs.ReadFile(tracePlugin, "assets/orq-trace/.claude-plugin/plugin.json")
+	manifest, err := fs.ReadFile(tracePlugin, "assets/orq-trace/.claude-plugin/plugin.json")
 	if err != nil {
 		t.Fatal(err)
 	}
 	var m struct {
-		Name  string                     `json:"name"`
-		Hooks map[string]json.RawMessage `json:"hooks"`
+		Name string `json:"name"`
 	}
-	if err := json.Unmarshal(raw, &m); err != nil {
+	if err := json.Unmarshal(manifest, &m); err != nil {
 		t.Fatal(err)
 	}
 	if m.Name != TracePluginName {
 		t.Errorf("name %q, want %q", m.Name, TracePluginName)
 	}
-	if len(m.Hooks) == 0 {
-		t.Fatal("manifest declares no hooks")
+	raw, err := fs.ReadFile(tracePlugin, "assets/orq-trace/hooks/hooks.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var h struct {
+		Hooks map[string]json.RawMessage `json:"hooks"`
+	}
+	if err := json.Unmarshal(raw, &h); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.Hooks) == 0 {
+		t.Fatal("hooks/hooks.json declares no hooks")
 	}
 	paths := regexp.MustCompile(`\$\{CLAUDE_PLUGIN_ROOT\}/([^"\\]+)`).FindAllStringSubmatch(string(raw), -1)
 	if len(paths) == 0 {

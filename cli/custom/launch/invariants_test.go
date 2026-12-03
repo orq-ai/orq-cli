@@ -242,6 +242,8 @@ func assertCompletionFlagsParse(t *testing.T, def *AgentDef) {
 			argv = append(argv, "value")
 		case "--mcp-auth":
 			argv = append(argv, "env")
+		case "--capture":
+			argv = append(argv, CaptureWorkspace)
 		case "--metadata":
 			argv = append(argv, "key=value")
 		}
