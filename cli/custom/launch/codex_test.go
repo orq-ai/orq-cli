@@ -249,6 +249,15 @@ func TestCodexLaunchWarnsWhenTracePluginUntrusted(t *testing.T) {
 	}
 }
 
+func TestCodexLaunchWarnsWhenTracePluginDisabled(t *testing.T) {
+	disabled := `{"installed":[{"pluginId":"codex-trace@orq-marketplace","enabled":false}]}`
+	probe := codexTraceProbe("codex-cli 0.173.0", disabled)
+	plan := resolveCodexTraced(t, codexCtx(codexHomeWith(t, ""), GatewayFlags{Trace: true, Model: "openai/gpt-5.4"}, probe))
+	if len(plan.Warnings) != 1 || !strings.Contains(plan.Warnings[0], "orq connect codex otel") {
+		t.Fatalf("want the missing warning for a disabled plugin, got %v", plan.Warnings)
+	}
+}
+
 func TestCodexLaunchWarnsOnOldCodex(t *testing.T) {
 	probe := codexTraceProbe("codex-cli 0.147.0", `{"installed":[]}`)
 	plan := resolveCodexTraced(t, codexCtx(codexHomeWith(t, ""), GatewayFlags{Trace: true, Model: "openai/gpt-5.4"}, probe))

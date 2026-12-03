@@ -216,13 +216,14 @@ func codexTraceInstalled(ctx *AgentContext) bool {
 	var list struct {
 		Installed []struct {
 			PluginID string `json:"pluginId"`
+			Enabled  *bool  `json:"enabled"`
 		} `json:"installed"`
 	}
 	if err := json.Unmarshal([]byte(out), &list); err != nil {
 		return false
 	}
 	for _, plugin := range list.Installed {
-		if plugin.PluginID == CodexTracePluginRef {
+		if plugin.PluginID == CodexTracePluginRef && (plugin.Enabled == nil || *plugin.Enabled) {
 			return true
 		}
 	}
