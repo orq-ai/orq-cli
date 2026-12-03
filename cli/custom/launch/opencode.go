@@ -1,6 +1,25 @@
 package launch
 
-import "encoding/json"
+import (
+	"embed"
+	"encoding/json"
+	"io/fs"
+)
+
+// openCodeSessionPlugin is the opencode-session plugin vendored from
+// orq-ai/assistant-plugins. Its SOURCE.json records the plugin ref.
+//
+//go:embed all:assets/opencode-session
+var openCodeSessionPlugin embed.FS
+
+// OpenCodeSessionPlugin returns the embedded plugin with index.js at its root.
+func OpenCodeSessionPlugin() fs.FS {
+	plugin, err := fs.Sub(openCodeSessionPlugin, "assets/opencode-session")
+	if err != nil {
+		panic(err)
+	}
+	return plugin
+}
 
 const (
 	DefaultOpenCodeModel = "openai/gpt-5.6-terra"
