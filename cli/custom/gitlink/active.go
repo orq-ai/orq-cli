@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -55,15 +56,26 @@ func readActiveThreads(gitDir string, now time.Time) []ActiveThread {
 	return threads
 }
 
+// threadsToLink picks the session making the commit. A Codex or OpenCode
+// session started inside Claude Code inherits CLAUDE_CODE_SESSION_ID, so every
+// session variable set is a candidate and the registered one updated last wins.
 func threadsToLink(gitDir string, now time.Time, getenv func(string) string) []ActiveThread {
 	threads := readActiveThreads(gitDir, now)
-	if sessionID := committingSessionID(getenv); sessionID != "" {
-		for _, thread := range threads {
-			if thread.ID == sessionID {
-				return []ActiveThread{thread}
+	if sessionIDs := committingSessionIDs(getenv); len(sessionIDs) > 0 {
+		var latest *ActiveThread
+		for i := range threads {
+			thread := &threads[i]
+			if !slices.Contains(sessionIDs, thread.ID) {
+				continue
+			}
+			if latest == nil || thread.UpdatedAt.After(latest.UpdatedAt) {
+				latest = thread
 			}
 		}
-		return nil
+		if latest == nil {
+			return nil
+		}
+		return []ActiveThread{*latest}
 	}
 	var latest *ActiveThread
 	for i := range threads {
@@ -81,11 +93,12 @@ func threadsToLink(gitDir string, now time.Time, getenv func(string) string) []A
 	return []ActiveThread{*latest}
 }
 
-func committingSessionID(getenv func(string) string) string {
+func committingSessionIDs(getenv func(string) string) []string {
+	var ids []string
 	for _, name := range sessionIDEnvVars {
-		if value := strings.TrimSpace(getenv(name)); value != "" {
-			return value
+		if value := strings.TrimSpace(getenv(name)); value != "" && !slices.Contains(ids, value) {
+			ids = append(ids, value)
 		}
 	}
-	return ""
+	return ids
 }
