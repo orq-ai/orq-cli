@@ -5,7 +5,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
+
+	toml "github.com/pelletier/go-toml"
 )
 
 const DefaultCodexModel = "openai/gpt-5.6-terra"
@@ -66,10 +70,12 @@ func resolveCodex(ctx *AgentContext) (*LaunchPlan, error) {
 
 	plan := &LaunchPlan{
 		Env: map[string]string{
-			"ORQ_API_KEY": ctx.Creds.APIKey,
-			"ORQ_SERVER":  ctx.Creds.APIBaseURL,
+			"ORQ_API_KEY":       ctx.Creds.APIKey,
+			"ORQ_SERVER":        ctx.Creds.APIBaseURL,
+			"ORQ_OTLP_ENDPOINT": OTLPEndpoint(ctx.Creds.APIBaseURL),
 		},
 	}
+	plan.Capture = CaptureMode(ctx.Flags)
 	appendModelWarnings(plan, resolved, codexNormalize, "openai/gpt-5.4")
 
 	catalogPath := ""
@@ -97,9 +103,130 @@ func resolveCodex(ctx *AgentContext) (*LaunchPlan, error) {
 			plan.PreArgs = append(plan.PreArgs, codexMCPEnvAuthArgs()...)
 		}
 	}
-	plan.PreArgs = append(plan.PreArgs, codexHeaderArgs(threadHeaders(ctx.Flags))...)
+	headers := threadHeaders(ctx.Flags)
+	if ctx.GitRemote != nil {
+		if remote := ctx.GitRemote(); remote != "" {
+			headers = append(headers, RequestHeader{Name: gitRemoteHeader, Value: remote})
+		}
+	}
+	plan.PreArgs = append(plan.PreArgs, codexHeaderArgs(headers)...)
+	wireCodexTrace(ctx, plan)
 	maybeInstallSessionSkills(ctx, plan, "codex")
 	return plan, nil
+}
+
+const (
+	CodexTracePluginRef  = "codex-trace@orq-marketplace"
+	CodexMarketplaceName = "orq-marketplace"
+	CodexTraceMinVersion = "0.148.0"
+
+	codexTraceTrustKey = CodexTracePluginRef + ":hooks/hooks.json:session_start:0:0"
+)
+
+type codexTraceState int
+
+const (
+	codexTraceMissing codexTraceState = iota
+	codexTraceUntrusted
+	codexTraceReady
+)
+
+var codexVersionPattern = regexp.MustCompile(`(\d+)\.(\d+)\.(\d+)`)
+
+func wireCodexTrace(ctx *AgentContext, plan *LaunchPlan) {
+	if plan.Capture == CaptureOff {
+		plan.Env["ORQ_TRACE_DISABLED"] = "1"
+		return
+	}
+	if ctx.ExecProbe == nil {
+		return
+	}
+	if version, ok := codexVersion(ctx); ok && versionBelow(version, CodexTraceMinVersion) {
+		plan.Warnings = append(plan.Warnings, fmt.Sprintf(
+			"Codex %s is older than 0.148, so its sessions are not captured.", version))
+		return
+	}
+	switch codexTraceStatus(ctx, codexHomeDir(ctx.Getenv)) {
+	case codexTraceMissing:
+		plan.Warnings = append(plan.Warnings, "Run `orq connect codex otel` to capture Codex sessions as orq threads.")
+	case codexTraceUntrusted:
+		plan.Warnings = append(plan.Warnings, "Trust codex-trace once in Codex: type /hooks and approve it.")
+	}
+}
+
+func codexHomeDir(getenv func(string) string) string {
+	if home := getenv("CODEX_HOME"); home != "" {
+		return home
+	}
+	userHome, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(userHome, ".codex")
+}
+
+func codexVersion(ctx *AgentContext) (string, bool) {
+	if ctx.ExecProbe == nil {
+		return "", false
+	}
+	out, err := ctx.ExecProbe("codex", "--version")
+	if err != nil {
+		return "", false
+	}
+	match := codexVersionPattern.FindString(out)
+	return match, match != ""
+}
+
+func versionBelow(version, minimum string) bool {
+	have := codexVersionPattern.FindStringSubmatch(version)
+	want := codexVersionPattern.FindStringSubmatch(minimum)
+	if have == nil || want == nil {
+		return false
+	}
+	for i := 1; i <= 3; i++ {
+		h, _ := strconv.Atoi(have[i])
+		w, _ := strconv.Atoi(want[i])
+		if h != w {
+			return h < w
+		}
+	}
+	return false
+}
+
+func codexTraceStatus(ctx *AgentContext, codexHome string) codexTraceState {
+	if ctx.ExecProbe == nil || !codexTraceInstalled(ctx) {
+		return codexTraceMissing
+	}
+	tree, err := toml.LoadFile(filepath.Join(codexHome, "config.toml"))
+	if err != nil {
+		return codexTraceUntrusted
+	}
+	hash, _ := tree.GetPath([]string{"hooks", "state", codexTraceTrustKey, "trusted_hash"}).(string)
+	if hash == "" {
+		return codexTraceUntrusted
+	}
+	return codexTraceReady
+}
+
+func codexTraceInstalled(ctx *AgentContext) bool {
+	out, err := ctx.ExecProbe("codex", "plugin", "list", "--json")
+	if err != nil {
+		return false
+	}
+	var list struct {
+		Installed []struct {
+			PluginID string `json:"pluginId"`
+		} `json:"installed"`
+	}
+	if err := json.Unmarshal([]byte(out), &list); err != nil {
+		return false
+	}
+	for _, plugin := range list.Installed {
+		if plugin.PluginID == CodexTracePluginRef {
+			return true
+		}
+	}
+	return false
 }
 
 // restrictToOpenAIModels keeps a --chatgpt launch on models a ChatGPT subscription can serve; the gateway rejects any other.
