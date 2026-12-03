@@ -2454,11 +2454,15 @@ func printFinalScreen(rep *reporter, agents []agentResult, links map[string]stri
 		case a.Otel != "":
 			rows = append(rows, capRow{paint(ansiOK, "✓"), capOtel, tilde(a.Otel)})
 		}
+		pluginName := ""
+		if spec, ok := lookupAgent(a.Agent); ok {
+			pluginName = spec.tracePluginName
+		}
 		switch {
 		case a.OtelPluginError != "":
-			rows = append(rows, capRow{paint(ansiRed, "✗"), launch.TracePluginName, a.OtelPluginError})
+			rows = append(rows, capRow{paint(ansiRed, "✗"), pluginName, a.OtelPluginError})
 		case a.OtelPlugin != "":
-			rows = append(rows, capRow{paint(ansiOK, "✓"), launch.TracePluginName, a.OtelPlugin})
+			rows = append(rows, capRow{paint(ansiOK, "✓"), pluginName, a.OtelPlugin})
 		}
 		if len(rows) == 0 {
 			continue

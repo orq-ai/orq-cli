@@ -88,9 +88,18 @@ type agentSpec struct {
 	otelPresent func(path string) (bool, error)
 	// removeOtel restores only native settings still matching the sidecar's last write.
 	removeOtel func(path string) (bool, error)
-	// tracePlugin installs the orq-trace plugin with the otel capability, so
-	// sessions run outside `orq launch` are captured as coding threads.
-	tracePlugin bool
+	// connectTracePlugin installs the agent's trace plugin with the otel capability,
+	// so sessions run outside `orq launch` are captured as coding threads.
+	connectTracePlugin func(path, key, endpoint string, loginToken bool) tracePluginOutcome
+	// removeTracePlugin undoes connectTracePlugin, removing only what it installed.
+	removeTracePlugin func(path string) (bool, error)
+	// tracePluginWired reports a trace plugin connect installed and that is still there.
+	tracePluginWired func(path string) (bool, error)
+	tracePluginName  string
+	// tracePluginRef is the plugin's id in its marketplace, the row status and disconnect show.
+	tracePluginRef string
+	// tracePluginHint is the one manual step the plugin leaves behind, if any.
+	tracePluginHint string
 }
 
 // preferredCodingModels are matched as prefixes against the live catalogue, in order.
@@ -126,8 +135,14 @@ func agentRegistry() []agentSpec {
 			otelPresent: func(path string) (bool, error) {
 				return claudeNativeOtelState(path, launch.OTLPEndpoint(launch.APIBaseFor(os.Getenv)))
 			},
-			removeOtel:  removeClaudeNativeOtel,
-			tracePlugin: true,
+			removeOtel: removeClaudeNativeOtel,
+			connectTracePlugin: func(path, key, _ string, loginToken bool) tracePluginOutcome {
+				return connectClaudeTracePlugin(path, key, loginToken)
+			},
+			removeTracePlugin: removeClaudeTracePlugin,
+			tracePluginWired:  claudeTracePluginWired,
+			tracePluginName:   launch.TracePluginName,
+			tracePluginRef:    launch.TracePluginRef,
 		},
 		{
 			ID:    "codex",
@@ -143,11 +158,18 @@ func agentRegistry() []agentSpec {
 			// not profile-scoped in codex, and writeCodexProviderTOML owns the
 			// profile file outright and rewrites it wholesale, so an entry placed
 			// there would be destroyed on the next 'orq connect gateway'.
-			mcpConfig:  codexMCPPath(),
-			writeMCP:   writeCodexMCPTOML,
-			mcpPresent: tomlTablePresent("mcp_servers." + launch.MCPServerName),
-			removeMCP:  func(p string) (bool, error) { return removeTOMLTables(p, codexOwnedMCPTable) },
-			mcpLogin:   "run 'codex mcp login " + launch.MCPServerName + "'",
+			mcpConfig:          codexMCPPath(),
+			writeMCP:           writeCodexMCPTOML,
+			mcpPresent:         tomlTablePresent("mcp_servers." + launch.MCPServerName),
+			removeMCP:          func(p string) (bool, error) { return removeTOMLTables(p, codexOwnedMCPTable) },
+			mcpLogin:           "run 'codex mcp login " + launch.MCPServerName + "'",
+			otelConfig:         codexPath("config.toml"),
+			connectTracePlugin: connectCodexTracePlugin,
+			removeTracePlugin:  removeCodexTracePlugin,
+			tracePluginWired:   codexTracePluginWired,
+			tracePluginName:    "codex-trace",
+			tracePluginRef:     launch.CodexTracePluginRef,
+			tracePluginHint:    "Trust codex-trace once in Codex: type /hooks and approve it.",
 		},
 		{
 			ID:     "opencode",
@@ -329,6 +351,12 @@ type claudeOtelOwnership struct {
 
 // nativeOtel reports whether connect can write this agent's OTel exporter settings.
 func (s agentSpec) nativeOtel() bool { return s.writeOtel != nil && s.otelConfig != nil }
+
+// receivesOtel reports whether the otel capability does anything for this agent:
+// native exporter settings, a trace plugin, or both.
+func (s agentSpec) receivesOtel() bool {
+	return s.otelConfig != nil && (s.writeOtel != nil || s.connectTracePlugin != nil)
+}
 
 func claudeOtelOwnershipPath(path string) string { return path + ".orq-otel.json" }
 

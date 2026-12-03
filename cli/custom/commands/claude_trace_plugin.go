@@ -113,6 +113,7 @@ type tracePluginOwnership struct {
 	Version     int  `json:"version"`
 	Plugin      bool `json:"plugin"`
 	Marketplace bool `json:"marketplace"`
+	KeyFile     bool `json:"key_file,omitempty"`
 }
 
 func tracePluginOwnershipPath(settings string) string { return settings + ".orq-trace-plugin.json" }
@@ -263,10 +264,10 @@ func removeClaudeTracePlugin(settings string) (bool, error) {
 	return removed, nil
 }
 
-// tracePluginWired reports a plugin connect installed and that is still there,
+// claudeTracePluginWired reports a plugin connect installed and that is still there,
 // for status and the disconnect preview. It asks Claude only when connect left
 // an ownership record, so status stays fast for everyone else.
-func tracePluginWired(settings string) (wired bool, err error) {
+func claudeTracePluginWired(settings string) (wired bool, err error) {
 	owned, err := readTracePluginOwnership(settings)
 	if errors.Is(err, os.ErrNotExist) {
 		return false, nil

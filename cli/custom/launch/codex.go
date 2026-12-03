@@ -213,21 +213,33 @@ func codexTraceInstalled(ctx *AgentContext) bool {
 	if err != nil {
 		return false
 	}
-	var list struct {
-		Installed []struct {
-			PluginID string `json:"pluginId"`
-			Enabled  *bool  `json:"enabled"`
-		} `json:"installed"`
-	}
-	if err := json.Unmarshal([]byte(out), &list); err != nil {
+	installed, err := ParseCodexInstalledPlugins(out)
+	if err != nil {
 		return false
 	}
-	for _, plugin := range list.Installed {
-		if plugin.PluginID == CodexTracePluginRef && (plugin.Enabled == nil || *plugin.Enabled) {
+	for _, plugin := range installed {
+		if plugin.PluginID == CodexTracePluginRef && plugin.Active() {
 			return true
 		}
 	}
 	return false
+}
+
+type CodexInstalledPlugin struct {
+	PluginID string `json:"pluginId"`
+	Enabled  *bool  `json:"enabled"`
+}
+
+func (p CodexInstalledPlugin) Active() bool { return p.Enabled == nil || *p.Enabled }
+
+func ParseCodexInstalledPlugins(out string) ([]CodexInstalledPlugin, error) {
+	var list struct {
+		Installed []CodexInstalledPlugin `json:"installed"`
+	}
+	if err := json.Unmarshal([]byte(out), &list); err != nil {
+		return nil, err
+	}
+	return list.Installed, nil
 }
 
 // restrictToOpenAIModels keeps a --chatgpt launch on models a ChatGPT subscription can serve; the gateway rejects any other.
