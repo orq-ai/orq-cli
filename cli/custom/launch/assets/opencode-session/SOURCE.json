@@ -1,1 +1,1 @@
-{"repo": "/Users/brahyanflorez/projects/assistant-plugins-bops-1563", "ref": "claude/bops-1563-codex-opencode-plugins", "commit": "9202f75d6d436076f522d92d12fae1ccbc47f846", "path": "plugins/opencode-session"}
+{"repo": "https://github.com/orq-ai/assistant-plugins.git", "ref": "3a5c8fdb45e803f7ac80efbf24c913200b342ae9", "commit": "3a5c8fdb45e803f7ac80efbf24c913200b342ae9", "path": "plugins/opencode-session"}
