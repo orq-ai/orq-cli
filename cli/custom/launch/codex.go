@@ -131,7 +131,9 @@ const (
 	codexTraceReady
 )
 
-var codexVersionPattern = regexp.MustCompile(`(\d+)\.(\d+)\.(\d+)`)
+var semverPattern = regexp.MustCompile(`(\d+)\.(\d+)\.(\d+)`)
+
+func firstSemver(text string) string { return semverPattern.FindString(text) }
 
 func wireCodexTrace(ctx *AgentContext, plan *LaunchPlan) {
 	if plan.Capture == CaptureOff {
@@ -173,13 +175,13 @@ func codexVersion(ctx *AgentContext) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	match := codexVersionPattern.FindString(out)
+	match := firstSemver(out)
 	return match, match != ""
 }
 
 func versionBelow(version, minimum string) bool {
-	have := codexVersionPattern.FindStringSubmatch(version)
-	want := codexVersionPattern.FindStringSubmatch(minimum)
+	have := semverPattern.FindStringSubmatch(version)
+	want := semverPattern.FindStringSubmatch(minimum)
 	if have == nil || want == nil {
 		return false
 	}
