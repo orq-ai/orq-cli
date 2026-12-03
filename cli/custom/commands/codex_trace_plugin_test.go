@@ -164,7 +164,7 @@ func TestConnectCodexOtelNeverPutsTheKeyOnArgvOrOutput(t *testing.T) {
 	}
 }
 
-func TestConnectCodexOtelLeavesAUserInstalledPluginAlone(t *testing.T) {
+func TestConnectCodexOtelStoresTheKeyForAUserInstalledPlugin(t *testing.T) {
 	config := codexOtelMachine(t)
 	fake := &fakeCodexPlugins{
 		installed:    []map[string]any{{"pluginId": launch.CodexTracePluginRef, "enabled": false}},
@@ -179,12 +179,25 @@ func TestConnectCodexOtelLeavesAUserInstalledPluginAlone(t *testing.T) {
 	if fake.ran("add") || fake.ran("remove") || fake.ran("marketplace", "add") {
 		t.Fatalf("a user-installed plugin was changed: %v", fake.calls)
 	}
-	owned, err := readTracePluginOwnership(config)
-	if err != nil || owned.Plugin || owned.Marketplace || owned.KeyFile {
-		t.Fatalf("ownership = %+v, %v; want everything false", owned, err)
+	for _, call := range fake.calls {
+		for _, arg := range call {
+			if strings.Contains(arg, "sk-live") {
+				t.Fatalf("the key reached argv: %v", call)
+			}
+		}
 	}
-	if _, err := os.Stat(codexTraceKeyPath(config)); err == nil {
-		t.Error("a key file was written for a plugin the user installed")
+	owned, err := readTracePluginOwnership(config)
+	if err != nil || owned.Plugin || owned.Marketplace || !owned.KeyFile {
+		t.Fatalf("ownership = %+v, %v; want plugin:false marketplace:false key_file:true", owned, err)
+	}
+	keyPath := codexTraceKeyPath(config)
+	info, err := os.Stat(keyPath)
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("key file = %v, %v; want mode 0600", info, err)
+	}
+	var stored map[string]string
+	if err := json.Unmarshal(mustRead(t, keyPath), &stored); err != nil || stored["api_key"] != "sk-live" {
+		t.Fatalf("key file = %v, %v", stored, err)
 	}
 	if !strings.Contains(out, "installed by you") {
 		t.Errorf("connect did not say the plugin is the user's:\n%s", out)
@@ -193,6 +206,25 @@ func TestConnectCodexOtelLeavesAUserInstalledPluginAlone(t *testing.T) {
 	disconnectCodexOtel(t)
 	if fake.ran("remove") || fake.ran("marketplace", "remove") {
 		t.Fatalf("disconnect removed what the user installed: %v", fake.calls)
+	}
+	if _, err := os.Stat(keyPath); err == nil {
+		t.Error("key file survived disconnect")
+	}
+	if _, err := os.Stat(tracePluginOwnershipPath(config)); err == nil {
+		t.Error("ownership file survived disconnect")
+	}
+}
+
+func TestSetupFinalScreenShowsTheCodexTrustHint(t *testing.T) {
+	codexOtelMachine(t)
+	useFakeCodexPlugins(t, &fakeCodexPlugins{})
+	opts := &setupOptions{caps: []string{capOtel}, finalScreen: true}
+	var progress strings.Builder
+	results := connectSetupCapabilities(&reporter{w: &progress}, opts, []string{"codex"}, nil)
+	var screen strings.Builder
+	printFinalScreen(&reporter{w: &screen}, results, nil, true, opts)
+	if !strings.Contains(screen.String(), "codex-trace") || !strings.Contains(screen.String(), "type /hooks and approve it") {
+		t.Fatalf("final screen omitted the plugin row or the trust hint:\n%s", screen.String())
 	}
 }
 
@@ -304,9 +336,9 @@ func TestCodexOtelStatusListsThePluginRowOnlyWhileInstalled(t *testing.T) {
 	if len(targets) != 1 || targets[0].path != launch.CodexTracePluginRef || targets[0].status != "pass" {
 		t.Fatalf("status rows = %+v", targets)
 	}
-	fake.installed = nil
-	if wired, _ := codexTracePluginWired(config); wired {
-		t.Error("still wired after the plugin was removed in Codex")
+	disconnectCodexOtel(t)
+	if wired, err := codexTracePluginWired(config); wired || err != nil {
+		t.Errorf("wired after disconnect = %v, %v", wired, err)
 	}
 }
 

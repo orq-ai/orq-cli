@@ -131,16 +131,17 @@ func connectCodexTracePlugin(configPath, key, endpoint string, loginToken bool) 
 	}
 	outcome := tracePluginOutcome{State: tracePluginInstalled}
 	if p, ok := findCodexTracePlugin(installed); ok {
-		if !owned.Plugin {
+		switch {
+		case !owned.Plugin:
 			if err := writeTracePluginOwnership(configPath, owned); err != nil {
 				return tracePluginOutcome{Error: err.Error()}
 			}
-			return tracePluginOutcome{State: tracePluginUsers}
-		}
-		if !p.Active() {
+			outcome.State = tracePluginUsers
+		case !p.Active():
 			return tracePluginOutcome{Skipped: fmt.Sprintf("%s is installed but disabled; enable it in Codex", launch.CodexTracePluginRef)}
+		default:
+			outcome.State = tracePluginAlready
 		}
-		outcome.State = tracePluginAlready
 	} else {
 		known, err := codexMarketplaceKnown()
 		if err != nil {
@@ -239,8 +240,8 @@ func removeCodexTracePlugin(configPath string) (bool, error) {
 }
 
 // codexTracePluginWired reports a codex-trace plugin connect installed and
-// that is still enabled. It asks Codex only when connect left an ownership
-// record.
+// that is still enabled, or the key file connect stored. It asks Codex only
+// when connect left an ownership record without a key file.
 func codexTracePluginWired(configPath string) (bool, error) {
 	owned, err := readTracePluginOwnership(configPath)
 	if errors.Is(err, os.ErrNotExist) {
@@ -248,6 +249,9 @@ func codexTracePluginWired(configPath string) (bool, error) {
 	}
 	if err != nil {
 		return false, err
+	}
+	if owned.KeyFile {
+		return true, nil
 	}
 	if !owned.Plugin {
 		return false, nil
