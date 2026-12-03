@@ -16,7 +16,7 @@ const (
 	activeIdleLimit = 2 * time.Hour
 )
 
-var sessionIDEnvVars = []string{"CLAUDE_CODE_SESSION_ID", "ORQ_THREAD_ID"}
+var sessionIDEnvVars = []string{"CLAUDE_CODE_SESSION_ID", "CODEX_SESSION_ID", "OPENCODE_SESSION_ID", "ORQ_THREAD_ID"}
 
 type ActiveThread struct {
 	ID        string
