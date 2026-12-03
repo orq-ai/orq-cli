@@ -100,6 +100,8 @@ type agentSpec struct {
 	tracePluginRef string
 	// tracePluginHint is the one manual step the plugin leaves behind, if any.
 	tracePluginHint string
+	// tracePluginDryRun describes the plugin install in a dry run; empty falls back to the marketplace wording.
+	tracePluginDryRun string
 }
 
 // preferredCodingModels are matched as prefixes against the live catalogue, in order.
@@ -185,6 +187,15 @@ func agentRegistry() []agentSpec {
 			mcpPresent:      jsonProviderPresentAt("mcp", launch.MCPServerName),
 			removeMCP:       func(p string) (bool, error) { return removeJSONKeys(p, "mcp", launch.MCPServerName) },
 			mcpLogin:        "run 'opencode mcp auth " + launch.MCPServerName + "'",
+			otelConfig:      alwaysGlobalPath(".config/opencode/opencode.json"),
+
+			connectTracePlugin: connectOpenCodeSessionPlugin,
+			removeTracePlugin:  removeOpenCodeSessionPlugin,
+			tracePluginWired:   openCodeSessionPluginWired,
+			tracePluginName:    openCodeSessionPluginName,
+			tracePluginRef:     openCodeSessionPluginName,
+			tracePluginHint:    "The plugin reads ORQ_API_KEY from the environment, like the orq provider.",
+			tracePluginDryRun:  "copies the " + openCodeSessionPluginName + " plugin next to opencode.json and lists it under plugins",
 		},
 		{
 			ID:     "kimi",

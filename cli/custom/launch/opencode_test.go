@@ -86,7 +86,7 @@ func TestOpenCodeLaunchSkipsPluginWhenVersionUnreadable(t *testing.T) {
 		if _, ok := config["plugins"]; ok {
 			t.Fatalf("%s: plugins should be absent", name)
 		}
-		if len(plan.Warnings) != 1 || plan.Warnings[0] != openCodeVersionUnreadable {
+		if len(plan.Warnings) != 1 || plan.Warnings[0] != OpenCodeVersionUnreadableWarning {
 			t.Fatalf("%s: warnings = %v", name, plan.Warnings)
 		}
 	}

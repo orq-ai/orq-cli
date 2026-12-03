@@ -1198,6 +1198,8 @@ func dryRunConnect(rep *reporter, opts *setupOptions, agents, caps []string) err
 					rep.warn("%-8s otel      %v", id, err)
 				case path == "":
 					rep.warn("%-8s otel      no config path for this agent", id)
+				case !spec.nativeOtel() && spec.tracePluginDryRun != "":
+					rep.info("%-8s otel      %s  (%s)", id, tilde(path), spec.tracePluginDryRun)
 				case !spec.nativeOtel():
 					rep.info("%-8s otel      %s  (%s)", id, tilde(path), fmt.Sprintf("installs %s from %s and stores its API key", spec.tracePluginName, launch.TraceMarketplaceRepo))
 				default:

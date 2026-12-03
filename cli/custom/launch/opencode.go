@@ -163,8 +163,15 @@ const (
 	OpenCodeSessionMinVersion = "2.3.1"
 
 	openCodeSessionPluginName = "opencode-session"
-	openCodeVersionUnreadable = "Could not read the OpenCode version, so its sessions are not captured."
+
+	OpenCodeVersionUnreadableWarning = "Could not read the OpenCode version, so its sessions are not captured."
 )
+
+// ParseOpenCodeVersion returns the X.Y.Z in `opencode --version` output.
+func ParseOpenCodeVersion(output string) (string, bool) {
+	version := firstSemver(output)
+	return version, version != ""
+}
 
 // OpenCodeSupportsSessionPlugin reports whether the version has the V2
 // plugins config key. A version with no X.Y.Z in it is not supported.
@@ -185,8 +192,7 @@ func openCodeVersion(ctx *AgentContext) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	version := firstSemver(out)
-	return version, version != ""
+	return ParseOpenCodeVersion(out)
 }
 
 // wireOpenCodeSession returns the directory of the extracted opencode-session
@@ -200,7 +206,7 @@ func wireOpenCodeSession(ctx *AgentContext, plan *LaunchPlan) (string, error) {
 	}
 	version, ok := openCodeVersion(ctx)
 	if !ok {
-		plan.Warnings = append(plan.Warnings, openCodeVersionUnreadable)
+		plan.Warnings = append(plan.Warnings, OpenCodeVersionUnreadableWarning)
 		return "", nil
 	}
 	if !OpenCodeSupportsSessionPlugin(version) {
