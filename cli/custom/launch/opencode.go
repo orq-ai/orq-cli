@@ -73,7 +73,17 @@ func kiloAgent() AgentDef {
 	})
 }
 
+const openCodeCaptureHelp = `  --capture <mode>      workspace (default): capture the session as an orq thread,
+                        loading the opencode-session plugin for this session only
+                        (OpenCode 2.3.1 or later). off: the plugin sends nothing
+  --otel, --no-otel     Same as --capture workspace and --capture off
+`
+
 func openCodeFamilyAgent(family openCodeFamily) AgentDef {
+	captureHelp := ""
+	if family.sessionPlugin {
+		captureHelp = openCodeCaptureHelp
+	}
 	return AgentDef{
 		Name:           family.name,
 		Binary:         family.binary,
@@ -83,6 +93,8 @@ func openCodeFamilyAgent(family openCodeFamily) AgentDef {
 		AllowModels:    true,
 		MCPEnvAuth:     true,
 		RequestHeaders: true,
+		Capturable:     family.sessionPlugin,
+		CaptureHelp:    captureHelp,
 		Prompt: &PromptMapping{
 			Flags:  []string{"-p", "--prompt"},
 			ToArgs: func(v string) []string { return []string{"run", v} },

@@ -165,6 +165,9 @@ Flags:
   --no-gateway          Keep your own Anthropic login for model calls
 `)
 	}
+	if def.Capturable {
+		fmt.Print(def.CaptureHelp)
+	}
 	fmt.Print(`  --mcp                 Wire the orq MCP server (workspace tools) into the agent (default)
   --no-mcp              Do not make the orq MCP server available for this session
 `)

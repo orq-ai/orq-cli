@@ -78,6 +78,10 @@ type AgentDef struct {
 	// the only one today, and the help text for both flags is written for it:
 	// a second agent setting this has to move that copy onto AgentDef first.
 	Traceable bool
+	// Capturable agents take only --capture/--otel/--no-otel, on by default, with
+	// CaptureHelp as their help text: the Traceable copy is Claude's.
+	Capturable  bool
+	CaptureHelp string
 	// SubscriptionAuth agents accept --subscription: the agent keeps its own subscription login (ChatGPT, Claude) as the model credential and calls still go through the gateway.
 	SubscriptionAuth bool
 	// MCPEnvAuth agents accept --mcp-auth env: launch can write their session MCP entry with a reference to ORQ_API_KEY.
@@ -102,6 +106,7 @@ func (def *AgentDef) ParseOptions() ParseArgvOptions {
 		Prompt:              def.Prompt,
 		AllowModels:         def.AllowModels,
 		AllowTrace:          def.Traceable,
+		AllowCapture:        def.Capturable,
 		AllowSubscription:   def.SubscriptionAuth,
 		AllowMCPAuth:        def.MCPEnvAuth,
 		AllowRequestHeaders: def.RequestHeaders,

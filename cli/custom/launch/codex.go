@@ -16,6 +16,13 @@ const DefaultCodexModel = "openai/gpt-5.6-terra"
 
 var codexNormalize = MakeNormalizeModel([]string{"orq"})
 
+const codexCaptureHelp = `  --capture <mode>      workspace (default): capture the session as an orq thread
+                        through the codex-trace plugin, which 'orq connect codex otel'
+                        installs and you trust once in Codex's /hooks.
+                        off: codex-trace sends nothing for this session
+  --otel, --no-otel     Same as --capture workspace and --capture off
+`
+
 func codexAgent() AgentDef {
 	return AgentDef{
 		Name:             "codex",
@@ -27,6 +34,8 @@ func codexAgent() AgentDef {
 		SubscriptionAuth: true,
 		MCPEnvAuth:       true,
 		RequestHeaders:   true,
+		Capturable:       true,
+		CaptureHelp:      codexCaptureHelp,
 		Prompt: &PromptMapping{
 			Flags: []string{"-p", "--prompt"},
 			// Only the subcommand, no approval or sandbox flag: those are

@@ -18,7 +18,8 @@ type PromptMapping struct {
 type ParseArgvOptions struct {
 	Prompt              *PromptMapping
 	AllowModels         bool
-	AllowTrace          bool // --otel/--no-otel and Claude's gateway flags
+	AllowTrace          bool // capture flags plus Claude's --gateway/--no-gateway
+	AllowCapture        bool // capture flags only: --capture, --otel, --no-otel
 	AllowSubscription   bool
 	AllowMCPAuth        bool // --mcp-auth env
 	AllowRequestHeaders bool // --thread-id and --metadata
@@ -39,7 +40,10 @@ func CompletionFlags(def *AgentDef, toComplete string) []string {
 		flags = append(flags, "--models")
 	}
 	if def.Traceable {
-		flags = append(flags, "--gateway", "--no-gateway", "--capture", "--otel", "--no-otel")
+		flags = append(flags, "--gateway", "--no-gateway")
+	}
+	if def.Traceable || def.Capturable {
+		flags = append(flags, "--capture", "--otel", "--no-otel")
 	}
 	if def.SubscriptionAuth {
 		flags = append(flags, "--subscription")
@@ -65,19 +69,20 @@ func CompletionFlags(def *AgentDef, toComplete string) []string {
 // ParseArgv is the one arg parser for all agents (subcommands run with
 // cobra DisableFlagParsing). Launcher-owned flags (--model/--models/
 // --base-url/--no-fetch-models/--mcp/--no-mcp/--mcp-auth/--thread-id/--metadata/
-// --no-skills/--dry-run/-h, plus --gateway/--no-gateway/--capture/--otel/--no-otel for
-// traceable agents) are recognized only at the FRONT of argv: the first arg the
-// launcher doesn't own ends launcher parsing and everything from there on belongs
-// to the agent verbatim.
+// --no-skills/--dry-run/-h, plus --gateway/--no-gateway for traceable agents and
+// --capture/--otel/--no-otel for traceable and capturable ones) are recognized
+// only at the FRONT of argv: the first arg the launcher doesn't own ends launcher
+// parsing and everything from there on belongs to the agent verbatim.
 // This keeps agent flags that collide with ours (codex's -p profile) reachable:
 // `orq launch codex exec -p work` passes both to codex. A
 // leading `--` ends launcher parsing explicitly; a later `--` is the agent's.
 // Prompt-mapped flags (-p/--prompt) expand to the agent's own syntax (e.g.
 // `run <text>`) and land at the front of the agent argv by construction.
 func ParseArgv(argv []string, opts ParseArgvOptions) (GatewayFlags, []string, error) {
-	// MCP, gateway routing and tracing are on for traceable agents. Apply those
-	// defaults here so the struct's zero value stays off for direct callers.
-	flags := GatewayFlags{MCP: true, Router: opts.AllowTrace, Trace: opts.AllowTrace}
+	// MCP is on, gateway routing on for traceable agents and capture for capturing ones.
+	// Apply those defaults here so the struct's zero value stays off for direct callers.
+	allowCapture := opts.AllowTrace || opts.AllowCapture
+	flags := GatewayFlags{MCP: true, Router: opts.AllowTrace, Trace: allowCapture}
 	var prompt []string
 
 	takeValue := func(arg string, i *int) (string, error) {
@@ -111,7 +116,7 @@ func ParseArgv(argv []string, opts ParseArgvOptions) (GatewayFlags, []string, er
 		"--thread-id": func(v string) error { return setThreadID(&flags, v) },
 		"--metadata":  func(v string) error { return addMetadata(&flags, v) },
 	}
-	if opts.AllowTrace {
+	if allowCapture {
 		setters["--capture"] = func(v string) error {
 			mode, err := parseCaptureMode(v)
 			captureGiven = mode
@@ -203,10 +208,10 @@ scan:
 			flags.Router = true
 		case opts.AllowTrace && arg == "--no-gateway":
 			flags.Router = false
-		case opts.AllowTrace && arg == "--otel":
+		case allowCapture && arg == "--otel":
 			on := true
 			otelGiven = &on
-		case opts.AllowTrace && arg == "--no-otel":
+		case allowCapture && arg == "--no-otel":
 			off := false
 			otelGiven = &off
 		case opts.AllowSubscription && arg == "--subscription":
@@ -222,7 +227,7 @@ scan:
 		}
 	}
 
-	if opts.AllowTrace {
+	if allowCapture {
 		mode, err := resolveCapture(captureGiven, otelGiven, flags.Help)
 		if err != nil {
 			return flags, nil, err
