@@ -239,9 +239,11 @@ func removeCodexTracePlugin(configPath string) (bool, error) {
 	return removed, nil
 }
 
-// codexTracePluginWired reports a codex-trace plugin connect installed and
-// that is still enabled, or the key file connect stored. It asks Codex only
-// when connect left an ownership record without a key file.
+var errCodexKeyWithoutPlugin = errors.New("key stored but codex-trace is not installed or is disabled")
+
+// codexTracePluginWired reports a codex-trace plugin connect set up and that
+// Codex still has enabled. A stored key with no active plugin is an error, so
+// status warns while disconnect can still reach the key file.
 func codexTracePluginWired(configPath string) (bool, error) {
 	owned, err := readTracePluginOwnership(configPath)
 	if errors.Is(err, os.ErrNotExist) {
@@ -250,16 +252,18 @@ func codexTracePluginWired(configPath string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if owned.KeyFile {
-		return true, nil
-	}
-	if !owned.Plugin {
+	if !owned.Plugin && !owned.KeyFile {
 		return false, nil
 	}
 	installed, err := listCodexPlugins()
 	if err != nil {
 		return false, err
 	}
-	p, ok := findCodexTracePlugin(installed)
-	return ok && p.Active(), nil
+	if p, ok := findCodexTracePlugin(installed); ok && p.Active() {
+		return true, nil
+	}
+	if owned.KeyFile {
+		return false, errCodexKeyWithoutPlugin
+	}
+	return false, nil
 }

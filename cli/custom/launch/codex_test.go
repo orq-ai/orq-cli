@@ -265,3 +265,14 @@ func TestCodexLaunchWarnsOnOldCodex(t *testing.T) {
 		t.Fatalf("want only the version warning, got %v", plan.Warnings)
 	}
 }
+
+func TestCodexHomeDirIgnoresWhitespaceOnlyCodexHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if got, want := CodexHomeDir(func(string) string { return "  \t" }), filepath.Join(home, ".codex"); got != want {
+		t.Errorf("CodexHomeDir = %q, want %q", got, want)
+	}
+	if got := CodexHomeDir(func(string) string { return " /x/codex " }); got != "/x/codex" {
+		t.Errorf("CodexHomeDir = %q, want the trimmed value", got)
+	}
+}

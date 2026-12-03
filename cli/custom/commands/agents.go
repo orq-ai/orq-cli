@@ -761,14 +761,11 @@ func piDetect() bool {
 // codexPath resolves inside codex's config directory: $CODEX_HOME when set, ~/.codex otherwise.
 func codexPath(rel string) func(bool) (string, error) {
 	return func(bool) (string, error) {
-		if dir := strings.TrimSpace(os.Getenv("CODEX_HOME")); dir != "" {
-			return filepath.Join(dir, rel), nil
+		dir := launch.CodexHomeDir(os.Getenv)
+		if dir == "" {
+			return "", errors.New("cannot resolve the Codex home directory")
 		}
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
-		}
-		return filepath.Join(home, ".codex", rel), nil
+		return filepath.Join(dir, rel), nil
 	}
 }
 

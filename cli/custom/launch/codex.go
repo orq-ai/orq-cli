@@ -146,7 +146,7 @@ func wireCodexTrace(ctx *AgentContext, plan *LaunchPlan) {
 			"Codex %s is older than 0.148, so its sessions are not captured.", version))
 		return
 	}
-	switch codexTraceStatus(ctx, codexHomeDir(ctx.Getenv)) {
+	switch codexTraceStatus(ctx, CodexHomeDir(ctx.Getenv)) {
 	case codexTraceMissing:
 		plan.Warnings = append(plan.Warnings, "Run `orq connect codex otel` to capture Codex sessions as orq threads.")
 	case codexTraceUntrusted:
@@ -154,8 +154,8 @@ func wireCodexTrace(ctx *AgentContext, plan *LaunchPlan) {
 	}
 }
 
-func codexHomeDir(getenv func(string) string) string {
-	if home := getenv("CODEX_HOME"); home != "" {
+func CodexHomeDir(getenv func(string) string) string {
+	if home := strings.TrimSpace(getenv("CODEX_HOME")); home != "" {
 		return home
 	}
 	userHome, err := os.UserHomeDir()

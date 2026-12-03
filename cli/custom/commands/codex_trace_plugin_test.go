@@ -377,3 +377,31 @@ func TestCodexOtelSpecIsComplete(t *testing.T) {
 		t.Errorf("plugin name/ref = %q / %q", spec.tracePluginName, spec.tracePluginRef)
 	}
 }
+
+func TestCodexOtelStatusWarnsWhenTheStoredKeyHasNoActivePlugin(t *testing.T) {
+	for name, change := range map[string]func(f *fakeCodexPlugins){
+		"uninstalled": func(f *fakeCodexPlugins) { f.installed = nil },
+		"disabled":    func(f *fakeCodexPlugins) { f.installed[0]["enabled"] = false },
+	} {
+		t.Run(name, func(t *testing.T) {
+			config := codexOtelMachine(t)
+			fake := &fakeCodexPlugins{}
+			useFakeCodexPlugins(t, fake)
+			if out, err := connectCodexOtel(t); err != nil {
+				t.Fatalf("connect: %v\n%s", err, out)
+			}
+			change(fake)
+
+			targets := wiredTargets([]string{"codex"}, []string{capOtel}, &setupOptions{})
+			if len(targets) != 1 || targets[0].path != launch.CodexTracePluginRef || targets[0].status != "warn" {
+				t.Fatalf("status rows = %+v, want one warn row", targets)
+			}
+			if name == "uninstalled" {
+				disconnectCodexOtel(t)
+				if _, err := os.Stat(codexTraceKeyPath(config)); err == nil {
+					t.Error("disconnect did not remove the key file of an uninstalled plugin")
+				}
+			}
+		})
+	}
+}
