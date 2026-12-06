@@ -26,57 +26,6 @@ func registerevalsCommands(root *cobra.Command) {
 
 		var examples string
 
-		cmd := &cobra.Command{
-			Use:     "all",
-			Short:   "Get all Evaluators",
-			Long:    bartolocli.Markdown("List all evaluators in the workspace."),
-			Example: examples,
-			Args:    cobra.MinimumNArgs(0),
-			RunE: func(cmd *cobra.Command, args []string) error {
-
-				bartolocli.MarkPassedFlags(cmd, params)
-
-				_, decoded, err := OpenapiGetEvals(params)
-				if err != nil {
-					return bartolocli.OperationError(err)
-				}
-
-				if err := bartolocli.FormatList(decoded); err != nil {
-					return errors.Wrap(err, "formatting failed")
-				}
-
-				return nil
-
-			},
-		}
-		bartolocli.HelpSection(parent, cmd, "Optimization")
-		parent.AddCommand(cmd)
-
-		cmd.Flags().Int64("limit", 0, "A limit on the number of objects to be returned. Limit can range between 1 and 200, and the default is 10")
-		cmd.Flags().String("starting-after", "", "A cursor for use in pagination. `starting_after` is an object ID that defines your place in the list. For instance, if you make a list request and receive 20 objects, ending with `01JJ1HDHN79XAS7A01WB3HYSDB`, your subsequent call can include `starting_after=01JJ1HDHN79XAS7A01WB3HYSDB` in order to fetch the next page of the list.")
-		cmd.Flags().String("ending-before", "", "A cursor for use in pagination. `ending_before` is an object ID that defines your place in the list. For instance, if you make a list request and receive 20 objects, starting with `01JJ1HDHN79XAS7A01WB3HYSDB`, your subsequent call can include `ending_before=01JJ1HDHN79XAS7A01WB3HYSDB` in order to fetch the previous page of the list.")
-		cmd.Flags().String("search", "", "")
-		cmd.Flags().String("sort", "", " (one of: asc, desc)")
-		_ = cmd.RegisterFlagCompletionFunc("sort", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
-			return []string{"asc", "desc"}, cobra.ShellCompDirectiveNoFileComp
-		})
-		cmd.Flags().String("project-id", "", "")
-
-		bartolocli.SetCustomFlags(cmd)
-
-		if cmd.Flags().HasFlags() {
-			params.BindPFlags(cmd.Flags())
-		}
-
-	}()
-
-	func() {
-		parent := evalsCmd
-
-		params := viper.New()
-
-		var examples string
-
 		examples += "  " + parent.CommandPath() + " create --example\n"
 
 		cmd := &cobra.Command{
@@ -647,6 +596,60 @@ func registerevalsCommands(root *cobra.Command) {
 				},
 			},
 		)
+
+		bartolocli.SetCustomFlags(cmd)
+
+		if cmd.Flags().HasFlags() {
+			params.BindPFlags(cmd.Flags())
+		}
+
+	}()
+
+	func() {
+		parent := evalsCmd
+
+		params := viper.New()
+
+		var examples string
+
+		cmd := &cobra.Command{
+			Use: "list",
+			Aliases: []string{
+				"all",
+			},
+			Short:   "Get all Evaluators",
+			Long:    bartolocli.Markdown("List all evaluators in the workspace."),
+			Example: examples,
+			Args:    cobra.MinimumNArgs(0),
+			RunE: func(cmd *cobra.Command, args []string) error {
+
+				bartolocli.MarkPassedFlags(cmd, params)
+
+				_, decoded, err := OpenapiGetEvals(params)
+				if err != nil {
+					return bartolocli.OperationError(err)
+				}
+
+				if err := bartolocli.FormatList(decoded); err != nil {
+					return errors.Wrap(err, "formatting failed")
+				}
+
+				return nil
+
+			},
+		}
+		bartolocli.HelpSection(parent, cmd, "Optimization")
+		parent.AddCommand(cmd)
+
+		cmd.Flags().Int64("limit", 0, "A limit on the number of objects to be returned. Limit can range between 1 and 200, and the default is 10")
+		cmd.Flags().String("starting-after", "", "A cursor for use in pagination. `starting_after` is an object ID that defines your place in the list. For instance, if you make a list request and receive 20 objects, ending with `01JJ1HDHN79XAS7A01WB3HYSDB`, your subsequent call can include `starting_after=01JJ1HDHN79XAS7A01WB3HYSDB` in order to fetch the next page of the list.")
+		cmd.Flags().String("ending-before", "", "A cursor for use in pagination. `ending_before` is an object ID that defines your place in the list. For instance, if you make a list request and receive 20 objects, starting with `01JJ1HDHN79XAS7A01WB3HYSDB`, your subsequent call can include `ending_before=01JJ1HDHN79XAS7A01WB3HYSDB` in order to fetch the previous page of the list.")
+		cmd.Flags().String("search", "", "")
+		cmd.Flags().String("sort", "", " (one of: asc, desc)")
+		_ = cmd.RegisterFlagCompletionFunc("sort", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
+			return []string{"asc", "desc"}, cobra.ShellCompDirectiveNoFileComp
+		})
+		cmd.Flags().String("project-id", "", "")
 
 		bartolocli.SetCustomFlags(cmd)
 

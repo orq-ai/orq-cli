@@ -3395,76 +3395,6 @@ func OpenapiDeploymentStream(params *viper.Viper, body string) (*gentleman.Respo
 	return resp, decoded, nil
 }
 
-// OpenapiGetEvals Get all Evaluators
-func OpenapiGetEvals(params *viper.Viper) (*gentleman.Response, map[string]interface{}, error) {
-	handlerPath := "evals all"
-	server := bartolocli.ResolveServer()
-
-	url := server + "/v2/evaluators"
-
-	req := bartolocli.Client.Get().URL(url)
-
-	paramLimit := params.GetInt64("limit")
-	if bartolocli.FlagPassed(params, "limit") || paramLimit != 0 {
-		req = req.AddQuery("limit", fmt.Sprintf("%v", paramLimit))
-	}
-	paramStartingAfter := params.GetString("starting-after")
-	if bartolocli.FlagPassed(params, "starting-after") || paramStartingAfter != "" {
-		req = req.AddQuery("starting_after", fmt.Sprintf("%v", paramStartingAfter))
-	}
-	paramEndingBefore := params.GetString("ending-before")
-	if bartolocli.FlagPassed(params, "ending-before") || paramEndingBefore != "" {
-		req = req.AddQuery("ending_before", fmt.Sprintf("%v", paramEndingBefore))
-	}
-	paramSearch := params.GetString("search")
-	if bartolocli.FlagPassed(params, "search") || paramSearch != "" {
-		req = req.AddQuery("search", fmt.Sprintf("%v", paramSearch))
-	}
-	paramSort := params.GetString("sort")
-	if bartolocli.FlagPassed(params, "sort") || paramSort != "" {
-		{
-			normalized, err := bartolocli.NormalizeParam("--sort", paramSort, "", []string{"asc", "desc"})
-			if err != nil {
-				return nil, nil, err
-			}
-			paramSort = normalized
-		}
-		req = req.AddQuery("sort", fmt.Sprintf("%v", paramSort))
-	}
-	paramProjectId := params.GetString("project-id")
-	if bartolocli.FlagPassed(params, "project-id") || paramProjectId != "" {
-		req = req.AddQuery("project_id", fmt.Sprintf("%v", paramProjectId))
-	}
-
-	bartolocli.HandleBefore(handlerPath, params, req)
-
-	resp, err := req.Do()
-	if err != nil {
-		return nil, nil, errors.Wrap(err, "request failed")
-	}
-
-	var decoded map[string]interface{}
-
-	if resp.StatusCode < 400 {
-		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
-			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
-		}
-	} else {
-		return nil, nil, bartolocli.ResponseError(resp)
-	}
-
-	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
-	if after != nil {
-		replaced, ok := after.(map[string]interface{})
-		if !ok {
-			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
-		}
-		decoded = replaced
-	}
-
-	return resp, decoded, nil
-}
-
 // OpenapiCreateEval Create an Evaluator
 func OpenapiCreateEval(params *viper.Viper, body string) (*gentleman.Response, interface{}, error) {
 	handlerPath := "evals create"
@@ -3644,6 +3574,76 @@ func OpenapiInvokeEval(paramId string, params *viper.Viper, body string) (*gentl
 
 	if body != "" {
 		req = req.AddHeader("Content-Type", "application/json").BodyString(body)
+	}
+
+	bartolocli.HandleBefore(handlerPath, params, req)
+
+	resp, err := req.Do()
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "request failed")
+	}
+
+	var decoded map[string]interface{}
+
+	if resp.StatusCode < 400 {
+		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
+		}
+	} else {
+		return nil, nil, bartolocli.ResponseError(resp)
+	}
+
+	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
+	if after != nil {
+		replaced, ok := after.(map[string]interface{})
+		if !ok {
+			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
+		}
+		decoded = replaced
+	}
+
+	return resp, decoded, nil
+}
+
+// OpenapiGetEvals Get all Evaluators
+func OpenapiGetEvals(params *viper.Viper) (*gentleman.Response, map[string]interface{}, error) {
+	handlerPath := "evals list"
+	server := bartolocli.ResolveServer()
+
+	url := server + "/v2/evaluators"
+
+	req := bartolocli.Client.Get().URL(url)
+
+	paramLimit := params.GetInt64("limit")
+	if bartolocli.FlagPassed(params, "limit") || paramLimit != 0 {
+		req = req.AddQuery("limit", fmt.Sprintf("%v", paramLimit))
+	}
+	paramStartingAfter := params.GetString("starting-after")
+	if bartolocli.FlagPassed(params, "starting-after") || paramStartingAfter != "" {
+		req = req.AddQuery("starting_after", fmt.Sprintf("%v", paramStartingAfter))
+	}
+	paramEndingBefore := params.GetString("ending-before")
+	if bartolocli.FlagPassed(params, "ending-before") || paramEndingBefore != "" {
+		req = req.AddQuery("ending_before", fmt.Sprintf("%v", paramEndingBefore))
+	}
+	paramSearch := params.GetString("search")
+	if bartolocli.FlagPassed(params, "search") || paramSearch != "" {
+		req = req.AddQuery("search", fmt.Sprintf("%v", paramSearch))
+	}
+	paramSort := params.GetString("sort")
+	if bartolocli.FlagPassed(params, "sort") || paramSort != "" {
+		{
+			normalized, err := bartolocli.NormalizeParam("--sort", paramSort, "", []string{"asc", "desc"})
+			if err != nil {
+				return nil, nil, err
+			}
+			paramSort = normalized
+		}
+		req = req.AddQuery("sort", fmt.Sprintf("%v", paramSort))
+	}
+	paramProjectId := params.GetString("project-id")
+	if bartolocli.FlagPassed(params, "project-id") || paramProjectId != "" {
+		req = req.AddQuery("project_id", fmt.Sprintf("%v", paramProjectId))
 	}
 
 	bartolocli.HandleBefore(handlerPath, params, req)
