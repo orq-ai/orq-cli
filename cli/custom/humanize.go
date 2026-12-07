@@ -124,9 +124,15 @@ func (f humanFormatter) FormatList(data any, columns ...string) error {
 	return f.inner.Format(f.prepare(data))
 }
 
+// prepare humanizes only what a person reads. bartolo encodes an unrendered
+// `table` as the configured serialization, which off a terminal is JSON and
+// must stay exactly what -o json prints.
 func (humanFormatter) prepare(data any) any {
-	switch bartolocli.OutputFormat() {
-	case "toon", "table":
+	format := bartolocli.OutputFormat()
+	if format == "table" {
+		format = serializationFormat()
+	}
+	if format == "toon" {
 		return humanize(data)
 	}
 	return data
