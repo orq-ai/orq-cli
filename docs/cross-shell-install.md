@@ -72,9 +72,9 @@ Open:
 
 - `https://cli.orq.ai/install.ps1` serves `install.sh`. The redirect lives
   outside this repo. Once it routes `install.ps1`, switch every advertised URL to
-  it (`git grep releases/latest/download/install.ps1`). Ticket pending.
+  it (`git grep releases/latest/download/install.ps1`). Tracked in RES-2038.
 - Authenticode signing of the Windows executable: a consumer antivirus
-  quarantined an unsigned build during review. Ticket pending.
+  quarantined an unsigned build during review. Tracked in RES-2038.
 
 ## Other POSIX shells: low value, document rather than build
 
