@@ -738,6 +738,9 @@ func connectSelected(cmd *cobra.Command, rep *reporter, opts *setupOptions, agen
 	otelFailed := false
 	if hasCap(caps, capOtel) {
 		otelResults, otelFailed = connectOtel(rep, opts, agents)
+		if !dryRun && wantsHumanView(cmd) {
+			offerGitLinking(rep, opts, otelResults)
+		}
 	}
 	failed := mcpFailed || otelFailed
 	completedCapability := false
@@ -1438,6 +1441,9 @@ func runDisconnect(cmd *cobra.Command, opts *setupOptions, args []string, dryRun
 
 	rows, skillsRemoved, failed := removeWiring(rep, agents, caps, opts, previewed)
 	reportCredentialSurvives(rep)
+	if hasCap(caps, capOtel) && wantsHumanView(cmd) {
+		offerGitUnlinking(rep, opts, !namedAgents)
+	}
 
 	if !wantsHumanView(cmd) {
 		payload := map[string]any{"coding_agents": rows}

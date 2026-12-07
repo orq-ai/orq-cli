@@ -181,13 +181,7 @@ func reportGitChanges(cmd *cobra.Command, report *gitlink.Report, remove bool) e
 	if report.DryRun {
 		rep.info("dry run: nothing is written")
 	}
-	if report.HooksPath != "" {
-		printManualGitHooks(rep, report, remove)
-	} else {
-		for _, h := range report.Hooks {
-			printGitHookResult(rep, h, report.DryRun)
-		}
-	}
+	printGitHookReport(rep, report, remove)
 	for _, c := range report.Config {
 		if report.DryRun {
 			rep.info("would run: git config %s %s", c.Key, c.Value)
@@ -199,6 +193,24 @@ func reportGitChanges(cmd *cobra.Command, report *gitlink.Report, remove bool) e
 		return nil
 	}
 	return emit(report)
+}
+
+// printGitHookReport prints what an install or removal did to each hook.
+func printGitHookReport(rep *reporter, report *gitlink.Report, remove bool) {
+	if report.HooksPath != "" {
+		printManualGitHooks(rep, report, remove)
+	} else {
+		for _, h := range report.Hooks {
+			if report.Manager != "" && h.Status == gitlink.StatusManual {
+				rep.warn("%s: not edited (%s)", h.Hook, h.Reason)
+				continue
+			}
+			printGitHookResult(rep, h, report.DryRun)
+		}
+		if report.Manager != "" && !remove {
+			fmt.Fprint(bartolocli.Stderr, gitlink.ManagerInstructions(report.Manager))
+		}
+	}
 }
 
 func printGitHookResult(rep *reporter, h gitlink.HookResult, dryRun bool) {
@@ -266,6 +278,11 @@ func printManualGitHooks(rep *reporter, report *gitlink.Report, remove bool) {
 	action := "Add"
 	if remove {
 		action = "Remove"
+	}
+	if report.Manager != "" && !remove {
+		rep.warn("core.hooksPath is set (%s, %s), so no hook file is edited.", report.HooksPath, report.Manager)
+		fmt.Fprint(bartolocli.Stderr, gitlink.ManagerInstructions(report.Manager))
+		return
 	}
 	rep.warn("core.hooksPath is set (%s), so no hook file is edited. %s these lines in your hook files:", report.HooksPath, action)
 	for _, h := range report.Hooks {

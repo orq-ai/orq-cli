@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"testing"
 
 	"orq/cli/custom/auth"
+	"orq/cli/custom/gitlink"
 	"orq/cli/custom/launch"
 )
 
@@ -309,10 +311,12 @@ func TestSetupShowsTheTracePluginAndOffersGitLinking(t *testing.T) {
 	}
 }
 
-func TestSetupYesNamesGitLinkingWithoutAsking(t *testing.T) {
+func TestSetupYesLinksCommitsWithoutAsking(t *testing.T) {
 	otelMachine(t)
 	fake := &fakeClaudePlugins{}
 	useFakeClaudePlugins(t, fake)
+	repo := gitRepo(t)
+	t.Chdir(repo)
 	asked := false
 	opts := &setupOptions{caps: []string{capOtel}, finalScreen: true, yes: true, confirmFn: func(string, bool) bool {
 		asked = true
@@ -323,7 +327,74 @@ func TestSetupYesNamesGitLinkingWithoutAsking(t *testing.T) {
 	if asked {
 		t.Fatal("setup --yes asked about git hooks")
 	}
-	if !strings.Contains(progress.String(), gitLinkingHint) {
-		t.Errorf("setup --yes did not name 'orq threads git setup':\n%s", progress.String())
+	if hook, err := os.ReadFile(filepath.Join(repo, ".git", "hooks", "post-commit")); err != nil || !strings.Contains(string(hook), "hook post-commit") {
+		t.Fatalf("setup --yes installed no hook: %v\n%s", err, progress.String())
 	}
+}
+
+func TestSetupNoInputNamesGitLinkingWithoutAsking(t *testing.T) {
+	otelMachine(t)
+	fake := &fakeClaudePlugins{}
+	useFakeClaudePlugins(t, fake)
+	t.Chdir(gitRepo(t))
+	opts := &setupOptions{caps: []string{capOtel}, finalScreen: true, noInput: true, confirmFn: func(string, bool) bool {
+		t.Fatal("setup --no-input asked about git hooks")
+		return false
+	}}
+	var progress strings.Builder
+	connectSetupCapabilities(&reporter{w: &progress}, opts, []string{"claude"}, nil)
+	if !strings.Contains(progress.String(), gitLinkingHint) {
+		t.Errorf("setup --no-input did not name 'orq threads git setup':\n%s", progress.String())
+	}
+}
+
+func TestDisconnectOffersToRemoveTheGitHooks(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		all     bool
+		yes     bool
+		removed bool
+	}{
+		{"full disconnect defaults to removing", true, false, true},
+		{"named agents default to keeping", false, false, false},
+		{"full disconnect --yes removes", true, true, true},
+		{"named agents --yes keep", false, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := gitRepo(t)
+			t.Chdir(repo)
+			if _, err := gitlink.Install(context.Background(), "", "", false); err != nil {
+				t.Fatal(err)
+			}
+			var asked []bool
+			opts := &setupOptions{yes: tc.yes, confirmFn: func(_ string, def bool) bool {
+				asked = append(asked, def)
+				return def
+			}}
+			var out strings.Builder
+			offerGitUnlinking(&reporter{w: &out}, opts, tc.all)
+			_, err := os.Stat(filepath.Join(repo, ".git", "hooks", "post-commit"))
+			if removed := errors.Is(err, os.ErrNotExist); removed != tc.removed {
+				t.Fatalf("removed=%v, want %v (asked %v)\n%s", removed, tc.removed, asked, out.String())
+			}
+			if tc.yes && len(asked) != 0 {
+				t.Fatalf("--yes asked: %v", asked)
+			}
+			if !tc.removed && !strings.Contains(out.String(), "orq threads git remove") {
+				t.Errorf("kept hooks without naming 'orq threads git remove':\n%s", out.String())
+			}
+		})
+	}
+}
+
+func gitRepo(t *testing.T) string {
+	t.Helper()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not on PATH")
+	}
+	repo := t.TempDir()
+	if out, err := exec.Command("git", "-C", repo, "init", "-q").CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
+	return repo
 }

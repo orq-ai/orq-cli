@@ -43,7 +43,7 @@ func CompletionFlags(def *AgentDef, toComplete string) []string {
 		flags = append(flags, "--gateway", "--no-gateway")
 	}
 	if def.Traceable || def.Capturable {
-		flags = append(flags, "--capture", "--otel", "--no-otel")
+		flags = append(flags, "--capture", "--otel", "--no-otel", "--link-commits", "--no-link-commits")
 	}
 	if def.SubscriptionAuth {
 		flags = append(flags, "--subscription")
@@ -108,6 +108,7 @@ func ParseArgv(argv []string, opts ParseArgvOptions) (GatewayFlags, []string, er
 	mcpAuthGiven := false
 	captureGiven := ""
 	var otelGiven *bool
+	linkCommits := true
 	setters := map[string]func(string) error{
 		"--mcp-auth": func(v string) error {
 			mcpAuthGiven = true
@@ -214,6 +215,10 @@ scan:
 		case allowCapture && arg == "--no-otel":
 			off := false
 			otelGiven = &off
+		case allowCapture && arg == "--link-commits":
+			linkCommits = true
+		case allowCapture && arg == "--no-link-commits":
+			linkCommits = false
 		case opts.AllowSubscription && arg == "--subscription":
 			flags.Subscription = true
 		case opts.Prompt != nil && slices.Contains(opts.Prompt.Flags, arg):
@@ -233,6 +238,7 @@ scan:
 			return flags, nil, err
 		}
 		flags.Trace = mode == CaptureWorkspace
+		flags.LinkCommits = flags.Trace && linkCommits
 	}
 
 	// Help wins over a conflict between flags; a bad flag value has already failed above.

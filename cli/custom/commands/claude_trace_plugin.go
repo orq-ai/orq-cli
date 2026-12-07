@@ -288,10 +288,10 @@ func claudeTracePluginWired(settings string) (wired bool, err error) {
 
 const gitLinkingHint = "link commits to coding threads: run 'orq threads git setup' in each repository"
 
-// offerGitLinking follows a captured Claude session with commit linking. Setup
-// is not tied to a repository, so it offers the hooks only when it runs inside
-// one with a person at the terminal, and never under --yes; otherwise it names
-// the command.
+// offerGitLinking follows a captured session with commit linking. Connect and
+// setup are not tied to a repository, so it offers the hooks only inside one,
+// defaulting to yes; --yes accepts. Without a person to ask, or outside a
+// repository, it names the command instead.
 func offerGitLinking(rep *reporter, opts *setupOptions, otel []otelResult) {
 	captured := false
 	for _, o := range otel {
@@ -302,7 +302,8 @@ func offerGitLinking(rep *reporter, opts *setupOptions, otel []otelResult) {
 	if !captured {
 		return
 	}
-	if opts.yes || opts.noInput || (opts.confirmFn == nil && !hasInteractiveTTY()) {
+	// --yes accepts the question; without a person to ask, only the hint.
+	if opts.noInput || (!opts.yes && opts.confirmFn == nil && !hasInteractiveTTY()) {
 		rep.info("%s", gitLinkingHint)
 		return
 	}
@@ -311,7 +312,7 @@ func offerGitLinking(rep *reporter, opts *setupOptions, otel []otelResult) {
 		rep.info("%s", gitLinkingHint)
 		return
 	}
-	if !opts.confirm(fmt.Sprintf("Link commits in %s to coding threads?", tilde(top)), false) {
+	if !opts.yes && !opts.confirm(fmt.Sprintf("Link commits in %s to coding threads?", tilde(top)), true) {
 		rep.info("%s", gitLinkingHint)
 		return
 	}
@@ -321,13 +322,35 @@ func offerGitLinking(rep *reporter, opts *setupOptions, otel []otelResult) {
 		rep.warn("git hooks: %v", err)
 		return
 	}
-	if report.HooksPath != "" {
-		printManualGitHooks(rep, report, false)
+	printGitHookReport(rep, report, false)
+}
+
+const gitUnlinkingHint = "commits here are still linked to coding threads: run 'orq threads git remove' to stop"
+
+// offerGitUnlinking follows disconnect's capture removal with the git hooks of
+// the repository it runs in. A full disconnect defaults to removing them and
+// --yes accepts; naming agents defaults to keeping them, since another agent
+// may still capture sessions here, and --yes then leaves them alone.
+func offerGitUnlinking(rep *reporter, opts *setupOptions, all bool) {
+	top, installed := gitlink.Installed(context.Background(), "")
+	if !installed {
 		return
 	}
-	for _, h := range report.Hooks {
-		printGitHookResult(rep, h, false)
+	switch {
+	case opts.yes && all:
+	case opts.yes, opts.noInput, opts.confirmFn == nil && !hasInteractiveTTY():
+		rep.info("%s", gitUnlinkingHint)
+		return
+	case !opts.confirm(fmt.Sprintf("Remove the orq git hooks from %s?", tilde(top)), all):
+		rep.info("%s", gitUnlinkingHint)
+		return
 	}
+	report, err := gitlink.Uninstall(context.Background(), "", false)
+	if err != nil {
+		rep.warn("git hooks: %v", err)
+		return
+	}
+	printGitHookReport(rep, report, true)
 }
 
 // tracePluginDetail is the one-line outcome for connect's output and setup's

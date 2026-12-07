@@ -91,6 +91,10 @@ func Run(def *AgentDef, argv []string, hooks Hooks) (int, error) {
 
 	args := append(append([]string{}, plan.PreArgs...), passthrough...)
 
+	if flags.LinkCommits {
+		linkCommits(os.Stderr, flags.DryRun)
+	}
+
 	if flags.DryRun {
 		printDryRun(def, args, plan, creds.APIKey)
 		return 0, nil
@@ -167,6 +171,14 @@ Flags:
 	}
 	if def.Capturable {
 		fmt.Print(def.CaptureHelp)
+	}
+	if def.Traceable || def.Capturable {
+		fmt.Print(`  --no-link-commits     Do not install the git hooks that link this repository's
+                        commits to the captured threads. By default launch adds
+                        them when capture is on, unless the repository has hooks
+                        of its own or sets core.hooksPath. They stay installed;
+                        'orq threads git remove' takes them out
+`)
 	}
 	fmt.Print(`  --mcp                 Wire the orq MCP server (workspace tools) into the agent (default)
   --no-mcp              Do not make the orq MCP server available for this session

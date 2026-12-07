@@ -219,3 +219,28 @@ func TestParseArgvCaptureOnlyAgents(t *testing.T) {
 		t.Fatalf("kilo has no capture wiring: flags=%+v rest=%v err=%v", flags, rest, err)
 	}
 }
+
+func TestParseArgvLinkCommitsFollowsCapture(t *testing.T) {
+	for _, name := range []string{"claude", "codex", "opencode"} {
+		opts := FindAgent(name).ParseOptions()
+		for _, tc := range []struct {
+			argv []string
+			want bool
+		}{
+			{nil, true},
+			{[]string{"--no-link-commits"}, false},
+			{[]string{"--link-commits"}, true},
+			{[]string{"--capture", "off"}, false},
+			{[]string{"--no-otel", "--link-commits"}, false},
+		} {
+			flags, _, err := ParseArgv(tc.argv, opts)
+			if err != nil || flags.LinkCommits != tc.want {
+				t.Fatalf("%s %v: LinkCommits=%v, want %v (err %v)", name, tc.argv, flags.LinkCommits, tc.want, err)
+			}
+		}
+	}
+	flags, rest, err := ParseArgv([]string{"--no-link-commits"}, FindAgent("kilo").ParseOptions())
+	if err != nil || flags.LinkCommits || !reflect.DeepEqual(rest, []string{"--no-link-commits"}) {
+		t.Fatalf("kilo has no capture wiring: flags=%+v rest=%v err=%v", flags, rest, err)
+	}
+}
