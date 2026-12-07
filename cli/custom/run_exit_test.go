@@ -1,9 +1,11 @@
 package custom
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"os/exec"
+	"strings"
 	"testing"
 )
 
@@ -55,6 +57,14 @@ func TestExitCodeUsageVsFailure(t *testing.T) {
 	if code := exitCodeOf(t, noAuth, "traces", "bogus"); code != 2 {
 		t.Errorf("unknown group subcommand exit = %d, want 2 (usage error)", code)
 	}
+	// A wrong argument count is caught by the command's Args validator, which
+	// improveArgErrors wraps. Missing and extra positionals both exit 2.
+	if code := exitCodeOf(t, noAuth, "traces", "list-spans"); code != 2 {
+		t.Errorf("missing positional exit = %d, want 2 (usage error)", code)
+	}
+	if code := exitCodeOf(t, noAuth, "version", "extra"); code != 2 {
+		t.Errorf("extra positional exit = %d, want 2 (usage error)", code)
+	}
 	// A malformed global flag typed before a passthrough command (launch/orqi) is
 	// parsed by the PersistentFlags().Parse branch in Run, before the command runs,
 	// the third exit site.
@@ -68,5 +78,23 @@ func TestExitCodeUsageVsFailure(t *testing.T) {
 		"ORQ_SERVER=http://127.0.0.1:1", "ORQ_TOKEN=", "ORQ_AUTHORIZATION=", "ORQ_PROFILE=")
 	if code := exitCodeOf(t, dead, "-o", "json", "projects", "list"); code != 1 {
 		t.Errorf("connection-refused exit = %d, want 1 (request failure)", code)
+	}
+}
+
+// orq runs Root.ExecuteContextC itself, not bartolo's ExecuteContext, so a
+// usage error's own usage block is never printed: the usage line improveArgErrors
+// appends is the only one. Pins that, and that nothing leaks to stdout.
+func TestArityErrorPrintsUsageOnce(t *testing.T) {
+	bin := buildOrqBinary(t)
+	cmd := exec.Command(bin, "traces", "list-spans")
+	cmd.Env = append(os.Environ(), "HOME="+t.TempDir(), "ORQ_API_KEY=", "ORQ_TOKEN=", "ORQ_AUTHORIZATION=", "ORQ_PROFILE=")
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	_ = cmd.Run()
+	if n := strings.Count(stderr.String(), "Usage:"); n != 1 {
+		t.Errorf("stderr has %d usage blocks, want 1:\n%s", n, stderr.String())
+	}
+	if stdout.Len() != 0 {
+		t.Errorf("stdout = %q, want empty", stdout.String())
 	}
 }
