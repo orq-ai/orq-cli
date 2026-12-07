@@ -124,9 +124,16 @@ jobs:
             else
               jq -nc --arg p "$path" '{path:$p, mode:"100644", type:"blob", sha:null}' >> tree-items.jsonl
             fi
-          done < <(git diff --cached --name-only)
+          # --no-renames: a moved file must also be deleted at its old path.
+          done < <(git diff --cached --name-only --no-renames)
           new_tree="$(jq -sc --arg base "$(git rev-parse 'HEAD^{tree}')" '{base_tree:$base, tree:.}' tree-items.jsonl \
             | gh api "repos/$GITHUB_REPOSITORY/git/trees" --input - --jq .sha)"
+          # The tree must be the one `make test` ran on. Tree ids are content hashes,
+          # so any file the API calls missed or added shows up here.
+          if [ "$new_tree" != "$(git write-tree)" ]; then
+            echo "::error::the API-built tree $new_tree differs from the staged tree $(git write-tree)"
+            exit 1
+          fi
           new_commit="$(gh api "repos/$GITHUB_REPOSITORY/git/commits" \
             -f message="$title" -f tree="$new_tree" -f "parents[]=$(git rev-parse HEAD)" --jq .sha)"
           # Force-move the fixed branch to the new commit, creating it on the first run.
