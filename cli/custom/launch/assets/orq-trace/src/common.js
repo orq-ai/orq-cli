@@ -123,13 +123,6 @@ export function attr(key, value) {
   return { key, value: { stringValue: JSON.stringify(value) } };
 }
 
-export function doubleAttr(key, value) {
-  if (typeof value !== "number" || !Number.isFinite(value)) {
-    return null;
-  }
-  return { key, value: { doubleValue: value } };
-}
-
 export function compact(list) {
   return list.filter(Boolean);
 }

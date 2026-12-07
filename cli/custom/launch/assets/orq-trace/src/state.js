@@ -1,10 +1,16 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 
-import { client } from "./client.js";
-
-const STATE_ROOT = client.stateDir();
+// os.homedir(), not HOME || USERPROFILE: on Windows a shell such as Git Bash
+// sets HOME to a different directory than USERPROFILE, so the two launches
+// used to keep separate session state and replay queues. os.homedir() reads
+// HOME on POSIX and USERPROFILE on Windows, which is where Claude Code itself
+// resolves ~/.claude.
+const STATE_ROOT =
+  process.env.ORQ_CLAUDE_STATE_DIR ||
+  path.join(os.homedir(), ".claude", "state");
 
 const BASE_STATE_DIR = path.join(STATE_ROOT, "orq_sessions");
 const BASE_QUEUE_DIR = path.join(STATE_ROOT, "orq_queue");
@@ -42,10 +48,7 @@ const LOCK_MAX_ATTEMPTS = 150; // 150 * 20ms = 3s max wait
  */
 export async function withSessionLock(sessionId, fn) {
   await ensureDirs();
-  return withFileLock(`${sessionFile(sessionId)}.lock`, `session ${sessionId}`, fn);
-}
-
-export async function withFileLock(lockPath, label, fn) {
+  const lockPath = `${sessionFile(sessionId)}.lock`;
   let acquired = false;
 
   for (let attempt = 0; attempt < LOCK_MAX_ATTEMPTS; attempt++) {
@@ -81,7 +84,7 @@ export async function withFileLock(lockPath, label, fn) {
     // Running unlocked is better than dropping the hook entirely, but may
     // produce a stale-read race in rare cases.
     process.stderr.write(
-      `[orq-trace] WARN: failed to acquire lock for ${label}, proceeding unlocked\n`,
+      `[orq-trace] WARN: failed to acquire session lock for ${sessionId}, proceeding unlocked\n`,
     );
   }
 

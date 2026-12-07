@@ -1756,6 +1756,10 @@
         {
           "name": "file",
           "type": "string"
+        },
+        {
+          "name": "output-file",
+          "type": "string"
         }
       ]
     },
@@ -3967,6 +3971,10 @@
       "flags": [
         {
           "name": "format",
+          "type": "string"
+        },
+        {
+          "name": "output-file",
           "type": "string"
         }
       ]
