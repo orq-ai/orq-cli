@@ -103,6 +103,7 @@ var commandGroup = map[string]string{
 	"identities": groupObservability,
 	"feedback":   groupObservability,
 	"sessions":   groupObservability,
+	"threads":    groupObservability,
 	"telemetry":  groupObservability,
 	"views":      groupObservability,
 	"monitors":   groupObservability,

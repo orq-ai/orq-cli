@@ -110,7 +110,7 @@ jobs:
           # A `git commit` on the runner is unsigned. A commit made through the
           # Git Data API with GITHUB_TOKEN is signed by GitHub and shows as
           # Verified, so build it server-side (as release-pipeline.yml does).
-          git add cli/custom/skills/assets cli/custom/launch/assets/orq-trace
+          git add cli/custom/skills/assets cli/custom/launch/assets/orq-trace cli/custom/launch/assets/orq-trace-opencode
           : > tree-items.jsonl
           while IFS= read -r path; do
             if [ -f "$path" ]; then

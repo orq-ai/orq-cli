@@ -19,6 +19,9 @@ type AgentContext struct {
 	HomeDir   func() (string, error)
 	Symlink   func(oldname, newname string) error
 	Hooks     Hooks
+	// GitRemote returns the working directory's origin with credentials
+	// removed; nil sends no repository header.
+	GitRemote func() string
 }
 
 // TempDir is a host directory holding config the agent reads. Declaring it lets
@@ -33,6 +36,9 @@ type LaunchPlan struct {
 	Env      map[string]string // exact env; empty-string values are preserved
 	TempDirs []TempDir
 	Warnings []string
+	// Capture is the session capture mode a dry run reports; empty for agents
+	// without --capture.
+	Capture string
 	// Notes describe what a real run would do that this one did not. Only
 	// --dry-run fills them in, and only printDryRun prints them.
 	Notes   []string
@@ -72,6 +78,10 @@ type AgentDef struct {
 	// the only one today, and the help text for both flags is written for it:
 	// a second agent setting this has to move that copy onto AgentDef first.
 	Traceable bool
+	// Capturable agents take only --capture/--otel/--no-otel, on by default, with
+	// CaptureHelp as their help text: the Traceable copy is Claude's.
+	Capturable  bool
+	CaptureHelp string
 	// SubscriptionAuth agents accept --subscription: the agent keeps its own subscription login (ChatGPT, Claude) as the model credential and calls still go through the gateway.
 	SubscriptionAuth bool
 	// MCPEnvAuth agents accept --mcp-auth env: launch can write their session MCP entry with a reference to ORQ_API_KEY.
@@ -96,6 +106,7 @@ func (def *AgentDef) ParseOptions() ParseArgvOptions {
 		Prompt:              def.Prompt,
 		AllowModels:         def.AllowModels,
 		AllowTrace:          def.Traceable,
+		AllowCapture:        def.Capturable,
 		AllowSubscription:   def.SubscriptionAuth,
 		AllowMCPAuth:        def.MCPEnvAuth,
 		AllowRequestHeaders: def.RequestHeaders,

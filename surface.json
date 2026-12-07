@@ -4864,6 +4864,36 @@
       "use": "help-input"
     },
     {
+      "path": "orq hook",
+      "use": "hook",
+      "hidden": true
+    },
+    {
+      "path": "orq hook deliver",
+      "use": "deliver",
+      "hidden": true
+    },
+    {
+      "path": "orq hook post-commit",
+      "use": "post-commit",
+      "hidden": true
+    },
+    {
+      "path": "orq hook post-merge",
+      "use": "post-merge",
+      "hidden": true
+    },
+    {
+      "path": "orq hook pre-merge-commit",
+      "use": "pre-merge-commit",
+      "hidden": true
+    },
+    {
+      "path": "orq hook pre-push",
+      "use": "pre-push",
+      "hidden": true
+    },
+    {
       "path": "orq hub",
       "use": "hub"
     },
@@ -10898,6 +10928,58 @@
           "type": "bool"
         }
       ]
+    },
+    {
+      "path": "orq threads",
+      "use": "threads"
+    },
+    {
+      "path": "orq threads git",
+      "use": "git",
+      "flags": [
+        {
+          "name": "repo",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "path": "orq threads git notes",
+      "use": "notes",
+      "flags": [
+        {
+          "name": "commit",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "path": "orq threads git remove",
+      "use": "remove",
+      "flags": [
+        {
+          "name": "dry-run",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "path": "orq threads git setup",
+      "use": "setup",
+      "flags": [
+        {
+          "name": "dry-run",
+          "type": "bool"
+        },
+        {
+          "name": "push-notes",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "path": "orq threads git status",
+      "use": "status"
     },
     {
       "path": "orq tools",
