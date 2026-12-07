@@ -33,7 +33,7 @@ func indexFlag(flags []commands.IndexFlag, name string) *commands.IndexFlag {
 // hand-built root would prove nothing about what `orq commands` prints.
 func TestCommandIndexCoversGeneratedAndCustomCommands(t *testing.T) {
 	root := buildRoot(t)
-	index := commands.CommandIndex(root)
+	index := commands.CommandIndex(root, true)
 	entries := index.Commands
 
 	// Generated from openapi.yaml.
@@ -78,13 +78,74 @@ func TestCommandIndexCoversGeneratedAndCustomCommands(t *testing.T) {
 	}
 }
 
+func TestCommandIndexIsSlimByDefault(t *testing.T) {
+	root := buildRoot(t)
+	slim := commands.CommandIndex(root, false).Commands
+	for _, e := range slim {
+		if e.Use != "" || e.Flags != nil || e.Group != "" || e.Runnable {
+			t.Fatalf("slim entry carries more than path and short: %+v", e)
+		}
+	}
+	if indexEntry(slim, "orq traces list-spans") == nil {
+		t.Error("slim index has no `orq traces list-spans`")
+	}
+	if indexEntry(slim, "orq traces") != nil {
+		t.Error("slim index lists the non-runnable `orq traces`")
+	}
+}
+
+// The body-input flags are listed once, and a command keeps its own copies
+// unless it carries all of them exactly as listed.
+func TestCommandIndexFoldsBodyFlags(t *testing.T) {
+	root := buildRoot(t)
+	index := commands.CommandIndex(root, true)
+	var names []string
+	for _, f := range index.BodyFlags {
+		names = append(names, f.Name)
+	}
+	if !slices.Equal(names, []string{"example", "from-file", "stdin"}) {
+		t.Fatalf("body_flags = %v", index.BodyFlags)
+	}
+	create := indexEntry(index.Commands, "orq agents create")
+	if create == nil || !create.BodyInput || indexFlag(create.Flags, "stdin") != nil {
+		t.Errorf("orq agents create = %+v, want body_input and no --stdin of its own", create)
+	}
+	kept := 0
+	for _, e := range index.Commands {
+		var own int
+		for _, b := range index.BodyFlags {
+			if slices.Contains(e.Flags, b) {
+				own++
+			}
+		}
+		if own == len(index.BodyFlags) || e.BodyInput && own > 0 {
+			t.Errorf("%s: body_input %v with %d body flags of its own", e.Path, e.BodyInput, own)
+		}
+		if !e.BodyInput && indexFlag(e.Flags, "stdin") != nil {
+			kept++
+		}
+	}
+	if kept == 0 {
+		t.Error("no command keeps its own --stdin; expected the ones without --example to")
+	}
+	data, err := json.Marshal(create)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, empty := range []string{`"shorthand":""`, `"default":""`, `"default":"false"`, `"aliases":`, `"deprecated":`, `"args":`} {
+		if strings.Contains(string(data), empty) {
+			t.Errorf("orq agents create carries an empty %s: %s", empty, data)
+		}
+	}
+}
+
 func TestCommandIndexLeavesOutHiddenCommands(t *testing.T) {
 	root := buildRoot(t)
 	login, _, err := root.Find([]string{"login"})
 	if err != nil || login == root || !login.Hidden {
 		t.Fatalf("expected `orq login` to be a hidden command (got %v, %v); pick another hidden one", login, err)
 	}
-	entries := commands.CommandIndex(root).Commands
+	entries := commands.CommandIndex(root, true).Commands
 	for _, e := range entries {
 		if e.Path == "orq login" {
 			t.Errorf("hidden command listed: %+v", e)
@@ -149,6 +210,21 @@ func TestCommandIndexFromTheBinary(t *testing.T) {
 		}
 		if !slices.Contains(pathsOf(sub), "orq traces list-spans") || len(sub) >= len(all) {
 			t.Errorf("subtree = %v", pathsOf(sub))
+		}
+	})
+
+	t.Run("a command path gives its full entry", func(t *testing.T) {
+		got, _, code := run(t, "commands", "traces", "list-spans", "-o", "json")
+		if code != 0 || len(got) != 1 || got[0].Use != "list-spans trace-id" || indexFlag(got[0].Flags, "limit") == nil {
+			t.Errorf("exit %d, entries %+v", code, got)
+		}
+	})
+
+	t.Run("--flags gives every command its full entry", func(t *testing.T) {
+		got, _, code := run(t, "commands", "--flags", "-o", "json")
+		spans := indexEntry(got, "orq traces list-spans")
+		if code != 0 || spans == nil || indexFlag(spans.Flags, "limit") == nil || indexEntry(got, "orq traces") == nil {
+			t.Errorf("exit %d, %d entries, list-spans %+v", code, len(got), spans)
 		}
 	})
 

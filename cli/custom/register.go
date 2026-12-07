@@ -209,7 +209,7 @@ func installHelpIndex(root *cobra.Command) {
 			err = bartolocli.NewUsageError(err)
 		} else {
 			defer restore()
-			err = commands.WriteIndex(cmd, cmd)
+			err = commands.WriteIndex(cmd, cmd, false)
 		}
 		if err != nil {
 			fmt.Fprintf(bartolocli.Stderr, "Error: %v\n", err)

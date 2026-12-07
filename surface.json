@@ -2344,7 +2344,13 @@
     },
     {
       "path": "orq commands",
-      "use": "commands [command-path...]"
+      "use": "commands [command-path...]",
+      "flags": [
+        {
+          "name": "flags",
+          "type": "bool"
+        }
+      ]
     },
     {
       "path": "orq completion",

@@ -298,18 +298,25 @@ orq doctor --fix           # chmod the credential paths the permissions check fl
 ## Command index
 
 ```sh
-orq commands -o json | jq '.commands[].path'   # every visible command
-orq commands traces -o json                     # only the `orq traces` subtree
-orq --help -o json                              # the same index; `orq <cmd> --help -o json` gives that subtree
+orq commands -o json | jq -r '.commands[].path'   # every runnable command, path and short help only
+orq commands traces list-spans -o json            # the full entry for one command, flags included
+orq commands traces -o json                       # a group lists its subtree the slim way
+orq commands --flags -o json                      # the full entry for every command
+orq --help -o json                                # same as `orq commands`; `orq <cmd> --help -o json` same as `orq commands <cmd>`
 ```
 
 The result has `global_flags`, the flags every command accepts (`-h/--help`
-among them), and `commands`. Each command has `path`, `use`, `args` (the usage
-line after the name), `short`, `aliases`, `group` (its help section), `runnable`,
-`deprecated`, and `flags`, its own flags (`name`, `shorthand`, `type`, `default`,
-`usage`). Every key is always present. Hidden commands are left out, and asking
-for one is a usage error. Flags are not marked required: generated commands list
-their required body fields in `orq <cmd> --help`.
+among them), `body_flags`, the request-body flags (`--stdin`, `--from-file`,
+`--example`) of every command marked `"body_input": true`, and `commands`.
+
+By default each command has only `path` and `short`. A full entry adds `use`,
+`args` (the usage line after the name), `aliases`, `group` (its help section),
+`runnable`, `deprecated`, `body_input` and `flags`, its own flags (`name`,
+`shorthand`, `type`, `default`, `usage`). Empty values are left out, and so is a
+bool's `false` default. A command whose body flags differ from `body_flags` keeps
+them in its own `flags`. Hidden commands are left out, and asking for one is a
+usage error. Flags are not marked required: generated commands list their
+required body fields in `orq <cmd> --help`.
 
 Only a machine format typed as `-o` turns `--help` into the index, and
 `orq -o json` with no command is the same as `orq --help -o json`.
@@ -398,7 +405,7 @@ surface changes are always a reviewed diff.
 | `orq doctor` | Diagnose config, auth, reachability (`--fix` repairs loose credential permissions) |
 | `orq update` | Update this binary to the latest release (`--check` reports only) |
 | `orq version` | Print the CLI version, the orq API version it was built against, and the install method |
-| `orq commands [path...]` | List every command with its usage, group and flags, for scripts and agents (see [Command index](#command-index)) |
+| `orq commands [path...]` | List the commands for scripts and agents; a command path or `--flags` gives usage, group and flags (see [Command index](#command-index)) |
 | `orq request <method> <path>` | Raw API escape hatch (uses configured auth) |
 | `orq server list` | List OpenAPI-registered servers |
 | `orq completion bash\|zsh\|fish\|powershell` | Generate shell completions |
