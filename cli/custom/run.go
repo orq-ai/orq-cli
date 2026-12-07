@@ -41,7 +41,7 @@ func Run(version, apiVersion string, traceAPI commands.TraceAPI, registerGenerat
 		AppName:             "orq",
 		EnvPrefix:           "ORQ",
 		APIKeyEnvVar:        "ORQ_API_KEY",
-		SerializationFormat: "toon",
+		SerializationFormat: defaultSerialization(commands.StdoutIsTerminal()),
 		Version:             version,
 	})
 
@@ -96,4 +96,17 @@ func Run(version, apiVersion string, traceAPI commands.TraceAPI, registerGenerat
 		// so a script can tell a typo from a failed request.
 		os.Exit(bartolocli.ExitCodeFor(err))
 	}
+}
+
+// defaultSerialization is the format used when no -o, ORQ_OUTPUT_FORMAT or
+// config default names one and the output is not a table. At a terminal that
+// is TOON, for a person reading it. Off a terminal it is JSON: whatever reads a
+// pipe is a program, and the stability contract only covers -o json, so an
+// agent or script that never passed -o used to get TOON, which nothing may
+// parse. `orq default-format toon` or ORQ_OUTPUT_FORMAT=toon keeps TOON.
+func defaultSerialization(stdoutIsTerminal bool) string {
+	if stdoutIsTerminal {
+		return "toon"
+	}
+	return "json"
 }

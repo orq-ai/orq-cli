@@ -298,7 +298,7 @@ orq doctor --fix           # chmod the credential paths the permissions check fl
 ## Output formats
 
 ```sh
-orq agents list                             # table at a terminal, TOON when piped
+orq agents list                             # table at a terminal, JSON when piped
 orq agents list --output-format toon        # TOON
 orq agents list --output-format json        # JSON (or the -o json shorthand)
 orq agents list --output-format yaml        # YAML
