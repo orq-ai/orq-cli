@@ -8,7 +8,6 @@ import (
 
 	"orq/cli/custom/commands"
 
-	"github.com/mattn/go-isatty"
 	bartolocli "github.com/orq-ai/bartolo/cli"
 	"github.com/spf13/cobra"
 )
@@ -121,9 +120,8 @@ func errorPrinter(root *cobra.Command, args, passthroughGlobals []string) func(e
 	if _, at := leadingGlobals(root, args); at >= 0 {
 		formatArgs = passthroughGlobals
 	}
-	stdoutIsTerminal := isatty.IsTerminal(os.Stdout.Fd()) || isatty.IsCygwinTerminal(os.Stdout.Fd())
 	return func(err error) {
-		format := commands.ErrorOutputFormat(formatArgs, serializationFormat, stdoutIsTerminal)
+		format := commands.ErrorOutputFormat(formatArgs, serializationFormat, stdoutIsTerminal())
 		commands.PrintError(bartolocli.Stderr, err, format == "json")
 	}
 }
