@@ -19,6 +19,10 @@ What you may depend on, and what you may not:
   The `toon-go` dependency is pinned in `go.mod` and a golden-output test
   (`cli/custom/toon_golden_test.go`) makes any rendering change a deliberate,
   reviewed event rather than a silent one, but it is still not a contract.
+- **Unflagged output off a terminal is JSON**, identical to `-o json`, when no
+  `-o`, `ORQ_OUTPUT_FORMAT` or `orq default-format` names a format. Scripts
+  should still pass `-o json`: only that is covered, and a configured default
+  can change what an unflagged call prints.
 - **Exit codes:** `0` success, `2` a bad invocation (a usage error: a bad flag
   or value, an unknown command or subcommand, or a destructive command refused
   without `--force` in a non-interactive shell), `1` any other failure, `130`

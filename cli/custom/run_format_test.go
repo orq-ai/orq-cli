@@ -10,12 +10,12 @@ import (
 // renderUnflagged initialises bartolo as Run does for a stdout that is (or is
 // not) a terminal, then renders a list with format named only by -o, or by
 // nothing when format is empty.
-func renderUnflagged(t *testing.T, stdoutIsTerminal bool, format string) string {
+func renderUnflagged(t *testing.T, terminal bool, format string) string {
 	t.Helper()
-	previous := serializationFormat
-	serializationFormat = defaultSerialization(stdoutIsTerminal)
-	t.Cleanup(func() { serializationFormat = previous })
-	bartolocli.Init(&bartolocli.Config{AppName: "orq", EnvPrefix: "ORQ", APIKeyEnvVar: "ORQ_API_KEY", SerializationFormat: serializationFormat, Version: "test"})
+	previous := stdoutIsTerminal
+	stdoutIsTerminal = func() bool { return terminal }
+	t.Cleanup(func() { stdoutIsTerminal = previous })
+	bartolocli.Init(initConfig("test"))
 	bartolocli.Formatter = humanFormatter{inner: bartolocli.NewDefaultFormatter(false, false)}
 	var out bytes.Buffer
 	bartolocli.Stdout = &out

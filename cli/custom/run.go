@@ -9,7 +9,6 @@ import (
 
 	"orq/cli/custom/commands"
 
-	"github.com/mattn/go-isatty"
 	bartolocli "github.com/orq-ai/bartolo/cli"
 	"github.com/spf13/cobra"
 )
@@ -38,13 +37,7 @@ func Run(version, apiVersion string, traceAPI commands.TraceAPI, registerGenerat
 		cancel()
 	}()
 
-	bartolocli.Init(&bartolocli.Config{
-		AppName:             "orq",
-		EnvPrefix:           "ORQ",
-		APIKeyEnvVar:        "ORQ_API_KEY",
-		SerializationFormat: serializationFormat,
-		Version:             version,
-	})
+	bartolocli.Init(initConfig(version))
 
 	commands.SetAPIVersion(bartolocli.Root, apiVersion)
 
@@ -99,17 +92,22 @@ func Run(version, apiVersion string, traceAPI commands.TraceAPI, registerGenerat
 	}
 }
 
-// serializationFormat is what a run serializes to when it renders no table and
-// nothing (-o, ORQ_OUTPUT_FORMAT, `orq default-format`) names a format. It is
-// resolved once so everything that must agree with bartolo's encoder reads the
-// same value; the terminal probe is bartolo's own, Cygwin included, so it
-// cannot disagree with bartolo's table decision.
-var serializationFormat = defaultSerialization(isatty.IsTerminal(os.Stdout.Fd()) || isatty.IsCygwinTerminal(os.Stdout.Fd()))
+// initConfig is the bartolo configuration every orq binary starts with.
+func initConfig(version string) *bartolocli.Config {
+	return &bartolocli.Config{
+		AppName:             "orq",
+		EnvPrefix:           "ORQ",
+		APIKeyEnvVar:        "ORQ_API_KEY",
+		SerializationFormat: serializationFormat(),
+		Version:             version,
+	}
+}
 
-// defaultSerialization is TOON for a person at a terminal and JSON for the
-// program reading a pipe, since only -o json is a contract.
-func defaultSerialization(stdoutIsTerminal bool) string {
-	if stdoutIsTerminal {
+// serializationFormat is what bartolo encodes when it renders no table and no
+// -o, ORQ_OUTPUT_FORMAT or `orq default-format` names a format: TOON for a
+// person, JSON for a pipe, since only -o json is a contract.
+func serializationFormat() string {
+	if stdoutIsTerminal() {
 		return "toon"
 	}
 	return "json"
