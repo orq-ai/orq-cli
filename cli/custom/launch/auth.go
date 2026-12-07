@@ -34,6 +34,8 @@ type Credentials struct {
 	APIKey     string
 	APIBaseURL string
 	Kind       CredentialKind
+	// Profile is the CLI profile the key came from; empty for every other source.
+	Profile string
 	// ShadowsSession is set when ORQ_API_KEY won over an existing login
 	// session. The workspace the key belongs to is then in force instead of
 	// the one picked at login — invisible unless we say so.
@@ -179,7 +181,7 @@ func ResolveCredentials(getenv func(string) string) (*Credentials, error) {
 			}
 			return nil, fmt.Errorf("profile %q has no api_key; add one with 'orq auth profile add %s --api-key-file <file>' or pass --profile \"\" for this call", name, name)
 		}
-		return &Credentials{APIKey: key, APIBaseURL: apiBase, Kind: CredentialAPIKey}, nil
+		return &Credentials{APIKey: key, APIBaseURL: apiBase, Kind: CredentialAPIKey, Profile: name}, nil
 	}
 
 	var supersededWorkspace string

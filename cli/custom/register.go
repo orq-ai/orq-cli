@@ -51,6 +51,12 @@ var profileExemptCommands = map[string]bool{
 	"auth login":           true,
 	"auth logout":          true,
 	"setup":                true,
+	"threads":              true,
+	"threads git":          true,
+	"threads git setup":    true,
+	"threads git remove":   true,
+	"threads git status":   true,
+	"threads git notes":    true,
 	"auth setup":           true,
 	"auth profile add":     true,
 	"auth profile list":    true, // listing profiles is how you diagnose an unknown one
@@ -199,6 +205,9 @@ func installUpdateNoticeHelp(root *cobra.Command) {
 func chainPreRun(step func(cmd *cobra.Command, args []string) error) {
 	prev := bartolocli.PreRun
 	bartolocli.PreRun = func(cmd *cobra.Command, args []string) error {
+		if rootLevelName(cmd) == "hook" {
+			return nil
+		}
 		if prev != nil {
 			if err := prev(cmd, args); err != nil {
 				return err
@@ -491,7 +500,7 @@ func applyStoredAPIKeyLogin() bool {
 var quietCredentialCommands = []string{
 	"version", "help", "help-config", "help-input", "default-format", "completion",
 	"__complete", "__completeNoDesc", "man-pages",
-	"auth profile", "auth sessions", "server", "update", "disconnect",
+	"auth profile", "auth sessions", "server", "update", "disconnect", "threads git",
 }
 
 func credentialIrrelevant(cmd *cobra.Command) bool {
@@ -824,6 +833,8 @@ func registerCommands(root *cobra.Command, traceAPI commands.TraceAPI) {
 	root.AddCommand(commands.NewLaunchCommand())
 	root.AddCommand(commands.NewOrqiCommand())
 	root.AddCommand(commands.NewSetupCommand())
+	root.AddCommand(commands.NewHookCommand())
+	root.AddCommand(commands.NewThreadsCommand())
 	root.AddCommand(commands.NewConnectCommand())
 	root.AddCommand(commands.NewDisconnectCommand())
 	root.AddCommand(commands.NewUpdateCommand())
@@ -1191,6 +1202,15 @@ func stillRecorded(res *skills.Result) []string {
 	return out
 }
 
+// rootLevelName is the name of the root-level command cmd sits under.
+func rootLevelName(cmd *cobra.Command) string {
+	top := cmd
+	for top.Parent() != nil && top.Parent().Parent() != nil {
+		top = top.Parent()
+	}
+	return top.Name()
+}
+
 // skillsCommand reports whether cmd is one whose job involves the skills on
 // this machine, and therefore one that should converge them first.
 //
@@ -1201,11 +1221,7 @@ func skillsCommand(cmd *cobra.Command) bool {
 	if cmd == nil {
 		return false
 	}
-	top := cmd
-	for top.Parent() != nil && top.Parent().Parent() != nil {
-		top = top.Parent()
-	}
-	switch top.Name() {
+	switch rootLevelName(cmd) {
 	// launch installs session links; connect and disconnect are the whole
 	// point; setup installs skills itself (see instrumentAgents in
 	// setup.go). doctor is deliberately absent: it reports
