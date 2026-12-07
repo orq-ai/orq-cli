@@ -155,6 +155,8 @@ func Register(root *cobra.Command, traceAPI commands.TraceAPI) {
 	appendHelpFooter(root)
 	installUpdateNoticeHelp(root)
 	installHelpIndex(root)
+	// Before improveArgErrors, so the NoArgs it installs is wrapped too.
+	rejectUnexpectedArgs(root)
 	improveArgErrors(root)
 	configureSubcommandSuggestions(root)
 	explainAPIErrors(root)
@@ -1285,6 +1287,36 @@ func helpInvocation(cmd *cobra.Command, args []string) bool {
 	}
 	flags, _, err := launch.ParseArgv(args, def.ParseOptions())
 	return err == nil && flags.Help
+}
+
+// acceptsAnyArgs names, by commandPath, the runnable commands that
+// keep cobra's no-validator default of accepting any positionals. Everything
+// else without an Args validator gets cobra.NoArgs from rejectUnexpectedArgs.
+var acceptsAnyArgs = map[string]bool{
+	// A group that prints help; its agent subcommands are passthroughs.
+	"launch": true,
+	// Any number of agent and capability names.
+	"connect":    true,
+	"disconnect": true,
+}
+
+// rejectUnexpectedArgs gives every runnable command with no Args validator
+// cobra.NoArgs, so `orq doctor extra` is a usage error (exit 2) instead of a
+// silent success. Cobra only rejects stray positionals at the root; below it,
+// a nil Args accepts anything. Commands with DisableFlagParsing (launch's
+// agents, orqi, hook's git-hook commands) are skipped: their flags arrive as
+// positionals and are forwarded to a child program or hook handler.
+func rejectUnexpectedArgs(cmd *cobra.Command) {
+	for _, sub := range cmd.Commands() {
+		rejectUnexpectedArgs(sub)
+	}
+	if !cmd.HasParent() || !cmd.Runnable() || cmd.Args != nil || cmd.DisableFlagParsing {
+		return
+	}
+	if acceptsAnyArgs[commandPath(cmd)] {
+		return
+	}
+	cmd.Args = cobra.NoArgs
 }
 
 // improveArgErrors rewrites cobra's bare arity errors ("accepts 2 arg(s),

@@ -65,6 +65,19 @@ func TestExitCodeUsageVsFailure(t *testing.T) {
 	if code := exitCodeOf(t, noAuth, "version", "extra"); code != 2 {
 		t.Errorf("extra positional exit = %d, want 2 (usage error)", code)
 	}
+	// A command with no Args validator of its own gets cobra.NoArgs from
+	// rejectUnexpectedArgs, so it refuses a stray positional too (RES-2030).
+	if code := exitCodeOf(t, noAuth, "doctor", "extra"); code != 2 {
+		t.Errorf("doctor with extra positional exit = %d, want 2 (usage error)", code)
+	}
+	// Passthroughs are exempt: launch's help still renders, and an agent
+	// subcommand's -h reaches launch's own parser rather than cobra's NoArgs.
+	if code := exitCodeOf(t, noAuth, "launch", "--help"); code != 0 {
+		t.Errorf("launch --help exit = %d, want 0", code)
+	}
+	if code := exitCodeOf(t, noAuth, "launch", "claude", "--help"); code != 0 {
+		t.Errorf("launch claude --help exit = %d, want 0", code)
+	}
 	// A malformed global flag typed before a passthrough command (launch/orqi) is
 	// parsed by the PersistentFlags().Parse branch in Run, before the command runs,
 	// the third exit site.
@@ -86,15 +99,20 @@ func TestExitCodeUsageVsFailure(t *testing.T) {
 // appends is the only one. Pins that, and that nothing leaks to stdout.
 func TestArityErrorPrintsUsageOnce(t *testing.T) {
 	bin := buildOrqBinary(t)
-	cmd := exec.Command(bin, "traces", "list-spans")
-	cmd.Env = append(os.Environ(), "HOME="+t.TempDir(), "ORQ_API_KEY=", "ORQ_TOKEN=", "ORQ_AUTHORIZATION=", "ORQ_PROFILE=")
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	_ = cmd.Run()
-	if n := strings.Count(stderr.String(), "Usage:"); n != 1 {
-		t.Errorf("stderr has %d usage blocks, want 1:\n%s", n, stderr.String())
-	}
-	if stdout.Len() != 0 {
-		t.Errorf("stdout = %q, want empty", stdout.String())
+	for _, args := range [][]string{
+		{"traces", "list-spans"},
+		{"doctor", "extra"},
+	} {
+		cmd := exec.Command(bin, args...)
+		cmd.Env = append(os.Environ(), "HOME="+t.TempDir(), "ORQ_API_KEY=", "ORQ_TOKEN=", "ORQ_AUTHORIZATION=", "ORQ_PROFILE=")
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &stdout, &stderr
+		_ = cmd.Run()
+		if n := strings.Count(stderr.String(), "Usage:"); n != 1 {
+			t.Errorf("%v: stderr has %d usage blocks, want 1:\n%s", args, n, stderr.String())
+		}
+		if stdout.Len() != 0 {
+			t.Errorf("%v: stdout = %q, want empty", args, stdout.String())
+		}
 	}
 }
