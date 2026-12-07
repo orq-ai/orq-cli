@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"regexp"
 	"strings"
@@ -15,21 +14,20 @@ import (
 	"orq/cli/custom/auth"
 
 	bartolocli "github.com/orq-ai/bartolo/cli"
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 // ErrorOutputFormat is the output format a failing run reports its error in:
-// the format the run resolved, from -o/--output-format, ORQ_OUTPUT_FORMAT, a
-// config-file default or bartolo's own default, in that order.
+// the format the run resolved (flag, ORQ_OUTPUT_FORMAT, config, default),
+// where `table` off a terminal falls back to serialization as bartolo's
+// formatter does.
 //
-// args is the command line cobra parses. A flag error stops parsing at the bad
-// flag, so an -o typed after it never reaches viper; reading it from args is
-// what keeps `orq traces --bogus -o json` in JSON. `table` is a layout, not a
-// serialization: where it cannot render (stdout is not a terminal) the run
-// serializes with serialization instead, exactly as bartolo's formatter does,
-// so a change to that default carries over to errors.
-func ErrorOutputFormat(args []string, serialization string, stdoutIsTerminal bool) string {
+// args is re-read because cobra stops parsing at a bad flag, so an -o typed
+// after it never reaches viper: `orq traces --bogus -o json` stays JSON.
+func ErrorOutputFormat(root *cobra.Command, args []string, serialization string, stdoutIsTerminal bool) string {
 	format := bartolocli.OutputFormat()
-	if value, ok := outputFormatArg(args); ok {
+	if value, ok := outputFormatArg(root, args); ok {
 		if typed, known := knownOutputFormat(value); known {
 			format = typed
 		}
@@ -52,28 +50,75 @@ func knownOutputFormat(value string) (string, bool) {
 	return "", false
 }
 
-// outputFormatArg is the last -o/--output-format value on a command line, as
-// pflag would take it. Arguments after `--` are positional.
-func outputFormatArg(args []string) (string, bool) {
-	var value string
-	found := false
-	for i := 0; i < len(args); i++ {
-		arg := args[i]
-		switch {
-		case arg == "--":
-			return value, found
-		case arg == "-o" || arg == "--output-format":
-			if i+1 < len(args) {
-				value, found = args[i+1], true
-				i++
-			}
-		case strings.HasPrefix(arg, "--output-format="):
-			value, found = strings.TrimPrefix(arg, "--output-format="), true
-		case strings.HasPrefix(arg, "-o=") || (strings.HasPrefix(arg, "-o") && !strings.HasPrefix(arg, "--") && len(arg) > 2):
-			value, found = strings.TrimPrefix(strings.TrimPrefix(arg, "-o"), "="), true
-		}
+// outputFormatArg is the -o/--output-format value pflag reads from args for the
+// command args name. It parses a throwaway copy of that command's flags, so
+// which flags take a value, shorthand clusters and `--` follow pflag exactly,
+// and unknown flags are skipped instead of ending the parse.
+func outputFormatArg(root *cobra.Command, args []string) (string, bool) {
+	cmd, _, err := root.Find(args)
+	if err != nil || cmd == nil {
+		cmd = root
 	}
-	return value, found
+	fs := pflag.NewFlagSet(cmd.Name(), pflag.ContinueOnError)
+	fs.ParseErrorsWhitelist.UnknownFlags = true
+	fs.SetOutput(io.Discard)
+	var format string
+	copyFlag := func(f *pflag.Flag) {
+		if fs.Lookup(f.Name) != nil {
+			return
+		}
+		shorthand := f.Shorthand
+		if shorthand != "" && fs.ShorthandLookup(shorthand) != nil {
+			shorthand = ""
+		}
+		if f.Name == "output-format" {
+			fs.StringVarP(&format, f.Name, shorthand, "", "")
+			return
+		}
+		fs.VarPF(new(anyFlagValue), f.Name, shorthand, "").NoOptDefVal = f.NoOptDefVal
+	}
+	cmd.LocalFlags().VisitAll(copyFlag)
+	cmd.InheritedFlags().VisitAll(copyFlag)
+	flag := fs.Lookup("output-format")
+	if flag == nil {
+		return "", false
+	}
+	_ = fs.Parse(args)
+	return format, flag.Changed
+}
+
+// anyFlagValue accepts any value, so a malformed value for another flag does
+// not end the parse before -o.
+type anyFlagValue string
+
+func (v *anyFlagValue) String() string     { return string(*v) }
+func (v *anyFlagValue) Set(s string) error { *v = anyFlagValue(s); return nil }
+func (v *anyFlagValue) Type() string       { return "string" }
+
+// ChildExitError is a passthrough command (launch, orqi) ending with its
+// child's exit status. Run prints Err, if any, in the run's format and exits
+// with Code instead of bartolo's mapping.
+type ChildExitError struct {
+	Code int
+	Err  error
+}
+
+func (e *ChildExitError) Error() string {
+	if e.Err == nil {
+		return fmt.Sprintf("exit status %d", e.Code)
+	}
+	return e.Err.Error()
+}
+
+func (e *ChildExitError) Unwrap() error { return e.Err }
+
+// ExitCode is the status a run that failed with err exits with.
+func ExitCode(err error) int {
+	var child *ChildExitError
+	if errors.As(err, &child) {
+		return child.Code
+	}
+	return bartolocli.ExitCodeFor(err)
 }
 
 // ErrorPayload is the `error` object a failing run prints as JSON. Optional
@@ -92,11 +137,16 @@ type ErrorPayload struct {
 // PrintError writes a failed run's error to w: cobra's own "Error: <err>"
 // line, or, when asJSON, one JSON object on one line.
 func PrintError(w io.Writer, err error, asJSON bool) {
-	if err == nil {
+	var child *ChildExitError
+	if err == nil || (errors.As(err, &child) && child.Err == nil) {
 		return
 	}
 	if !asJSON {
 		fmt.Fprintln(w, "Error:", err)
+		return
+	}
+	// A declined confirmation (ErrDestructiveRefused) exits 0: not a failure.
+	if ExitCode(err) == bartolocli.ExitOK {
 		return
 	}
 	var buf bytes.Buffer
@@ -114,35 +164,31 @@ func PrintError(w io.Writer, err error, asJSON bool) {
 // own code (or http_<status>), the docs link and request id; a usage error is
 // usage_error; anything else is error.
 func NewErrorPayload(err error) ErrorPayload {
-	p := ErrorPayload{ExitCode: bartolocli.ExitCodeFor(err)}
+	p := ErrorPayload{ExitCode: ExitCode(err)}
 	text := err.Error()
 
 	var explained *apiError
 	var authErr *auth.APIError
+	// Text wrapped around a typed error after the fact (NotFoundScopeHint, a
+	// command's own context) is only text: what precedes it stays in message,
+	// what follows is the next step.
 	switch {
 	case errors.As(err, &explained) && explained.status != 0:
+		before, after := surrounding(text, explained.Error())
 		p.Status = explained.status
 		p.Code = apiErrorCode(explained.status, explained.body.Code)
-		p.Message = explained.prefix + explained.body.Message() + explained.suffix
-		p.Fix = explained.fix
+		p.Message = before + explained.prefix + explained.body.Message() + explained.suffix
+		p.Fix = joinFix(explained.fix, after)
 		p.Docs = explicitDocURL(explained.body.DocURL)
 		p.RequestID = explained.body.RequestID
-		// Whatever was wrapped around the explained error after the fact - the
-		// NotFoundScopeHint, a command's own context - is kept where it sat.
-		before, after := surrounding(text, explained.Error())
-		p.Message = before + p.Message
-		p.Fix = joinFix(p.Fix, after)
 	case errors.As(err, &authErr) && authErr.Status != 0:
 		p.Status = authErr.Status
 		p.Code = apiErrorCode(authErr.Status, authErr.Body.Code)
 		p.Message = text
 		if authErr.Body.Summary != "" {
-			described := authErr.Body.String()
-			before, after := surrounding(text, described)
-			// The remedy appended to the rendered body (an expired login) is
-			// the next step, not part of what failed.
+			before, after := surrounding(text, authErr.Error())
 			p.Message = before + authErr.Body.Message()
-			p.Fix = strings.TrimSpace(after)
+			p.Fix = joinFix(authErr.Remedy, after)
 			p.Docs = explicitDocURL(authErr.Body.DocURL)
 			p.RequestID = authErr.Body.RequestID
 		}
@@ -198,35 +244,15 @@ func retryableStatus(status int) bool {
 	return status == http.StatusTooManyRequests || status >= 500
 }
 
-// transientNetworkPhrases are the failures a retry can fix, for errors that
-// reached here flattened into text.
-var transientNetworkPhrases = []string{
-	"connection refused",
-	"connection reset",
-	"broken pipe",
-	"i/o timeout",
-	"tls handshake timeout",
-	"timeout awaiting response headers",
-	"unexpected eof",
-	"server closed idle connection",
-}
-
+// transientNetworkError is doctor's transient probe failure (a timeout or a
+// refused connection, never DNS) plus a connection dropped mid-request. The
+// generated and auth clients wrap with %w, so the typed checks see the cause.
 func transientNetworkError(err error) bool {
-	var netErr net.Error
-	if errors.As(err, &netErr) && netErr.Timeout() {
+	if transientProbeError(err) {
 		return true
 	}
-	for _, errno := range []syscall.Errno{syscall.ECONNREFUSED, syscall.ECONNRESET, syscall.EPIPE} {
-		if errors.Is(err, errno) {
-			return true
-		}
-	}
-	if errors.Is(err, io.ErrUnexpectedEOF) {
-		return true
-	}
-	lower := strings.ToLower(err.Error())
-	for _, phrase := range transientNetworkPhrases {
-		if strings.Contains(lower, phrase) {
+	for _, target := range []error{syscall.ECONNRESET, syscall.EPIPE, io.ErrUnexpectedEOF} {
+		if errors.Is(err, target) {
 			return true
 		}
 	}
@@ -238,8 +264,9 @@ func transientNetworkError(err error) bool {
 var helpPointer = regexp.MustCompile(`^Run '[^']*--help' for (usage|details)\.$`)
 
 // splitUsageText separates a usage error's message from the guidance around
-// it. The usage block is dropped: a program has no use for it, and the help
-// pointer and "did you mean" suggestions are the fix.
+// it: the usage block is dropped, and the help pointer and "did you mean"
+// suggestions are the fix. Cobra and bartolo hand these over as text only, so
+// this reads their wording; a typed usage error needs a bartolo change.
 func splitUsageText(text string) (message, fix string) {
 	paragraphs := strings.Split(text, "\n\n")
 	var msg, fixes []string

@@ -2,6 +2,7 @@ package custom
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/signal"
 	"syscall"
@@ -40,7 +41,7 @@ func Run(version, apiVersion string, traceAPI commands.TraceAPI, registerGenerat
 		AppName:             "orq",
 		EnvPrefix:           "ORQ",
 		APIKeyEnvVar:        "ORQ_API_KEY",
-		SerializationFormat: serializationFormat,
+		SerializationFormat: serializationFormat(),
 		Version:             version,
 	})
 
@@ -71,9 +72,7 @@ func Run(version, apiVersion string, traceAPI commands.TraceAPI, registerGenerat
 		os.Exit(bartolocli.ExitCodeFor(err))
 	}
 
-	// Cobra would print the error itself, as text, before Run could pick the
-	// format; it is printed below instead, in the form the run resolved.
-	bartolocli.Root.SilenceErrors = true
+	bartolocli.Root.SilenceErrors = true // printError prints it, in the run's format
 
 	// ExecuteContextC, not ExecuteContext, for the command that actually ran:
 	// the check's suppression rules are per-command, and root cannot answer
@@ -81,6 +80,11 @@ func Run(version, apiVersion string, traceAPI commands.TraceAPI, registerGenerat
 	executed, err := bartolocli.Root.ExecuteContextC(ctx)
 	if err != nil {
 		printError(err)
+	}
+	var child *commands.ChildExitError
+	if errors.As(err, &child) {
+		// The child's own status, even after a signal: the child saw it too.
+		os.Exit(child.Code)
 	}
 	if err == nil && executed != nil {
 		// Refreshes the cached answer and prints nothing; the notice went out
@@ -102,13 +106,13 @@ func Run(version, apiVersion string, traceAPI commands.TraceAPI, registerGenerat
 		// command without --force, unknown subcommand) exits 2, a declined
 		// destructive prompt (ErrDestructiveRefused) exits 0, everything else 1,
 		// so a script can tell a typo from a failed request.
-		os.Exit(bartolocli.ExitCodeFor(err))
+		os.Exit(commands.ExitCode(err))
 	}
 }
 
 // serializationFormat is what a run serializes to when it does not render a
 // table. The error format follows it too (errorPrinter), so it is named once.
-const serializationFormat = "toon"
+func serializationFormat() string { return "toon" }
 
 // errorPrinter returns how this run prints a failure: as text, or, when the
 // resolved output format is json, as one JSON object on stderr. The format is
@@ -121,7 +125,7 @@ func errorPrinter(root *cobra.Command, args, passthroughGlobals []string) func(e
 		formatArgs = passthroughGlobals
 	}
 	return func(err error) {
-		format := commands.ErrorOutputFormat(formatArgs, serializationFormat, stdoutIsTerminal())
+		format := commands.ErrorOutputFormat(root, formatArgs, serializationFormat(), stdoutIsTerminal())
 		commands.PrintError(bartolocli.Stderr, err, format == "json")
 	}
 }

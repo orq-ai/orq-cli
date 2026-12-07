@@ -75,14 +75,11 @@ Session tokens expire after an hour; run 'orq setup' to mint a durable key.`,
 					Interactive:  hasInteractiveTTY,
 				}
 				code, err := launch.Run(&def, args, hooks)
-				if err != nil {
-					fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-					if code == 0 {
-						code = 1 // never report an error and exit 0
-					}
+				if err != nil && code == 0 {
+					code = 1 // never report an error and exit 0
 				}
 				if code != 0 {
-					os.Exit(code)
+					return &ChildExitError{Code: code, Err: err}
 				}
 				return nil
 			},

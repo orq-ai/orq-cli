@@ -66,6 +66,7 @@ func TestFailingRunPrintsJSONErrorWhenFormatIsJSON(t *testing.T) {
 		{name: "environment", env: []string{"ORQ_OUTPUT_FORMAT=json"}, args: []string{"traces", "bogus"}, wantCode: "usage_error", wantExit: 2},
 		{name: "config file", config: "json", args: []string{"traces", "bogus"}, wantCode: "usage_error", wantExit: 2},
 		{name: "command error", args: []string{"traces", "list-spans", "abc", "-o", "json"}, wantCode: "error", wantExit: 1},
+		{name: "passthrough command failure", args: []string{"-o", "json", "launch", "claude"}, wantCode: "error", wantExit: 1},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

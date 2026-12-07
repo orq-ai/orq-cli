@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/url"
+	"os"
 	"strings"
 	"syscall"
 	"testing"
@@ -13,6 +15,8 @@ import (
 	"orq/cli/custom/auth"
 
 	bartolocli "github.com/orq-ai/bartolo/cli"
+	pkgerrors "github.com/pkg/errors"
+	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
 
@@ -117,7 +121,7 @@ func TestErrorPayloadKeepsWrappedContext(t *testing.T) {
 
 func TestErrorPayloadAuthClientError(t *testing.T) {
 	body := auth.ParseAPIErrorBody(403, []byte(`{"code":"forbidden","message":"nope","request_id":"r9"}`))
-	err := &auth.APIError{Status: 403, Msg: body.String() + "\nYour login has expired.", Body: body}
+	err := &auth.APIError{Status: 403, Msg: body.String(), Body: body, Remedy: "Your login has expired."}
 	p := NewErrorPayload(err)
 	if p.Code != "forbidden" || p.Status != 403 || p.Message != "nope" || p.RequestID != "r9" || p.Fix != "Your login has expired." {
 		t.Fatalf("payload = %+v", p)
@@ -199,7 +203,10 @@ func TestErrorPayloadRetryable(t *testing.T) {
 		{"404", apiErr(404), false},
 		{"connection refused errno", fmt.Errorf("request failed: %w", syscall.ECONNREFUSED), true},
 		{"net timeout", fmt.Errorf("request failed: %w", timeoutErr{}), true},
-		{"flattened connection refused", errors.New(`request failed: Get "http://127.0.0.1:1/v2/projects": dial tcp 127.0.0.1:1: connect: connection refused`), true},
+		{"refused through the client's wrapping", fmt.Errorf("error calling operation: %w", pkgerrors.Wrap(&url.Error{Op: "Get", URL: "http://127.0.0.1:1", Err: &net.OpError{Op: "dial", Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}}, "request failed")), true},
+		{"connection reset", fmt.Errorf("request failed: %w", syscall.ECONNRESET), true},
+		{"DNS failure is not transient", fmt.Errorf("request failed: %w", &net.DNSError{Err: "no such host", Name: "x", IsTimeout: true}), false},
+		{"refused text alone is not a refusal", errors.New("API said: connection refused"), false},
 		{"usage error", bartolocli.NewUsageError(errors.New("unknown flag: --x")), false},
 		{"plain error", errors.New("missing API key"), false},
 	}
@@ -210,6 +217,18 @@ func TestErrorPayloadRetryable(t *testing.T) {
 			}
 		})
 	}
+}
+
+// formatTestRoot is a root with -o, a bool -v and a subcommand with a string
+// --name, enough to tell pflag's grammar from a naive scan.
+func formatTestRoot() *cobra.Command {
+	root := &cobra.Command{Use: "orq"}
+	root.PersistentFlags().StringP("output-format", "o", "table", "")
+	root.PersistentFlags().BoolP("verbose", "v", false, "")
+	sub := &cobra.Command{Use: "traces", RunE: func(*cobra.Command, []string) error { return nil }}
+	sub.Flags().String("name", "", "")
+	root.AddCommand(sub)
+	return root
 }
 
 func TestOutputFormatArg(t *testing.T) {
@@ -225,14 +244,43 @@ func TestOutputFormatArg(t *testing.T) {
 		{args: []string{"-o=json"}, want: "json", found: true},
 		{args: []string{"-ojson"}, want: "json", found: true},
 		{args: []string{"-o", "json", "-o", "toon"}, want: "toon", found: true},
-		{args: []string{"--bogus", "-o", "json"}, want: "json", found: true},
+		{args: []string{"traces", "--bogus", "-o", "json"}, want: "json", found: true},
+		{args: []string{"traces", "-vo", "json"}, want: "json", found: true},
+		{args: []string{"traces", "--name", "-o", "x"}},
+		{args: []string{"traces", "--name", "-o", "-o", "json"}, want: "json", found: true},
 		{args: []string{"--", "-o", "json"}},
 	}
 	for _, tc := range cases {
-		got, found := outputFormatArg(tc.args)
+		got, found := outputFormatArg(formatTestRoot(), tc.args)
 		if got != tc.want || found != tc.found {
 			t.Errorf("outputFormatArg(%q) = %q,%v want %q,%v", tc.args, got, found, tc.want, tc.found)
 		}
+	}
+}
+
+func TestChildExitError(t *testing.T) {
+	var buf bytes.Buffer
+	err := &ChildExitError{Code: 3, Err: errors.New("agent failed")}
+	PrintError(&buf, err, true)
+	if got := decodeErrorLine(t, buf.String()); got["exit_code"] != float64(3) || got["message"] != "agent failed" {
+		t.Fatalf("payload = %v", got)
+	}
+	if ExitCode(err) != 3 {
+		t.Fatalf("ExitCode = %d, want 3", ExitCode(err))
+	}
+	buf.Reset()
+	PrintError(&buf, &ChildExitError{Code: 4}, true)
+	PrintError(&buf, &ChildExitError{Code: 4}, false)
+	if buf.Len() != 0 {
+		t.Fatalf("a bare child status printed %q; the child already reported", buf.String())
+	}
+}
+
+func TestDeclinedConfirmationPrintsNoJSONError(t *testing.T) {
+	var buf bytes.Buffer
+	PrintError(&buf, bartolocli.ErrDestructiveRefused, true)
+	if buf.Len() != 0 {
+		t.Fatalf("exit-0 refusal printed %q", buf.String())
 	}
 }
 
@@ -266,7 +314,7 @@ func TestErrorOutputFormat(t *testing.T) {
 			} else {
 				viper.Set("output-format", tc.viperValue)
 			}
-			if got := ErrorOutputFormat(tc.args, tc.serialization, tc.terminal); got != tc.want {
+			if got := ErrorOutputFormat(formatTestRoot(), tc.args, tc.serialization, tc.terminal); got != tc.want {
 				t.Fatalf("ErrorOutputFormat = %q, want %q", got, tc.want)
 			}
 		})

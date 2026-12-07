@@ -427,12 +427,9 @@ func withRefreshTokenRemedy(err error, server string) error {
 	if where == "" {
 		where = "this server"
 	}
-	return &APIError{
-		Status: apiErr.Status,
-		Msg:    apiErr.Msg + fmt.Sprintf("\nYour login for %s has expired or was revoked — run 'orq auth login'.", where),
-		Reason: apiErr.Reason,
-		Body:   apiErr.Body,
-	}
+	out := *apiErr
+	out.Remedy = fmt.Sprintf("Your login for %s has expired or was revoked — run 'orq auth login'.", where)
+	return &out
 }
 
 func (c *Client) Logout(refreshToken string) error {
@@ -947,12 +944,18 @@ type APIError struct {
 	// AUTHZ_NOT_AUTHORIZED_REQUIRES_READ_PERMISSION. Empty when the body carried
 	// none, which is how a proxy's or firewall's answer looks.
 	Reason string
-	// Body is the response read into its parts; Msg is rendered from it, plus
-	// any remedy appended since.
+	// Body is the response read into its parts; Msg is rendered from it.
 	Body APIErrorBody
+	// Remedy is the next step, printed on its own line after Msg.
+	Remedy string
 }
 
-func (e *APIError) Error() string { return e.Msg }
+func (e *APIError) Error() string {
+	if e.Remedy == "" {
+		return e.Msg
+	}
+	return e.Msg + "\n" + e.Remedy
+}
 
 // ErrNoWorkspaceKey is a 200 from /v2/workspace-settings that carried no
 // workspace key. The key authenticated but maps to no workspace, so the launch
