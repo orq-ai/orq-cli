@@ -88,6 +88,20 @@ type agentSpec struct {
 	otelPresent func(path string) (bool, error)
 	// removeOtel restores only native settings still matching the sidecar's last write.
 	removeOtel func(path string) (bool, error)
+	// connectTracePlugin installs the agent's trace plugin with the otel capability,
+	// so sessions run outside `orq launch` are captured as coding threads.
+	connectTracePlugin func(path, key, endpoint string, loginToken bool) tracePluginOutcome
+	// removeTracePlugin undoes connectTracePlugin, removing only what it installed.
+	removeTracePlugin func(path string) (bool, error)
+	// tracePluginWired reports a trace plugin connect installed and that is still there.
+	tracePluginWired func(path string) (bool, error)
+	tracePluginName  string
+	// tracePluginRef is the plugin's id in its marketplace, the row status and disconnect show.
+	tracePluginRef string
+	// tracePluginHint is the one manual step the plugin leaves behind, if any.
+	tracePluginHint string
+	// tracePluginDryRun describes the plugin install in a dry run; empty falls back to the marketplace wording.
+	tracePluginDryRun string
 }
 
 // preferredCodingModels are matched as prefixes against the live catalogue, in order.
@@ -124,6 +138,13 @@ func agentRegistry() []agentSpec {
 				return claudeNativeOtelState(path, launch.OTLPEndpoint(launch.APIBaseFor(os.Getenv)))
 			},
 			removeOtel: removeClaudeNativeOtel,
+			connectTracePlugin: func(path, key, _ string, loginToken bool) tracePluginOutcome {
+				return connectClaudeTracePlugin(path, key, loginToken)
+			},
+			removeTracePlugin: removeClaudeTracePlugin,
+			tracePluginWired:  claudeTracePluginWired,
+			tracePluginName:   launch.TracePluginName,
+			tracePluginRef:    launch.TracePluginRef,
 		},
 		{
 			ID:    "codex",
@@ -139,11 +160,18 @@ func agentRegistry() []agentSpec {
 			// not profile-scoped in codex, and writeCodexProviderTOML owns the
 			// profile file outright and rewrites it wholesale, so an entry placed
 			// there would be destroyed on the next 'orq connect gateway'.
-			mcpConfig:  codexMCPPath(),
-			writeMCP:   writeCodexMCPTOML,
-			mcpPresent: tomlTablePresent("mcp_servers." + launch.MCPServerName),
-			removeMCP:  func(p string) (bool, error) { return removeTOMLTables(p, codexOwnedMCPTable) },
-			mcpLogin:   "run 'codex mcp login " + launch.MCPServerName + "'",
+			mcpConfig:          codexMCPPath(),
+			writeMCP:           writeCodexMCPTOML,
+			mcpPresent:         tomlTablePresent("mcp_servers." + launch.MCPServerName),
+			removeMCP:          func(p string) (bool, error) { return removeTOMLTables(p, codexOwnedMCPTable) },
+			mcpLogin:           "run 'codex mcp login " + launch.MCPServerName + "'",
+			otelConfig:         codexPath("config.toml"),
+			connectTracePlugin: connectCodexTracePlugin,
+			removeTracePlugin:  removeCodexTracePlugin,
+			tracePluginWired:   codexTracePluginWired,
+			tracePluginName:    "orq-trace-codex",
+			tracePluginRef:     launch.CodexTracePluginRef,
+			tracePluginHint:    "Trust orq-trace-codex once in Codex: type /hooks and approve it.",
 		},
 		{
 			ID:     "opencode",
@@ -159,6 +187,15 @@ func agentRegistry() []agentSpec {
 			mcpPresent:      jsonProviderPresentAt("mcp", launch.MCPServerName),
 			removeMCP:       func(p string) (bool, error) { return removeJSONKeys(p, "mcp", launch.MCPServerName) },
 			mcpLogin:        "run 'opencode mcp auth " + launch.MCPServerName + "'",
+			otelConfig:      alwaysGlobalPath(".config/opencode/opencode.json"),
+
+			connectTracePlugin: connectOpenCodeSessionPlugin,
+			removeTracePlugin:  removeOpenCodeSessionPlugin,
+			tracePluginWired:   openCodeSessionPluginWired,
+			tracePluginName:    openCodeSessionPluginName,
+			tracePluginRef:     openCodeSessionPluginName,
+			tracePluginHint:    "The plugin reads ORQ_API_KEY from the environment, like the orq provider.",
+			tracePluginDryRun:  "copies the " + openCodeSessionPluginName + " plugin next to opencode.json and lists it under plugins",
 		},
 		{
 			ID:     "kimi",
@@ -326,6 +363,12 @@ type claudeOtelOwnership struct {
 // nativeOtel reports whether connect can write this agent's OTel exporter settings.
 func (s agentSpec) nativeOtel() bool { return s.writeOtel != nil && s.otelConfig != nil }
 
+// receivesOtel reports whether the otel capability does anything for this agent:
+// native exporter settings, a trace plugin, or both.
+func (s agentSpec) receivesOtel() bool {
+	return s.otelConfig != nil && (s.writeOtel != nil || s.connectTracePlugin != nil)
+}
+
 func claudeOtelOwnershipPath(path string) string { return path + ".orq-otel.json" }
 
 func readClaudeOtelOwnership(path string) (*claudeOtelOwnership, []byte, error) {
@@ -394,6 +437,9 @@ func claudeNativeOtelEnv(endpoint, apiKey string) map[string]string {
 		env[key] = value
 	}
 	env["OTEL_EXPORTER_OTLP_ENDPOINT"] = endpoint
+	// Claude Code strips OTEL_* from its hooks' env, so the orq-trace plugin
+	// takes the same destination from ORQ_OTLP_ENDPOINT.
+	env["ORQ_OTLP_ENDPOINT"] = endpoint
 	if apiKey != "" {
 		env["OTEL_EXPORTER_OTLP_HEADERS"] = "Authorization=Bearer " + apiKey
 	}
@@ -470,7 +516,7 @@ func claudeOtelManagedKeys() []string {
 	for key := range claudeOtelSettings {
 		keys = append(keys, key)
 	}
-	keys = append(keys, "OTEL_EXPORTER_OTLP_ENDPOINT", "OTEL_EXPORTER_OTLP_HEADERS")
+	keys = append(keys, "OTEL_EXPORTER_OTLP_ENDPOINT", "OTEL_EXPORTER_OTLP_HEADERS", "ORQ_OTLP_ENDPOINT")
 	sort.Strings(keys)
 	return keys
 }
@@ -726,14 +772,11 @@ func piDetect() bool {
 // codexPath resolves inside codex's config directory: $CODEX_HOME when set, ~/.codex otherwise.
 func codexPath(rel string) func(bool) (string, error) {
 	return func(bool) (string, error) {
-		if dir := strings.TrimSpace(os.Getenv("CODEX_HOME")); dir != "" {
-			return filepath.Join(dir, rel), nil
+		dir := launch.CodexHomeDir(os.Getenv)
+		if dir == "" {
+			return "", errors.New("cannot resolve the Codex home directory")
 		}
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
-		}
-		return filepath.Join(home, ".codex", rel), nil
+		return filepath.Join(dir, rel), nil
 	}
 }
 

@@ -65,6 +65,7 @@ func Register(root *cobra.Command) {
 	registerskillsCommands(root)
 	registersmartRoutersCommands(root)
 	registertoolsCommands(root)
+	registerinsightsCommands(root)
 	registertracesCommands(root)
 	registervirtualModelsCommands(root)
 	registerwebhooksCommands(root)
