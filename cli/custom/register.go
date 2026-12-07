@@ -63,6 +63,7 @@ var profileExemptCommands = map[string]bool{
 	"update":               true, // updating must work without a credential; it touches no orq API
 	"orqi":                 true, // installs and launches orqi; touches no orq API
 	"version":              true, // reports build info only; never calls the API
+	"commands":             true, // walks the local command tree; never calls the API
 	"help":                 true,
 	"completion":           true,
 	"man-pages":            true,
@@ -147,6 +148,7 @@ func Register(root *cobra.Command, traceAPI commands.TraceAPI) {
 	annotateGlobalFlagEnvVars(root)
 	appendHelpFooter(root)
 	installUpdateNoticeHelp(root)
+	installHelpIndex(root)
 	improveArgErrors(root)
 	configureSubcommandSuggestions(root)
 	explainAPIErrors(root)
@@ -187,6 +189,35 @@ func installUpdateNoticeHelp(root *cobra.Command) {
 		help(cmd, args)
 	})
 }
+
+// installHelpIndex makes `orq --help -o json` (and `orq help -o json`, and
+// the same for any subcommand) print the `orq commands` index for that subtree
+// instead of the text page. Only an -o typed on this command line counts: an
+// exported ORQ_OUTPUT_FORMAT or a saved default-format is a standing choice for
+// results, and must not turn every --help into JSON.
+func installHelpIndex(root *cobra.Command) {
+	help := root.HelpFunc()
+	root.SetHelpFunc(func(cmd *cobra.Command, args []string) {
+		f := root.PersistentFlags().Lookup("output-format")
+		if f == nil || !f.Changed {
+			help(cmd, args)
+			return
+		}
+		restore, err := bartolocli.SetOutputFormat(f.Value.String())
+		if err == nil {
+			defer restore()
+			err = commands.WriteIndex(cmd, cmd)
+		}
+		if err != nil {
+			fmt.Fprintf(bartolocli.Stderr, "Error: %v\n", err)
+			exitHelpIndex(bartolocli.ExitCodeFor(bartolocli.NewUsageError(err)))
+		}
+	})
+}
+
+// exitHelpIndex is os.Exit; a variable so a test can observe the exit code.
+// Cobra's help path has no error return, so a bad -o value exits here.
+var exitHelpIndex = os.Exit
 
 // chainPreRun appends a step to bartolo's single package-level PreRun hook,
 // which is the only seam there is: bartolo's Init owns root.PersistentPreRunE
@@ -487,7 +518,7 @@ func applyStoredAPIKeyLogin() bool {
 // appear on every `orq version`. status, whoami and doctor are left out: they
 // are where a person goes to find out which credential is in use.
 var quietCredentialCommands = []string{
-	"version", "help", "help-config", "help-input", "default-format", "completion",
+	"version", "commands", "help", "help-config", "help-input", "default-format", "completion",
 	"__complete", "__completeNoDesc", "man-pages",
 	"auth profile", "auth sessions", "server", "update", "disconnect",
 }
@@ -826,6 +857,7 @@ func registerCommands(root *cobra.Command, traceAPI commands.TraceAPI) {
 	root.AddCommand(commands.NewDisconnectCommand())
 	root.AddCommand(commands.NewUpdateCommand())
 	root.AddCommand(commands.NewVersionCommand())
+	root.AddCommand(commands.NewCommandsCommand())
 	installSkillsRefreshPreRun()
 	installUpdateNoticePreRun()
 }

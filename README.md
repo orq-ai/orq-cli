@@ -11,7 +11,7 @@ Manage prompts, agents, deployments, knowledge bases, evaluators, and the rest o
 - [Installation](#installation)
 - [Quick start](#quick-start)
 - [Authentication](#authentication), [Workspaces](#workspaces), [Projects](#projects)
-- [Diagnostics](#diagnostics) and [Output formats](#output-formats)
+- [Diagnostics](#diagnostics), [Command index](#command-index) and [Output formats](#output-formats)
 - [Command reference](#command-reference)
 - [Launch](#launch) coding agents through the gateway, and [orqi](#orqi)
 - [Environment variables](#environment-variables)
@@ -295,6 +295,23 @@ orq doctor --fix           # chmod the credential paths the permissions check fl
 
 ---
 
+## Command index
+
+```sh
+orq commands -o json                 # every visible command, one object each
+orq commands traces -o json          # only the `orq traces` subtree
+orq --help -o json                   # the same index; `orq <cmd> --help -o json` gives that subtree
+```
+
+Each entry has `path`, `use`, `args` (the usage line after the name), `short`,
+`aliases`, `group` (its help section), `runnable`, `deprecated`, and `flags`
+(`name`, `shorthand`, `type`, `default`, `usage`, `required`, `global`).
+Every key is always present. Hidden commands are left out. Only an `-o` typed on
+the command line turns `--help` into the index; `ORQ_OUTPUT_FORMAT` and
+`orq default-format` leave help as text.
+
+---
+
 ## Output formats
 
 ```sh
@@ -375,6 +392,7 @@ surface changes are always a reviewed diff.
 | `orq doctor` | Diagnose config, auth, reachability (`--fix` repairs loose credential permissions) |
 | `orq update` | Update this binary to the latest release (`--check` reports only) |
 | `orq version` | Print the CLI version, the orq API version it was built against, and the install method |
+| `orq commands [path...]` | List every command with its usage, group and flags, for scripts and agents (see [Command index](#command-index)) |
 | `orq request <method> <path>` | Raw API escape hatch (uses configured auth) |
 | `orq server list` | List OpenAPI-registered servers |
 | `orq completion bash\|zsh\|fish\|powershell` | Generate shell completions |
