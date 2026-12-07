@@ -25,7 +25,8 @@ import (
 // Ownership is per key. Before the first write of a key the value it replaces
 // is recorded beside settings.json, so `orq disconnect claude gateway` puts
 // back exactly what was there, and a key the user edited after connect is
-// theirs again: connect refuses to overwrite it and disconnect leaves it be.
+// theirs again: connect refuses to overwrite it and disconnect leaves it be,
+// unless the edit is itself an orq route (see removeClaudeGateway).
 
 const (
 	claudeEnvBaseURL    = "ANTHROPIC_BASE_URL"
@@ -311,11 +312,12 @@ func claudeGatewayKey(path string) string {
 }
 
 // removeClaudeGateway restores every owned key that still holds what connect
-// wrote; a key the user changed since is theirs and stays as it is. Whatever
-// is left must not route through orq, record or not: an orq route that
-// survives the restore, because the record was lost or because its original
-// was itself an orq route, is stripped too, so disconnect never reports
-// success over a route still in force.
+// wrote; a key the user changed since is theirs and stays as it is, unless it
+// still routes through orq. Whatever is left must not route through orq,
+// record or not: an orq route that survives the restore, because the record
+// was lost, its original was itself an orq route, or the user edited it to
+// another orq endpoint, is stripped too, so disconnect never reports success
+// over a route still in force. A hand-edited orq base URL is lost with it.
 func removeClaudeGateway(path string) (bool, error) {
 	o, err := launch.ReadClaudeGatewayOwnership(path)
 	switch {
