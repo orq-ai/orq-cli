@@ -535,7 +535,7 @@ func registertracesCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "get-span trace-id span-id",
 			Short:   "Get trace span",
-			Long:    bartolocli.Markdown("Retrieve one hydrated span.\n\n## Arguments\n\n- `trace-id` — Optional: queue items predating trace_id capture only have the span.\n- `span-id`"),
+			Long:    bartolocli.Markdown("Retrieve one hydrated span.\n\n## Arguments\n\n- `trace-id` — The ID of the trace that contains the span.\n- `span-id` — The ID of the span within the trace."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(2),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -924,7 +924,7 @@ func registertracesCommands(root *cobra.Command) {
 			RunE: func(cmd *cobra.Command, args []string) error {
 
 				bartolocli.MarkPassedFlags(cmd, params)
-				if bartolocli.PrintBodyExample(params, "{\n  \"from\": \"2024-01-01T00:00:00Z\",\n  \"to\": \"2024-01-01T00:00:00Z\"\n}") {
+				if bartolocli.PrintBodyExample(params, "{\n  \"from\": \"2024-01-01T00:00:00Z\",\n  \"limit\": 100,\n  \"to\": \"2024-01-01T00:00:00Z\"\n}") {
 					return nil
 				}
 				body, err := bartolocli.GetBodyWithFlags(cmd, "application/json", args[0:], params,
@@ -939,7 +939,7 @@ func registertracesCommands(root *cobra.Command) {
 							Name:        "filters",
 							FlagName:    "filters",
 							Type:        "json",
-							Description: "",
+							Description: "Filters applied to the search. Up to 20 filters.",
 						},
 						{
 							Name:        "from",
@@ -951,7 +951,7 @@ func registertracesCommands(root *cobra.Command) {
 							Name:        "limit",
 							FlagName:    "limit",
 							Type:        "int64",
-							Description: "",
+							Description: "Maximum number of traces to return. Defaults to 100; the maximum is 200.",
 						},
 						{
 							Name:        "page_token",
@@ -969,7 +969,7 @@ func registertracesCommands(root *cobra.Command) {
 							Name:        "sort",
 							FlagName:    "sort",
 							Type:        "json",
-							Description: "",
+							Description: "Sort order. Only end_time descending is supported.",
 						},
 						{
 							Name:        "to",
@@ -1012,7 +1012,7 @@ func registertracesCommands(root *cobra.Command) {
 					Name:        "filters",
 					FlagName:    "filters",
 					Type:        "json",
-					Description: "",
+					Description: "Filters applied to the search. Up to 20 filters.",
 				},
 				{
 					Name:        "from",
@@ -1024,7 +1024,7 @@ func registertracesCommands(root *cobra.Command) {
 					Name:        "limit",
 					FlagName:    "limit",
 					Type:        "int64",
-					Description: "",
+					Description: "Maximum number of traces to return. Defaults to 100; the maximum is 200.",
 				},
 				{
 					Name:        "page_token",
@@ -1042,7 +1042,7 @@ func registertracesCommands(root *cobra.Command) {
 					Name:        "sort",
 					FlagName:    "sort",
 					Type:        "json",
-					Description: "",
+					Description: "Sort order. Only end_time descending is supported.",
 				},
 				{
 					Name:        "to",
