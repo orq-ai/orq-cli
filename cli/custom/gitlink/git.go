@@ -46,8 +46,10 @@ func stripCredentials(raw string) string {
 		if err != nil || u.Scheme == "file" {
 			return ""
 		}
-		u.User = nil
-		return strings.TrimSuffix(u.String(), "/")
+		// Rebuilt from the parts that name the repository: user info, query and
+		// fragment can all carry a token.
+		clean := url.URL{Scheme: u.Scheme, Host: u.Host, Path: u.Path, RawPath: u.RawPath}
+		return strings.TrimSuffix(clean.String(), "/")
 	}
 	match := scpLikeRemote.FindStringSubmatch(value)
 	if match == nil || strings.HasPrefix(match[2], "//") {
