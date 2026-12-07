@@ -64,18 +64,17 @@ Ubuntu job running under `dash`.
 ### Distribution
 
 The release pipeline uploads `install.ps1` and its `.sha256` alongside
-`install.sh`. The README, `install.ps1`'s own help, and `install.sh`'s Windows
-message and `--help` all advertise the release-asset URL:
-`& ([scriptblock]::Create((irm https://github.com/orq-ai/orq-cli/releases/latest/download/install.ps1)))`.
-The Windows CI job also runs that one-liner against the live latest release,
-under both Windows PowerShell 5.1 and pwsh 7.
+`install.sh`, and the one-liner is advertised at that release-asset URL (README,
+"Windows (PowerShell)"). `scripts/test-install-ps1-live.ps1` runs it against the
+latest release in the Windows CI job, under Windows PowerShell 5.1 and pwsh 7.
 
 Open:
 
 - `https://cli.orq.ai/install.ps1` serves `install.sh`. The redirect lives
-  outside this repo. Once it routes `install.ps1`, switch every advertised URL to it.
+  outside this repo. Once it routes `install.ps1`, switch every advertised URL to
+  it (`git grep releases/latest/download/install.ps1`). Ticket pending.
 - Authenticode signing of the Windows executable: a consumer antivirus
-  quarantined an unsigned build during review.
+  quarantined an unsigned build during review. Ticket pending.
 
 ## Other POSIX shells: low value, document rather than build
 

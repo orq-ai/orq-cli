@@ -66,7 +66,7 @@ The Windows counterpart of `install.sh`: installs `orq.exe` to `~\.orq\bin`, ver
 & ([scriptblock]::Create((irm https://github.com/orq-ai/orq-cli/releases/latest/download/install.ps1))) -NoModifyPath
 ```
 
-npm (above) works on Windows too, or download `orq-win32-x64.exe` from the [latest release](https://github.com/orq-ai/orq-cli/releases/latest) and put it on your `PATH` as `orq.exe`.
+npm (above) works on Windows too, as does the pre-built `orq-win32-x64.exe` (below).
 
 ### Pre-built release binaries
 

@@ -272,22 +272,14 @@ jobs:
       - name: install.ps1 integration tests under PowerShell 7
         shell: pwsh
         run: .\scripts\test-install-ps1.ps1
-      # The two steps below run the published asset from the latest release, not
-      # this checkout's install.ps1 (the integration tests above cover that).
-      - name: advertised install.ps1 one-liner under Windows PowerShell 5.1
+      - name: published install.ps1 one-liner under Windows PowerShell 5.1
         if: ${{ !cancelled() }}
         shell: powershell
-        run: |
-          $dir = Join-Path $env:RUNNER_TEMP 'orq-bin-5.1'
-          & ([scriptblock]::Create((irm https://github.com/orq-ai/orq-cli/releases/latest/download/install.ps1))) -NoSetup -NoModifyPath -InstallDir $dir
-          & (Join-Path $dir 'orq.exe') version -o json
-      - name: advertised install.ps1 one-liner under PowerShell 7
+        run: .\scripts\test-install-ps1-live.ps1
+      - name: published install.ps1 one-liner under PowerShell 7
         if: ${{ !cancelled() }}
         shell: pwsh
-        run: |
-          $dir = Join-Path $env:RUNNER_TEMP 'orq-bin-7'
-          & ([scriptblock]::Create((irm https://github.com/orq-ai/orq-cli/releases/latest/download/install.ps1))) -NoSetup -NoModifyPath -InstallDir $dir
-          & (Join-Path $dir 'orq.exe') version -o json
+        run: .\scripts\test-install-ps1-live.ps1
 
   installer:
     name: install.sh runs under dash
