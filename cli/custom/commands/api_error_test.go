@@ -21,6 +21,19 @@ func TestExplainAPIError(t *testing.T) {
 			absent: []string{"error calling operation", `"code"`},
 		},
 		{
+			name:   "an unreadable API key is called invalid, not a JWT problem",
+			apiKey: true,
+			in:     "error calling operation: HTTP 401:\n" + `{"code":"authentication_required","message":"Authorization token format is invalid. Expected a valid JWT token.","request_id":"r2","doc_url":"https://docs.orq.ai/errors/authentication_required"}`,
+			want:   []string{"HTTP 401 Unauthorized: the credential is not valid", "request_id: r2", "docs: https://docs.orq.ai/errors/authentication_required", "could not read the API key", "Copy the whole key again"},
+			absent: []string{"JWT", "credential was rejected", "orq auth login"},
+		},
+		{
+			name:   "the same 401 under a session does not blame an API key",
+			in:     "error calling operation: HTTP 401:\n" + `{"message":"Authorization token format is invalid. Expected a valid JWT token."}`,
+			want:   []string{"HTTP 401 Unauthorized: the credential is not valid", "orq auth login"},
+			absent: []string{"JWT", "API key", "Copy the whole key"},
+		},
+		{
 			name:   "project scope 403 says the key is the limit",
 			apiKey: true,
 			in:     "error calling operation: HTTP 403:\n" + `{"code":7,"message":"Project out of scope for this API key.","details":[]}`,
