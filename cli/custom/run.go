@@ -2,7 +2,7 @@ package custom
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"os"
 	"os/signal"
 	"syscall"
@@ -50,12 +50,14 @@ func Run(version, apiVersion string, traceAPI commands.TraceAPI, registerGenerat
 	// globals typed before the command's own argv and parse them here (see
 	// splitPassthroughGlobals).
 	globals, rest := splitPassthroughGlobals(bartolocli.Root, os.Args[1:])
+	printError := errorPrinter(bartolocli.Root, os.Args[1:], globals)
 	if len(globals) > 0 {
 		if err := bartolocli.Root.PersistentFlags().Parse(globals); err != nil {
-			fmt.Fprintf(bartolocli.Stderr, "Error: %v\n", err)
 			// A malformed global flag is bad input, not a failed operation, so it
 			// maps to the usage exit code like every other flag error.
-			os.Exit(bartolocli.ExitCodeFor(bartolocli.NewUsageError(err)))
+			usage := bartolocli.NewUsageError(err)
+			printError(usage)
+			os.Exit(bartolocli.ExitCodeFor(usage))
 		}
 		bartolocli.Root.SetArgs(rest)
 	}
@@ -67,14 +69,24 @@ func Run(version, apiVersion string, traceAPI commands.TraceAPI, registerGenerat
 	bartolocli.Root.InitDefaultHelpFlag()
 	bartolocli.Root.InitDefaultVersionFlag()
 	if err := unknownSubcommand(bartolocli.Root, rest); err != nil {
-		fmt.Fprintf(bartolocli.Stderr, "Error: %v\n", err)
+		printError(err)
 		os.Exit(bartolocli.ExitCodeFor(err))
 	}
+
+	bartolocli.Root.SilenceErrors = true // printError prints it, in the run's format
 
 	// ExecuteContextC, not ExecuteContext, for the command that actually ran:
 	// the check's suppression rules are per-command, and root cannot answer
 	// which one this was.
 	executed, err := bartolocli.Root.ExecuteContextC(ctx)
+	if err != nil {
+		printError(err)
+	}
+	var child *commands.ChildExitError
+	if errors.As(err, &child) {
+		// The child's own status, even after a signal: the child saw it too.
+		os.Exit(child.Code)
+	}
 	if err == nil && executed != nil {
 		// Refreshes the cached answer and prints nothing; the notice went out
 		// before the command (installUpdateNoticePreRun). The round trip is
@@ -95,7 +107,23 @@ func Run(version, apiVersion string, traceAPI commands.TraceAPI, registerGenerat
 		// command without --force, unknown subcommand) exits 2, a declined
 		// destructive prompt (ErrDestructiveRefused) exits 0, everything else 1,
 		// so a script can tell a typo from a failed request.
-		os.Exit(bartolocli.ExitCodeFor(err))
+		os.Exit(commands.ExitCode(err))
+	}
+}
+
+// errorPrinter returns how this run prints a failure: as text, or, when the
+// resolved output format is json, as one JSON object on stderr. The format is
+// read when the error is printed, so a value cobra parsed on the way is in it.
+// A passthrough command (launch, orqi) hands everything after its name to the
+// child, so only orq's own globals count there.
+func errorPrinter(root *cobra.Command, args, passthroughGlobals []string) func(error) {
+	formatArgs := args
+	if _, at := leadingGlobals(root, args); at >= 0 {
+		formatArgs = passthroughGlobals
+	}
+	return func(err error) {
+		format := commands.ErrorOutputFormat(root, formatArgs, serializationFormat(), stdoutIsTerminal())
+		commands.PrintError(bartolocli.Stderr, err, format == "json")
 	}
 }
 

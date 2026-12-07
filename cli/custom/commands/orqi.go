@@ -272,15 +272,11 @@ argument orq does not own is passed to orqi untouched.`,
 		DisableFlagsInUseLine: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			code, err := runOrqi(cmd, args)
-			// Only a code the child chose justifies os.Exit: it is the one
-			// value cobra cannot carry. Everything else goes back to
-			// custom.Run, which owns 130 and 143 — exiting here on our own
-			// errors reported 1 for a Ctrl-C mid-install.
+			// Only a code the child chose overrides custom.Run's mapping,
+			// which owns 130 and 143 — taking our own errors' code here
+			// reported 1 for a Ctrl-C mid-install.
 			if code > 1 {
-				if err != nil {
-					fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-				}
-				os.Exit(code)
+				return &ChildExitError{Code: code, Err: err}
 			}
 			return err
 		},

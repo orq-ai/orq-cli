@@ -36,6 +36,21 @@ What you may depend on, and what you may not:
   or `orq orqi` should treat any non-zero code as failure rather than matching
   on the codes above.
 - **Errors go to stderr; results go to stdout.**
+- **When the output format is `json`, an error is one JSON object.** Whether
+  `json` came from `-o json`, `ORQ_OUTPUT_FORMAT=json`, `orq default-format
+  json` or unflagged output off a terminal, a failing command prints nothing on stdout, and the last line of stderr
+  is `{"error":{"code":"...","message":"...","fix":"...","docs":"...","request_id":"...","status":401,"retryable":false,"exit_code":1}}`.
+  Warnings and notices may come before it, so parse the last line.
+  `fix`, `docs`, `request_id` and `status` are omitted when empty. `code` is
+  one of the CLI's own values, `usage_error` (a bad invocation, exit `2`),
+  `http_<status>` (an API error that named no code) or `error` (anything
+  else), or otherwise the API's own error code, such as
+  `authentication_required`. `retryable` is true for 429, 5xx, a timeout, a
+  refused connection and a connection dropped mid-request. `exit_code` is the
+  code the process exits with; for `orq launch` and `orq orqi` that is the
+  child's status, and a child that fails on its own adds no error object. A
+  declined confirmation exits `0` and prints none. Branch on `code`, `status`,
+  `retryable` and `exit_code`; `message` and `fix` are prose and may change.
 - **The command surface is tracked in `surface.json`.** CI fails any change to
   commands or flags that is not consciously committed, so the surface cannot
   drift silently under an OpenAPI regeneration. Removing or renaming a command

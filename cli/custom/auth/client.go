@@ -427,11 +427,9 @@ func withRefreshTokenRemedy(err error, server string) error {
 	if where == "" {
 		where = "this server"
 	}
-	return &APIError{
-		Status: apiErr.Status,
-		Msg:    apiErr.Msg + fmt.Sprintf("\nYour login for %s has expired or was revoked — run 'orq auth login'.", where),
-		Reason: apiErr.Reason,
-	}
+	out := *apiErr
+	out.Remedy = fmt.Sprintf("Your login for %s has expired or was revoked — run 'orq auth login'.", where)
+	return &out
 }
 
 func (c *Client) Logout(refreshToken string) error {
@@ -946,9 +944,18 @@ type APIError struct {
 	// AUTHZ_NOT_AUTHORIZED_REQUIRES_READ_PERMISSION. Empty when the body carried
 	// none, which is how a proxy's or firewall's answer looks.
 	Reason string
+	// Body is the response read into its parts; Msg is rendered from it.
+	Body APIErrorBody
+	// Remedy is the next step, printed on its own line after Msg.
+	Remedy string
 }
 
-func (e *APIError) Error() string { return e.Msg }
+func (e *APIError) Error() string {
+	if e.Remedy == "" {
+		return e.Msg
+	}
+	return e.Msg + "\n" + e.Remedy
+}
 
 // ErrNoWorkspaceKey is a 200 from /v2/workspace-settings that carried no
 // workspace key. The key authenticated but maps to no workspace, so the launch
@@ -1083,7 +1090,8 @@ func (c *Client) jsonRequest(method, url, bearer string, body any, out any) erro
 	defer res.Body.Close()
 	raw, _ := io.ReadAll(res.Body)
 	if res.StatusCode >= 400 {
-		return &APIError{Status: res.StatusCode, Msg: DescribeAPIError(res.StatusCode, raw), Reason: apiErrorReason(raw)}
+		body := ParseAPIErrorBody(res.StatusCode, raw)
+		return &APIError{Status: res.StatusCode, Msg: body.String(), Reason: apiErrorReason(raw), Body: body}
 	}
 	if out != nil && len(raw) > 0 {
 		if err := json.Unmarshal(raw, out); err != nil {
@@ -1126,22 +1134,47 @@ func IsUnreadableCredential(status int, raw []byte) bool {
 // support needs to find the failure. commands.ExplainAPIError uses it for
 // bartolo's generated commands, so both clients read the body the same way.
 func DescribeAPIError(status int, raw []byte) string {
-	// The API returns per-field problems under details.issues; older/other
-	// endpoints use a flat issues/errors array. Handle all three.
+	return ParseAPIErrorBody(status, raw).String()
+}
+
+// APIErrorBody is an error response read into the parts a person or a program
+// needs: what failed, the per-field detail, where it is documented, the id
+// support traces it by, and the API's own machine-readable code.
+type APIErrorBody struct {
+	Summary   string
+	Details   []string
+	DocURL    string
+	RequestID string
+	// Code is the API's error code: the body's string `code`, else the slug of
+	// a docs.orq.ai/errors/<code> link. Empty when the response named none.
+	Code string
+}
+
+// DefaultAPIDocURL is the docs link shown when the response carried none.
+const DefaultAPIDocURL = "https://docs.orq.ai/reference"
+
+// errorDocSlug pulls the code out of a per-error docs link.
+var errorDocSlug = regexp.MustCompile(`/errors/([A-Za-z0-9_.-]+)/?$`)
+
+// ParseAPIErrorBody reads an error response. The API returns per-field
+// problems under details.issues; older/other endpoints use a flat
+// issues/errors array. All three are handled.
+func ParseAPIErrorBody(status int, raw []byte) APIErrorBody {
 	type issue struct {
 		Path    []any    `json:"path"`
 		Message string   `json:"message"`
 		Values  []string `json:"values"`
 	}
 	var body struct {
-		Message   string  `json:"message"`
-		Param     string  `json:"param"`
-		Error     string  `json:"error"`
-		Detail    string  `json:"detail"`
-		RequestID string  `json:"request_id"`
-		DocURL    string  `json:"doc_url"`
-		Issues    []issue `json:"issues"`
-		Errors    []issue `json:"errors"`
+		Code      json.RawMessage `json:"code"`
+		Message   string          `json:"message"`
+		Param     string          `json:"param"`
+		Error     string          `json:"error"`
+		Detail    string          `json:"detail"`
+		RequestID string          `json:"request_id"`
+		DocURL    string          `json:"doc_url"`
+		Issues    []issue         `json:"issues"`
+		Errors    []issue         `json:"errors"`
 		Details   struct {
 			Issues []issue `json:"issues"`
 			Reason string  `json:"reason"`
@@ -1149,22 +1182,21 @@ func DescribeAPIError(status int, raw []byte) string {
 	}
 	parsed := json.Unmarshal(raw, &body) == nil
 
-	summary := firstNonEmpty(body.Message, body.Error, body.Detail)
-	if summary == "" {
-		summary = fmt.Sprintf("request failed with status %d", status)
+	out := APIErrorBody{Summary: firstNonEmpty(body.Message, body.Error, body.Detail)}
+	if out.Summary == "" {
+		out.Summary = fmt.Sprintf("request failed with status %d", status)
 	}
-	if unreadableCredential(status, summary) {
-		summary = UnreadableCredentialSummary
+	if unreadableCredential(status, out.Summary) {
+		out.Summary = UnreadableCredentialSummary
 	}
 
-	details := []string{}
 	// Current API errors carry one problem as details.reason plus the
 	// offending top-level field in param.
 	if r := body.Details.Reason; r != "" {
 		if body.Param != "" {
 			r = body.Param + ": " + r
 		}
-		details = append(details, r)
+		out.Details = append(out.Details, r)
 	}
 	all := append(append(append([]issue{}, body.Details.Issues...), body.Issues...), body.Errors...)
 	for _, i := range all {
@@ -1172,7 +1204,7 @@ func DescribeAPIError(status int, raw []byte) string {
 		if len(i.Values) > 0 {
 			line += " (expected one of: " + strings.Join(i.Values, ", ") + ")"
 		}
-		details = append(details, line)
+		out.Details = append(out.Details, line)
 	}
 	// A proxy or older endpoint may not return structured fields at all. Keep
 	// a bounded copy of its response rather than flooding the terminal.
@@ -1181,17 +1213,42 @@ func DescribeAPIError(status int, raw []byte) string {
 		if len(trimmed) > 400 {
 			trimmed = trimmed[:400] + "…"
 		}
-		details = append(details, trimmed)
+		out.Details = append(out.Details, trimmed)
 	}
-	docURL := body.DocURL
-	if docURL == "" {
-		docURL = "https://docs.orq.ai/reference"
+	out.DocURL = body.DocURL
+	if out.DocURL == "" {
+		out.DocURL = DefaultAPIDocURL
 	}
-	details = append(details, "docs: "+docURL)
-	if body.RequestID != "" {
-		details = append(details, "request_id: "+body.RequestID)
+	out.RequestID = body.RequestID
+
+	// `code` is a string slug on current endpoints and a number on older ones;
+	// only the slug is a code a program can branch on.
+	var code string
+	if json.Unmarshal(body.Code, &code) == nil && strings.TrimSpace(code) != "" {
+		out.Code = strings.TrimSpace(code)
+	} else if m := errorDocSlug.FindStringSubmatch(body.DocURL); m != nil {
+		out.Code = m[1]
 	}
-	return summary + "\n  " + strings.Join(details, "\n  ")
+	return out
+}
+
+// Message is the summary and per-field detail, without the docs link and
+// request id.
+func (b APIErrorBody) Message() string {
+	if len(b.Details) == 0 {
+		return b.Summary
+	}
+	return b.Summary + "\n  " + strings.Join(b.Details, "\n  ")
+}
+
+// String is the full text DescribeAPIError prints.
+func (b APIErrorBody) String() string {
+	lines := append([]string{}, b.Details...)
+	lines = append(lines, "docs: "+b.DocURL)
+	if b.RequestID != "" {
+		lines = append(lines, "request_id: "+b.RequestID)
+	}
+	return b.Summary + "\n  " + strings.Join(lines, "\n  ")
 }
 
 func joinPathMessage(path []any, message string) string {

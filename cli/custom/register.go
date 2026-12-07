@@ -220,7 +220,7 @@ func installHelpIndex(root *cobra.Command) {
 			err = commands.WriteIndex(cmd, cmd, false)
 		}
 		if err != nil {
-			fmt.Fprintf(bartolocli.Stderr, "Error: %v\n", err)
+			commands.PrintError(bartolocli.Stderr, err, format == "json")
 			// Cobra's help path has no error return, so a bad -o or a hidden
 			// command exits here.
 			os.Exit(bartolocli.ExitCodeFor(err))

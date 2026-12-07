@@ -104,7 +104,8 @@ func TestArityErrorPrintsUsageOnce(t *testing.T) {
 		{"doctor", "extra"},
 	} {
 		cmd := exec.Command(bin, args...)
-		cmd.Env = append(os.Environ(), "HOME="+t.TempDir(), "ORQ_API_KEY=", "ORQ_TOKEN=", "ORQ_AUTHORIZATION=", "ORQ_PROFILE=")
+		// A text format: off a terminal the default is JSON, whose error has no usage block.
+		cmd.Env = append(os.Environ(), "HOME="+t.TempDir(), "ORQ_API_KEY=", "ORQ_TOKEN=", "ORQ_AUTHORIZATION=", "ORQ_PROFILE=", "ORQ_OUTPUT_FORMAT=toon")
 		var stdout, stderr bytes.Buffer
 		cmd.Stdout, cmd.Stderr = &stdout, &stderr
 		_ = cmd.Run()

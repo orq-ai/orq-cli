@@ -888,7 +888,8 @@ func TestUnknownStandingFormatFailsEveryCommandAlike(t *testing.T) {
 				if err == nil {
 					t.Fatalf("orq %v exited 0 under a %s markdown: %s", args, source, out)
 				}
-				if !strings.Contains(string(out), want) {
+				// Off a terminal the error is JSON, which escapes the quotes.
+				if !strings.Contains(strings.ReplaceAll(string(out), `\"`, `"`), want) {
 					t.Fatalf("orq %v under a %s markdown = %s, want %q", args, source, out, want)
 				}
 			}
