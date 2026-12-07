@@ -96,7 +96,7 @@ func codexMarketplaceKnown() (bool, error) {
 }
 
 func codexTraceKeyPath(configPath string) string {
-	return filepath.Join(filepath.Dir(configPath), "orq", "codex-trace.json")
+	return filepath.Join(filepath.Dir(configPath), "orq", "orq-trace-codex.json")
 }
 
 func writeCodexTraceKey(configPath, key, endpoint string) error {
@@ -111,7 +111,7 @@ func writeCodexTraceKey(configPath, key, endpoint string) error {
 	return auth.WriteSecretFile(path, raw)
 }
 
-// connectCodexTracePlugin installs the codex-trace plugin through Codex's
+// connectCodexTracePlugin installs the orq-trace-codex plugin through Codex's
 // plugin manager and gives it the key in its own file under CODEX_HOME. The
 // key never goes on argv.
 func connectCodexTracePlugin(configPath, key, endpoint string, loginToken bool) tracePluginOutcome {
@@ -239,9 +239,9 @@ func removeCodexTracePlugin(configPath string) (bool, error) {
 	return removed, nil
 }
 
-var errCodexKeyWithoutPlugin = errors.New("key stored but codex-trace is not installed or is disabled")
+var errCodexKeyWithoutPlugin = errors.New("key stored but orq-trace-codex is not installed or is disabled")
 
-// codexTracePluginWired reports a codex-trace plugin connect set up and that
+// codexTracePluginWired reports an orq-trace-codex plugin connect set up and that
 // Codex still has enabled. A stored key with no active plugin is an error, so
 // status warns while disconnect can still reach the key file.
 func codexTracePluginWired(configPath string) (bool, error) {

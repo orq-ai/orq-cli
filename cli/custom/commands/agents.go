@@ -169,9 +169,9 @@ func agentRegistry() []agentSpec {
 			connectTracePlugin: connectCodexTracePlugin,
 			removeTracePlugin:  removeCodexTracePlugin,
 			tracePluginWired:   codexTracePluginWired,
-			tracePluginName:    "codex-trace",
+			tracePluginName:    "orq-trace-codex",
 			tracePluginRef:     launch.CodexTracePluginRef,
-			tracePluginHint:    "Trust codex-trace once in Codex: type /hooks and approve it.",
+			tracePluginHint:    "Trust orq-trace-codex once in Codex: type /hooks and approve it.",
 		},
 		{
 			ID:     "opencode",

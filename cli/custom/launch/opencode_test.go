@@ -83,7 +83,7 @@ func TestOpenCodeLaunchSetsActiveProfile(t *testing.T) {
 func TestOpenCodeLaunchSkipsCopyWhenConnectOwnsTheEntry(t *testing.T) {
 	home := t.TempDir()
 	configDir := filepath.Join(home, ".config", "opencode")
-	pluginDir := filepath.Join(configDir, "orq", "opencode-session")
+	pluginDir := filepath.Join(configDir, "orq", "orq-trace-opencode")
 	if err := os.MkdirAll(configDir, 0o755); err != nil {
 		t.Fatal(err)
 	}

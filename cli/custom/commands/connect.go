@@ -334,7 +334,7 @@ Capabilities:
             this needs no credential either.
   otel      Captures coding sessions as orq threads. For Claude Code it configures
             the native metrics and logs exporters and installs the orq-trace
-            plugin; for Codex it installs the codex-trace plugin and stores its
+            plugin; for Codex it installs the orq-trace-codex plugin and stores its
             API key under CODEX_HOME. Both need a durable credential; without
             one, nothing is written.
 

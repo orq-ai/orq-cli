@@ -165,7 +165,7 @@ func TestCodexResolveSubscription(t *testing.T) {
 	}
 }
 
-const codexTraceListJSON = `{"installed":[{"pluginId":"codex-trace@orq-marketplace","enabled":true}],"available":[]}`
+const codexTraceListJSON = `{"installed":[{"pluginId":"orq-trace-codex@orq-marketplace","enabled":true}],"available":[]}`
 
 func codexTraceProbe(version, pluginList string) func(string, ...string) (string, error) {
 	return func(_ string, args ...string) (string, error) {
@@ -264,7 +264,7 @@ func TestCodexLaunchWarnsWhenTracePluginUntrusted(t *testing.T) {
 }
 
 func TestCodexLaunchWarnsWhenTracePluginDisabled(t *testing.T) {
-	disabled := `{"installed":[{"pluginId":"codex-trace@orq-marketplace","enabled":false}]}`
+	disabled := `{"installed":[{"pluginId":"orq-trace-codex@orq-marketplace","enabled":false}]}`
 	probe := codexTraceProbe("codex-cli 0.173.0", disabled)
 	plan := resolveCodexTraced(t, codexCtx(codexHomeWith(t, ""), GatewayFlags{Trace: true, Model: "openai/gpt-5.4"}, probe))
 	if len(plan.Warnings) != 1 || !strings.Contains(plan.Warnings[0], "orq connect codex otel") {

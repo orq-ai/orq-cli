@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Syncs the skills tree and the orq-trace and opencode-session plugins from orq-ai/assistant-plugins
+# Syncs the skills tree and the orq-trace and orq-trace-opencode plugins from orq-ai/assistant-plugins
 # into the CLI for embedding. The result is committed so builds are hermetic.
 # Callers: .github/workflows/vendor-skills.yml opens a PR when assistant-plugins
 # releases, and CI re-runs it at the committed ref to prove the tree is
@@ -10,7 +10,7 @@ REPO="${ORQ_SKILLS_REPO:-https://github.com/orq-ai/assistant-plugins.git}"
 REF="${1:?usage: vendor-skills.sh <git-ref>}"
 DEST="cli/custom/skills/assets"
 TRACE_DEST="cli/custom/launch/assets/orq-trace"
-OPENCODE_SESSION_DEST="cli/custom/launch/assets/opencode-session"
+OPENCODE_SESSION_DEST="cli/custom/launch/assets/orq-trace-opencode"
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -24,7 +24,7 @@ resolved="$(git -C "$tmp/src" rev-parse HEAD)"
 # failed run leaves the committed trees untouched.
 skills="$tmp/out/skills"
 trace="$tmp/out/orq-trace"
-opencode_session="$tmp/out/opencode-session"
+opencode_session="$tmp/out/orq-trace-opencode"
 mkdir -p "$skills" "$trace/.claude-plugin" "$opencode_session"
 cp -R "$tmp/src/skills/." "$skills/"
 
@@ -50,7 +50,7 @@ jq -e "$trace_entry | {hooks: .hooks}" \
 # The OpenCode plugin has no manifest and no dependencies: the entry point,
 # its sources and package.json are everything `orq launch opencode` loads.
 for part in index.js src package.json; do
-  cp -R "$tmp/src/plugins/opencode-session/$part" "$opencode_session/"
+  cp -R "$tmp/src/plugins/orq-trace-opencode/$part" "$opencode_session/"
 done
 
 cat > "$skills/SOURCE.json" <<JSON
@@ -60,7 +60,7 @@ cat > "$trace/SOURCE.json" <<JSON
 {"repo": "$REPO", "ref": "$REF", "commit": "$resolved", "path": "plugins/trace-hooks"}
 JSON
 cat > "$opencode_session/SOURCE.json" <<JSON
-{"repo": "$REPO", "ref": "$REF", "commit": "$resolved", "path": "plugins/opencode-session"}
+{"repo": "$REPO", "ref": "$REF", "commit": "$resolved", "path": "plugins/orq-trace-opencode"}
 JSON
 
 rm -rf "$DEST" "$TRACE_DEST" "$OPENCODE_SESSION_DEST"
@@ -78,5 +78,5 @@ if [ -n "$ignored" ]; then
 fi
 
 echo "vendored the orq-trace plugin"
-echo "vendored the opencode-session plugin"
+echo "vendored the orq-trace-opencode plugin"
 echo "vendored $(find "$DEST" -maxdepth 1 -mindepth 1 -type d | wc -l | tr -d ' ') skills from $resolved"

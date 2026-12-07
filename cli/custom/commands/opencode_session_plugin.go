@@ -18,7 +18,7 @@ import (
 
 const (
 	openCodeVersionTimeout    = 10 * time.Second
-	openCodeSessionPluginName = "opencode-session"
+	openCodeSessionPluginName = "orq-trace-opencode"
 )
 
 // probeOpenCodeVersion runs `opencode --version`. Tests replace it, so no
@@ -111,7 +111,7 @@ func openCodeSessionEntry(dir, endpoint string) map[string]any {
 	return map[string]any{"package": dir, "options": map[string]any{"endpoint": endpoint}}
 }
 
-// connectOpenCodeSessionPlugin copies the embedded opencode-session plugin
+// connectOpenCodeSessionPlugin copies the embedded orq-trace-opencode plugin
 // next to opencode.json and lists it under plugins, so sessions run outside
 // `orq launch opencode` are captured. The plugin reads ORQ_API_KEY from the
 // environment: no key is stored.

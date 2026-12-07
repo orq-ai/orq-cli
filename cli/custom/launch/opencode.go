@@ -10,15 +10,15 @@ import (
 	"slices"
 )
 
-// openCodeSessionPlugin is the opencode-session plugin vendored from
+// openCodeSessionPlugin is the orq-trace-opencode plugin vendored from
 // orq-ai/assistant-plugins. Its SOURCE.json records the plugin ref.
 //
-//go:embed all:assets/opencode-session
+//go:embed all:assets/orq-trace-opencode
 var openCodeSessionPlugin embed.FS
 
 // OpenCodeSessionPlugin returns the embedded plugin with index.js at its root.
 func OpenCodeSessionPlugin() fs.FS {
-	plugin, err := fs.Sub(openCodeSessionPlugin, "assets/opencode-session")
+	plugin, err := fs.Sub(openCodeSessionPlugin, "assets/orq-trace-opencode")
 	if err != nil {
 		panic(err)
 	}
@@ -47,7 +47,7 @@ type openCodeFamily struct {
 	label        string
 	configEnvVar string
 	installHint  string
-	// sessionPlugin loads the opencode-session plugin; Kilo's config schema
+	// sessionPlugin loads the orq-trace-opencode plugin; Kilo's config schema
 	// is OpenCode V1's and does not know the plugins key.
 	sessionPlugin bool
 }
@@ -74,7 +74,7 @@ func kiloAgent() AgentDef {
 }
 
 const openCodeCaptureHelp = `  --capture <mode>      workspace (default): capture the session as an orq thread,
-                        loading the opencode-session plugin for this session only
+                        loading the orq-trace-opencode plugin for this session only
                         (OpenCode 2.3.1 or later). off: the plugin sends nothing
   --otel, --no-otel     Same as --capture workspace and --capture off
 `
@@ -178,7 +178,7 @@ func resolveOpenCodeFamily(ctx *AgentContext, family openCodeFamily) (*LaunchPla
 const (
 	OpenCodeSessionMinVersion = "2.3.1"
 
-	openCodeSessionPluginName = "opencode-session"
+	openCodeSessionPluginName = "orq-trace-opencode"
 
 	OpenCodeVersionUnreadableWarning = "Could not read the OpenCode version, so its sessions are not captured."
 )
@@ -211,7 +211,7 @@ func openCodeVersion(ctx *AgentContext) (string, bool) {
 	return ParseOpenCodeVersion(out)
 }
 
-// wireOpenCodeSession returns the directory of the extracted opencode-session
+// wireOpenCodeSession returns the directory of the extracted orq-trace-opencode
 // plugin, or "" when the session is not captured: capture is off, or the
 // installed OpenCode cannot load it.
 func wireOpenCodeSession(ctx *AgentContext, plan *LaunchPlan) (string, error) {
@@ -236,13 +236,13 @@ func wireOpenCodeSession(ctx *AgentContext, plan *LaunchPlan) (string, error) {
 	if ctx.Flags.DryRun {
 		return filepath.Join("<session tempdir>", openCodeSessionPluginName), nil
 	}
-	dir, err := os.MkdirTemp("", "orq-opencode-session-")
+	dir, err := os.MkdirTemp("", "orq-trace-opencode-")
 	if err != nil {
 		return "", err
 	}
 	plan.AddCleanup(func() {
 		if err := os.RemoveAll(dir); err != nil {
-			fmt.Fprintf(os.Stderr, "Warning: the session plugin directory is still on disk (%v); it holds a copy of the opencode-session plugin\n", err)
+			fmt.Fprintf(os.Stderr, "Warning: the session plugin directory is still on disk (%v); it holds a copy of the orq-trace-opencode plugin\n", err)
 		}
 	})
 	plan.TempDirs = append(plan.TempDirs, TempDir{HostPath: dir})

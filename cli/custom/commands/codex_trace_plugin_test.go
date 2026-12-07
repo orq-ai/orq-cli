@@ -112,7 +112,7 @@ func TestConnectCodexOtelInstallsMarketplaceAndPluginWithKeyFile(t *testing.T) {
 	if !fake.ran("marketplace", "add", launch.TraceMarketplaceRepo) || !fake.ran("add", launch.CodexTracePluginRef) {
 		t.Fatalf("marketplace and plugin not installed: %v", fake.calls)
 	}
-	keyPath := filepath.Join(filepath.Dir(config), "orq", "codex-trace.json")
+	keyPath := filepath.Join(filepath.Dir(config), "orq", "orq-trace-codex.json")
 	info, err := os.Stat(keyPath)
 	if err != nil {
 		t.Fatalf("key file missing: %v", err)
@@ -135,7 +135,7 @@ func TestConnectCodexOtelInstallsMarketplaceAndPluginWithKeyFile(t *testing.T) {
 	if err != nil || !owned.Plugin || !owned.Marketplace || !owned.KeyFile {
 		t.Fatalf("ownership not recorded: %+v, %v", owned, err)
 	}
-	if !strings.Contains(out, "Trust codex-trace once in Codex: type /hooks and approve it.") {
+	if !strings.Contains(out, "Trust orq-trace-codex once in Codex: type /hooks and approve it.") {
 		t.Errorf("connect omitted the trust hint:\n%s", out)
 	}
 	if _, err := os.Stat(config); err == nil {
@@ -223,7 +223,7 @@ func TestSetupFinalScreenShowsTheCodexTrustHint(t *testing.T) {
 	results := connectSetupCapabilities(&reporter{w: &progress}, opts, []string{"codex"}, nil)
 	var screen strings.Builder
 	printFinalScreen(&reporter{w: &screen}, results, nil, true, opts)
-	if !strings.Contains(screen.String(), "codex-trace") || !strings.Contains(screen.String(), "type /hooks and approve it") {
+	if !strings.Contains(screen.String(), "orq-trace-codex") || !strings.Contains(screen.String(), "type /hooks and approve it") {
 		t.Fatalf("final screen omitted the plugin row or the trust hint:\n%s", screen.String())
 	}
 }
@@ -286,7 +286,7 @@ func TestDisconnectCodexOtelRemovesOnlyWhatConnectOwns(t *testing.T) {
 	if _, err := os.Stat(tracePluginOwnershipPath(config)); err == nil {
 		t.Error("ownership file survived disconnect")
 	}
-	if !strings.Contains(out, "codex-trace") {
+	if !strings.Contains(out, "orq-trace-codex") {
 		t.Errorf("disconnect did not report the plugin:\n%s", out)
 	}
 
@@ -351,7 +351,7 @@ func TestConnectCodexOtelDryRunPrintsTheRowAndRunsNothing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("dry run: %v\n%s", err, out)
 	}
-	if !strings.Contains(out, "installs codex-trace from orq-ai/assistant-plugins and stores its API key") || !strings.Contains(out, tilde(config)) {
+	if !strings.Contains(out, "installs orq-trace-codex from orq-ai/assistant-plugins and stores its API key") || !strings.Contains(out, tilde(config)) {
 		t.Errorf("dry run omitted the row:\n%s", out)
 	}
 	if len(fake.calls) != 0 {
@@ -373,7 +373,7 @@ func TestCodexOtelSpecIsComplete(t *testing.T) {
 	if spec.connectTracePlugin == nil || spec.removeTracePlugin == nil || spec.tracePluginWired == nil || spec.otelConfig == nil {
 		t.Fatalf("codex trace plugin wiring incomplete: %+v", spec)
 	}
-	if spec.tracePluginName != "codex-trace" || spec.tracePluginRef != launch.CodexTracePluginRef {
+	if spec.tracePluginName != "orq-trace-codex" || spec.tracePluginRef != launch.CodexTracePluginRef {
 		t.Errorf("plugin name/ref = %q / %q", spec.tracePluginName, spec.tracePluginRef)
 	}
 }

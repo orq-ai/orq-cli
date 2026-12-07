@@ -74,7 +74,7 @@ func openCodePlugins(t *testing.T, path string) []any {
 func TestConnectOpenCodeOtelCopiesThePluginAndListsItOnce(t *testing.T) {
 	config := openCodeOtelMachine(t)
 	useOpenCodeVersion(t, "2.4.4\n", nil)
-	dir := filepath.Join(filepath.Dir(config), "orq", "opencode-session")
+	dir := filepath.Join(filepath.Dir(config), "orq", "orq-trace-opencode")
 
 	out, err := runOpenCodeOtel(t, "connect")
 	if err != nil {
@@ -139,7 +139,7 @@ func TestOpenCodeOtelKeepsTheUsersOtherPluginEntries(t *testing.T) {
 func TestDisconnectOpenCodeOtelRemovesOnlyOwnedParts(t *testing.T) {
 	config := openCodeOtelMachine(t)
 	useOpenCodeVersion(t, "2.4.4", nil)
-	dir := filepath.Join(filepath.Dir(config), "orq", "opencode-session")
+	dir := filepath.Join(filepath.Dir(config), "orq", "orq-trace-opencode")
 
 	t.Run("owned entry and directory", func(t *testing.T) {
 		if out, err := runOpenCodeOtel(t, "connect"); err != nil {
@@ -246,11 +246,11 @@ func TestOpenCodeOtelStatusWarnsWhenAPartIsMissing(t *testing.T) {
 		t.Fatalf("wired after connect = %v, %v", wired, err)
 	}
 	targets := wiredTargets([]string{"opencode"}, []string{capOtel}, &setupOptions{})
-	if len(targets) != 1 || targets[0].path != "opencode-session" || targets[0].status != "pass" {
+	if len(targets) != 1 || targets[0].path != "orq-trace-opencode" || targets[0].status != "pass" {
 		t.Fatalf("status rows = %+v", targets)
 	}
 
-	dir := filepath.Join(filepath.Dir(config), "orq", "opencode-session")
+	dir := filepath.Join(filepath.Dir(config), "orq", "orq-trace-opencode")
 	if err := os.Remove(filepath.Join(dir, "index.js")); err != nil {
 		t.Fatal(err)
 	}
@@ -272,7 +272,7 @@ func TestConnectOpenCodeOtelDryRunWritesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("dry run: %v\n%s", err, out)
 	}
-	if !strings.Contains(out, "opencode-session plugin next to opencode.json") || !strings.Contains(out, tilde(config)) {
+	if !strings.Contains(out, "orq-trace-opencode plugin next to opencode.json") || !strings.Contains(out, tilde(config)) {
 		t.Errorf("dry run omitted the row:\n%s", out)
 	}
 	if _, err := os.Stat(filepath.Join(filepath.Dir(config), "orq")); err == nil {
