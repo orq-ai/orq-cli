@@ -1241,7 +1241,9 @@ func helpInvocation(cmd *cobra.Command, args []string) bool {
 // improveArgErrors rewrites cobra's bare arity errors ("accepts 2 arg(s),
 // received 0") into a message that names the expected arguments, by appending
 // the command's own usage line. Applied to the whole tree, so bartolo's
-// generated commands get it too.
+// generated commands get it too. A wrong argument count is a bad invocation,
+// so it exits 2 like an unknown flag; a value error, because the message
+// already carries the usage line.
 func improveArgErrors(cmd *cobra.Command) {
 	if inner := cmd.Args; inner != nil {
 		cmd.Args = func(c *cobra.Command, args []string) error {
@@ -1249,7 +1251,7 @@ func improveArgErrors(cmd *cobra.Command) {
 			if err == nil {
 				return nil
 			}
-			return fmt.Errorf("%w\n\nUsage:\n  %s\n\nRun '%s --help' for details.", err, c.UseLine(), c.CommandPath())
+			return bartolocli.NewValueError(fmt.Errorf("%w\n\nUsage:\n  %s\n\nRun '%s --help' for details.", err, c.UseLine(), c.CommandPath()))
 		}
 	}
 	for _, sub := range cmd.Commands() {
