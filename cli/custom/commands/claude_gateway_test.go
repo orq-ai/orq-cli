@@ -384,7 +384,7 @@ func TestClaudeGatewayDisconnectNeverRestoresAnOrqRoute(t *testing.T) {
 	if _, err := writeClaudeGatewaySubscription(path, testRouter, "orq-key-1", anthropicModels(), ""); err != nil {
 		t.Fatal(err)
 	}
-	o, err := readClaudeGatewayOwnership(path)
+	o, err := launch.ReadClaudeGatewayOwnership(path)
 	if err != nil {
 		t.Fatal(err)
 	}

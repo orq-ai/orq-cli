@@ -506,20 +506,6 @@ const loginTokenConfigured = "configured with a login token, which stops working
 // config or a login-token bearer), the way reportBrokenSkillLinks does for skills. The table has room for a state
 // but not a cause, and a warned row without one is a warning nobody can act
 // on.
-// reportGatewayWarnings says why a gateway row carries a warning.
-func reportGatewayWarnings(rep *reporter, wired []wiredTarget) {
-	for _, w := range wired {
-		if w.capability != capGateway {
-			continue
-		}
-		if spec, ok := lookupAgent(w.agent); ok && spec.providerWarning != nil {
-			if msg := spec.providerWarning(w.path); msg != "" {
-				rep.warn("%-8s %-9s %s", w.agent, capGateway, msg)
-			}
-		}
-	}
-}
-
 func reportOtelWarnings(rep *reporter, agents []string) {
 	for _, id := range agents {
 		spec, ok := lookupAgent(id)
@@ -536,6 +522,15 @@ func reportOtelWarnings(rep *reporter, agents []string) {
 			rep.warn("%-8s %-9s %v", id, capOtel, err)
 		case on && otelLoginToken(path):
 			rep.warn("%-8s %-9s %s", id, capOtel, loginTokenConfigured)
+		}
+	}
+}
+
+// reportGatewayWarnings says why a gateway row carries a warning.
+func reportGatewayWarnings(rep *reporter, wired []wiredTarget) {
+	for _, w := range wired {
+		if w.capability == capGateway && w.warning != "" {
+			rep.warn("%-8s %-9s %s", w.agent, capGateway, w.warning)
 		}
 	}
 }
@@ -1475,7 +1470,7 @@ func sharedSkillsWarning(agents []string, wired []wiredTarget) string {
 // only for capGateway rows: MCP and skills carry no gateway credential, so
 // agentWiring's record says nothing about them.
 // status is a statusGlyph state: "pass" or "warn".
-type wiredTarget struct{ agent, capability, path, scope, workspace, status string }
+type wiredTarget struct{ agent, capability, path, scope, workspace, status, warning string }
 
 // wiredMCPTargets lists the scopes holding this agent's MCP entry. wiredPath
 // answers "is it wired at all" and stops at the first hit, which is right for
@@ -1521,11 +1516,13 @@ func wiredTargets(agents, caps []string, opts *setupOptions) []wiredTarget {
 		if hasCap(caps, capGateway) {
 			if path, ok := wiredPath(spec.providerConfig, spec.providerPresent); ok {
 				ws, _ := agentWiring(id)
-				status := "pass"
-				if spec.providerWarning != nil && spec.providerWarning(path) != "" {
-					status = "warn"
+				t := wiredTarget{agent: id, capability: capGateway, path: path, workspace: ws, status: "pass"}
+				if spec.providerWarning != nil {
+					if t.warning = spec.providerWarning(path); t.warning != "" {
+						t.status = "warn"
+					}
 				}
-				out = append(out, wiredTarget{agent: id, capability: capGateway, path: path, workspace: ws, status: status})
+				out = append(out, t)
 			}
 		}
 		if hasCap(caps, capMCP) {

@@ -34,31 +34,7 @@ const (
 // claudeGatewayKeys is every env key the gateway leg may own.
 var claudeGatewayKeys = []string{claudeEnvBaseURL, claudeEnvAuthToken, claudeEnvAPIKey, launch.ClaudeHeadersEnv, claudeEnvToolSearch}
 
-type claudeGatewayOwnership struct {
-	Version int `json:"version"`
-	// Original holds the JSON value a key had before connect first wrote it;
-	// JSON null means the key was absent. Only owned keys have an entry.
-	Original map[string]json.RawMessage `json:"original"`
-	// Written is the value connect last wrote for each owned key.
-	Written      map[string]string `json:"written"`
-	Subscription bool              `json:"subscription,omitempty"`
-	// CreatedFile and CreatedEnv record what connect brought into existence,
-	// so disconnect removes those too rather than leaving an empty shell.
-	CreatedFile bool `json:"created_file,omitempty"`
-	CreatedEnv  bool `json:"created_env,omitempty"`
-}
-
-func readClaudeGatewayOwnership(path string) (*claudeGatewayOwnership, error) {
-	raw, err := os.ReadFile(launch.ClaudeSettingsGatewayOwnershipPath(path))
-	if err != nil {
-		return nil, err
-	}
-	var o claudeGatewayOwnership
-	if err := json.Unmarshal(raw, &o); err != nil || o.Version != 1 || o.Original == nil || o.Written == nil {
-		return nil, fmt.Errorf("%s: invalid gateway ownership file", launch.ClaudeSettingsGatewayOwnershipPath(path))
-	}
-	return &o, nil
-}
+type claudeGatewayOwnership = launch.ClaudeGatewayOwnership
 
 func writeClaudeGatewayOwnership(path string, o *claudeGatewayOwnership) error {
 	raw, err := json.MarshalIndent(o, "", "  ")
@@ -147,17 +123,9 @@ func mergeOrqKeyHeader(existing, apiKey string) string {
 	return rest + launch.OrqAPIKeyHeader + ": " + apiKey
 }
 
-// withoutOrqKeyHeader drops x-orq-api-key and blank lines from a custom-headers value.
 func withoutOrqKeyHeader(headers string) string {
-	var lines []string
-	for _, line := range strings.Split(headers, "\n") {
-		name, _, _ := strings.Cut(line, ":")
-		if strings.TrimSpace(line) == "" || strings.EqualFold(strings.TrimSpace(name), launch.OrqAPIKeyHeader) {
-			continue
-		}
-		lines = append(lines, line)
-	}
-	return strings.Join(lines, "\n")
+	_, rest, _ := launch.SplitOrqKeyHeader(headers)
+	return rest
 }
 
 // writeClaudeGateway is claude's writeProvider. The catalogue is not written
@@ -200,7 +168,7 @@ func writeClaudeGatewaySettings(path, routerURL, apiKey string, subscription boo
 	if err := claudeGatewayConflict(cfg, env, subscription); err != nil {
 		return 0, err
 	}
-	o, err := readClaudeGatewayOwnership(path)
+	o, err := launch.ReadClaudeGatewayOwnership(path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
 		o = &claudeGatewayOwnership{
@@ -277,13 +245,19 @@ func claudeGatewayPresent(path string) bool {
 	return route
 }
 
+// claudeGatewaySubscription reports whether the route bills to the Claude subscription.
+func claudeGatewaySubscription(path string) bool {
+	_, sub := launch.ClaudeSettingsOrqRoute(path, os.Getenv)
+	return sub
+}
+
 // claudeGatewayWarning explains a route in force that the record does not
 // account for, or "" when the record and settings.json agree.
 func claudeGatewayWarning(path string) string {
 	if !claudeGatewayPresent(path) {
 		return ""
 	}
-	o, err := readClaudeGatewayOwnership(path)
+	o, err := launch.ReadClaudeGatewayOwnership(path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
 		return "settings.json routes through orq, but orq connect has no record of writing it; 'orq disconnect claude gateway' removes it"
@@ -337,13 +311,8 @@ func claudeGatewayKey(path string) string {
 		return token
 	}
 	headers, _ := env[launch.ClaudeHeadersEnv].(string)
-	for _, line := range strings.Split(headers, "\n") {
-		name, value, ok := strings.Cut(line, ":")
-		if ok && strings.EqualFold(strings.TrimSpace(name), launch.OrqAPIKeyHeader) {
-			return strings.TrimSpace(value)
-		}
-	}
-	return ""
+	key, _, _ := launch.SplitOrqKeyHeader(headers)
+	return key
 }
 
 // removeClaudeGateway restores every owned key that still holds what connect
@@ -353,10 +322,10 @@ func claudeGatewayKey(path string) string {
 // was itself an orq route, is stripped too, so disconnect never reports
 // success over a route still in force.
 func removeClaudeGateway(path string) (bool, error) {
-	o, err := readClaudeGatewayOwnership(path)
+	o, err := launch.ReadClaudeGatewayOwnership(path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
-		o = nil
+		o = &claudeGatewayOwnership{}
 	case err != nil:
 		return false, err
 	}
@@ -370,22 +339,20 @@ func removeClaudeGateway(path string) (bool, error) {
 	}
 	changed := false
 	if env != nil {
-		if o != nil {
-			for k, written := range o.Written {
-				if got, ok := env[k].(string); ok && got == written {
-					restoreClaudeEnvKey(env, k, o.Original[k])
-					changed = true
-				}
+		for k, written := range o.Written {
+			if got, ok := env[k].(string); ok && got == written {
+				restoreClaudeEnvKey(env, k, o.Original[k])
+				changed = true
 			}
 		}
 		if stripClaudeOrqRoute(env) {
 			changed = true
 		}
-		if o != nil && o.CreatedEnv && len(env) == 0 {
+		if o.CreatedEnv && len(env) == 0 {
 			delete(cfg, "env")
 		}
 		switch {
-		case o != nil && o.CreatedFile && len(cfg) == 0:
+		case o.CreatedFile && len(cfg) == 0:
 			if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 				return false, err
 			}
@@ -394,9 +361,6 @@ func removeClaudeGateway(path string) (bool, error) {
 				return false, err
 			}
 		}
-	}
-	if o == nil {
-		return changed, nil
 	}
 	if err := os.Remove(launch.ClaudeSettingsGatewayOwnershipPath(path)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return changed, err

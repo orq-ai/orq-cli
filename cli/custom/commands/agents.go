@@ -119,16 +119,13 @@ func agentRegistry() []agentSpec {
 			writeSubscriptionProvider: writeClaudeGatewaySubscription,
 			providerPresent:           claudeGatewayPresent,
 			providerWarning:           claudeGatewayWarning,
-			providerSubscription: func(path string) bool {
-				_, sub := launch.ClaudeSettingsOrqRoute(path, os.Getenv)
-				return sub
-			},
-			removeProvider:    removeClaudeGateway,
-			providerEmbedsKey: true,
-			providerKey:       claudeGatewayKey,
-			gatewayOptIn:      true,
-			otelConfig:        claudeSettingsPath(),
-			writeOtel:         writeClaudeNativeOtel,
+			providerSubscription:      claudeGatewaySubscription,
+			removeProvider:            removeClaudeGateway,
+			providerEmbedsKey:         true,
+			providerKey:               claudeGatewayKey,
+			gatewayOptIn:              true,
+			otelConfig:                claudeSettingsPath(),
+			writeOtel:                 writeClaudeNativeOtel,
 			otelPresent: func(path string) (bool, error) {
 				return claudeNativeOtelState(path, launch.OTLPEndpoint(launch.APIBaseFor(os.Getenv)))
 			},

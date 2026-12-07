@@ -2,6 +2,7 @@ package launch
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -73,13 +74,61 @@ func ClaudeEnvOrqRoute(env map[string]any, getenv func(string) string) (route, s
 // HeadersCarryOrqKey reports whether a newline-separated Claude custom-headers
 // value holds an x-orq-api-key entry.
 func HeadersCarryOrqKey(headers string) bool {
+	_, _, ok := SplitOrqKeyHeader(headers)
+	return ok
+}
+
+// SplitOrqKeyHeader parses a newline-separated Claude custom-headers value:
+// the x-orq-api-key value, the other non-blank lines, and whether the key was there.
+func SplitOrqKeyHeader(headers string) (key, rest string, ok bool) {
+	var lines []string
 	for _, line := range strings.Split(headers, "\n") {
-		name, _, ok := strings.Cut(line, ":")
-		if ok && strings.EqualFold(strings.TrimSpace(name), orqAPIKeyHeader) {
-			return true
+		name, value, _ := strings.Cut(line, ":")
+		switch {
+		case strings.TrimSpace(line) == "":
+		case strings.EqualFold(strings.TrimSpace(name), orqAPIKeyHeader):
+			key, ok = strings.TrimSpace(value), true
+		default:
+			lines = append(lines, line)
 		}
 	}
-	return false
+	return key, strings.Join(lines, "\n"), ok
+}
+
+// ClaudeGatewayOwnership is the record `orq connect claude gateway` keeps
+// beside settings.json.
+type ClaudeGatewayOwnership struct {
+	Version int `json:"version"`
+	// Original holds the JSON value a key had before connect first wrote it;
+	// JSON null means the key was absent. Only owned keys have an entry.
+	Original map[string]json.RawMessage `json:"original"`
+	// Written is the value connect last wrote for each owned key.
+	Written      map[string]string `json:"written"`
+	Subscription bool              `json:"subscription,omitempty"`
+	// CreatedFile and CreatedEnv record what connect brought into existence,
+	// so disconnect removes those too rather than leaving an empty shell.
+	CreatedFile bool `json:"created_file,omitempty"`
+	CreatedEnv  bool `json:"created_env,omitempty"`
+}
+
+// ReadClaudeGatewayOwnership reads the record beside the settings file at
+// settingsPath; a missing record is an os.ErrNotExist error.
+func ReadClaudeGatewayOwnership(settingsPath string) (*ClaudeGatewayOwnership, error) {
+	path := ClaudeSettingsGatewayOwnershipPath(settingsPath)
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var o ClaudeGatewayOwnership
+	if err := json.Unmarshal(raw, &o); err != nil || o.Version != 1 || o.Original == nil || o.Written == nil {
+		return nil, fmt.Errorf("%s: invalid gateway ownership file", path)
+	}
+	return &o, nil
+}
+
+func recordedBaseURL(settingsPath, base string) bool {
+	o, err := ReadClaudeGatewayOwnership(settingsPath)
+	return err == nil && o.Written["ANTHROPIC_BASE_URL"] == base
 }
 
 // persistentClaudeGateway reports an orq gateway route in Claude's
@@ -113,27 +162,10 @@ func ClaudeSettingsOrqRoute(path string, getenv func(string) string) (route, sub
 		return route, subscription
 	}
 	base, _ := cfg.Env["ANTHROPIC_BASE_URL"].(string)
-	if base == "" || base != recordedClaudeBaseURL(path) {
+	if base == "" || !recordedBaseURL(path, base) {
 		return false, false
 	}
-	headers, _ := cfg.Env[claudeHeadersEnv].(string)
-	return true, HeadersCarryOrqKey(headers)
-}
-
-// recordedClaudeBaseURL is the ANTHROPIC_BASE_URL the ownership record says
-// connect wrote, or "" without a readable record.
-func recordedClaudeBaseURL(settingsPath string) string {
-	raw, err := os.ReadFile(ClaudeSettingsGatewayOwnershipPath(settingsPath))
-	if err != nil {
-		return ""
-	}
-	var o struct {
-		Written map[string]string `json:"written"`
-	}
-	if json.Unmarshal(raw, &o) != nil {
-		return ""
-	}
-	return o.Written["ANTHROPIC_BASE_URL"]
+	return true, false
 }
 
 // ClaudeProviderSwitches are the env switches that move Claude off the
