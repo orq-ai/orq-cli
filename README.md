@@ -303,13 +303,18 @@ orq commands traces -o json                     # only the `orq traces` subtree
 orq --help -o json                              # the same index; `orq <cmd> --help -o json` gives that subtree
 ```
 
-The result has `global_flags`, the flags every command accepts, and `commands`.
-Each command has `path`, `use`, `args` (the usage line after the name), `short`,
-`aliases`, `group` (its help section), `runnable`, `deprecated`, and `flags`, its
-own flags (`name`, `shorthand`, `type`, `default`, `usage`).
-Every key is always present. Hidden commands are left out. Only an `-o` typed on
-the command line turns `--help` into the index; `ORQ_OUTPUT_FORMAT` and
-`orq default-format` leave help as text.
+The result has `global_flags`, the flags every command accepts (`-h/--help`
+among them), and `commands`. Each command has `path`, `use`, `args` (the usage
+line after the name), `short`, `aliases`, `group` (its help section), `runnable`,
+`deprecated`, and `flags`, its own flags (`name`, `shorthand`, `type`, `default`,
+`usage`). Every key is always present. Hidden commands are left out, and asking
+for one is a usage error. Flags are not marked required: generated commands list
+their required body fields in `orq <cmd> --help`.
+
+Only a machine format typed as `-o` turns `--help` into the index, and
+`orq -o json` with no command is the same as `orq --help -o json`.
+`ORQ_OUTPUT_FORMAT` and `orq default-format` leave help as text. `orq --version -o json`
+prints the same object as `orq version -o json`.
 
 ---
 

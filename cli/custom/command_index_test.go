@@ -47,15 +47,17 @@ func TestCommandIndexCoversGeneratedAndCustomCommands(t *testing.T) {
 	if f := indexFlag(spans.Flags, "limit"); f == nil || f.Type != "int64" {
 		t.Errorf("list-spans --limit = %+v, want an int64 flag", f)
 	}
-	if f := indexFlag(spans.Flags, "help"); f == nil || f.Shorthand != "h" {
-		t.Errorf("list-spans --help = %+v, want -h listed although the command never ran", f)
-	}
-	// The root's persistent flags are listed once, not on every entry.
-	if f := indexFlag(spans.Flags, "output-format"); f != nil {
-		t.Errorf("list-spans repeats the global --output-format: %+v", f)
+	// The root's persistent flags and -h/--help are listed once, not on every entry.
+	for _, name := range []string{"output-format", "help"} {
+		if f := indexFlag(spans.Flags, name); f != nil {
+			t.Errorf("list-spans repeats the global --%s: %+v", name, f)
+		}
 	}
 	if f := indexFlag(index.GlobalFlags, "output-format"); f == nil || f.Shorthand != "o" {
 		t.Errorf("global_flags --output-format = %+v, want -o", f)
+	}
+	if f := indexFlag(index.GlobalFlags, "help"); f == nil || f.Shorthand != "h" {
+		t.Errorf("global_flags --help = %+v, want -h", f)
 	}
 
 	// Hand-written in cli/custom.
@@ -168,6 +170,41 @@ func TestCommandIndexFromTheBinary(t *testing.T) {
 			}
 		})
 	}
+
+	for _, args := range [][]string{{"login", "--help", "-o", "json"}, {"help", "login", "-o", "json"}, {"commands", "login", "-o", "json"}} {
+		t.Run("orq "+strings.Join(args, " ")+" rejects the hidden command", func(t *testing.T) {
+			_, stderr, code := run(t, args...)
+			if code != 2 || !strings.Contains(stderr, "no command at") {
+				t.Errorf("exit %d, stderr %q", code, stderr)
+			}
+		})
+	}
+
+	// `orq traces conversation` has its own -o, which cobra parses instead of
+	// the root's.
+	t.Run("a command's own -o on --help prints its index", func(t *testing.T) {
+		got, stderr, code := run(t, "traces", "conversation", "--help", "-o", "json")
+		if code != 0 || len(got) != 1 || got[0].Path != "orq traces conversation" {
+			t.Errorf("exit %d, entries %v, stderr %q", code, pathsOf(got), stderr)
+		}
+	})
+
+	t.Run("--version -o json prints the orq version payload", func(t *testing.T) {
+		cmd := exec.Command(binPath, "--version", "-o", "json")
+		cmd.Env = append(os.Environ(), "HOME="+t.TempDir(), "ORQ_OUTPUT_FORMAT=")
+		out, err := cmd.Output()
+		var payload map[string]any
+		if err != nil || json.Unmarshal(out, &payload) != nil || payload["cli"] == nil || payload["api_version"] == nil {
+			t.Errorf("err %v, output %s", err, out)
+		}
+	})
+
+	t.Run("a bad -o on --version is a usage error", func(t *testing.T) {
+		_, stderr, code := run(t, "--version", "-o", "jsn")
+		if code != 2 || !strings.Contains(stderr, "jsn") || strings.Contains(stderr, "template") {
+			t.Errorf("exit %d, stderr %q", code, stderr)
+		}
+	})
 
 	t.Run("a bad -o on --help is a usage error", func(t *testing.T) {
 		_, stderr, code := run(t, "--help", "-o", "jsn")

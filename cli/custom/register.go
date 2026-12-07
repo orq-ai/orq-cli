@@ -192,26 +192,30 @@ func installUpdateNoticeHelp(root *cobra.Command) {
 
 // installHelpIndex makes `orq --help -o json` (and `orq help -o json`, and
 // the same for any subcommand) print the `orq commands` index for that subtree
-// instead of the text page. Only an -o typed on this command line counts: an
-// exported ORQ_OUTPUT_FORMAT or a saved default-format is a standing choice for
-// results, and must not turn every --help into JSON.
+// instead of the text page. Only a machine format typed as -o on this command
+// line counts, read from the command's own -o where it has one: an exported
+// ORQ_OUTPUT_FORMAT or a saved default-format is a standing choice for results,
+// and must not turn every --help into JSON.
 func installHelpIndex(root *cobra.Command) {
 	help := root.HelpFunc()
 	root.SetHelpFunc(func(cmd *cobra.Command, args []string) {
-		f := root.PersistentFlags().Lookup("output-format")
-		if f == nil || !f.Changed {
+		format, ok := commands.TypedMachineFormat(cmd)
+		if !ok {
 			help(cmd, args)
 			return
 		}
-		restore, err := bartolocli.SetOutputFormat(f.Value.String())
-		if err == nil {
+		restore, err := bartolocli.SetOutputFormat(format)
+		if err != nil {
+			err = bartolocli.NewUsageError(err)
+		} else {
 			defer restore()
 			err = commands.WriteIndex(cmd, cmd)
 		}
 		if err != nil {
 			fmt.Fprintf(bartolocli.Stderr, "Error: %v\n", err)
-			// Cobra's help path has no error return, so a bad -o exits here.
-			os.Exit(bartolocli.ExitCodeFor(bartolocli.NewUsageError(err)))
+			// Cobra's help path has no error return, so a bad -o or a hidden
+			// command exits here.
+			os.Exit(bartolocli.ExitCodeFor(err))
 		}
 	})
 }

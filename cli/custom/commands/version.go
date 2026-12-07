@@ -2,6 +2,7 @@ package commands
 
 import (
 	"fmt"
+	"os"
 
 	bartolocli "github.com/orq-ai/bartolo/cli"
 	"github.com/spf13/cobra"
@@ -12,11 +13,10 @@ import (
 // that was not produced by the release pipeline.
 var apiVersion = "unknown"
 
-// apiVersionAnnotation passes the value to the cobra version template as
-// template DATA. Concatenated into the template string it would be parsed, and
-// .bartolo.json comes from another repo's workflow: a stray "{{" would panic
-// template.Must on every `orq --version`.
-const apiVersionAnnotation = "orqApiVersionLine"
+// versionFlagFunc is the template func behind `orq --version`. The text is
+// built in Go, never concatenated into the template: the API version comes from
+// another repo's workflow, and a stray "{{" would panic template.Must.
+const versionFlagFunc = "orqVersionFlag"
 
 // SetAPIVersion is called once from custom.Run, before any command runs, and
 // installs the `orq --version` template alongside the value so the flag and the
@@ -25,12 +25,35 @@ func SetAPIVersion(root *cobra.Command, v string) {
 	if v != "" {
 		apiVersion = v
 	}
-	if root.Annotations == nil {
-		root.Annotations = map[string]string{}
+	cobra.AddTemplateFunc(versionFlagFunc, renderVersionFlag)
+	root.SetVersionTemplate("{{" + versionFlagFunc + " .}}")
+}
+
+// renderVersionFlag renders `orq --version`: the version sentence, or with a machine
+// format typed as -o, the same payload as `orq version -o json`.
+func renderVersionFlag(cmd *cobra.Command) (string, error) {
+	format, ok := TypedMachineFormat(cmd)
+	if !ok {
+		return fmt.Sprintf("%s version %s\n%s\n", cmd.Name(), cmd.Version, APIVersionLine()), nil
 	}
-	root.Annotations[apiVersionAnnotation] = APIVersionLine()
-	root.SetVersionTemplate(
-		"{{.Name}} version {{.Version}}\n{{index .Annotations \"" + apiVersionAnnotation + "\"}}\n")
+	restore, err := bartolocli.SetOutputFormat(format)
+	if err != nil {
+		// Returned, cobra would print it twice inside a template trace, so a
+		// bad -o exits here, as it does on the --help path.
+		fmt.Fprintf(bartolocli.Stderr, "Error: %v\n", err)
+		os.Exit(bartolocli.ExitCodeFor(bartolocli.NewUsageError(err)))
+	}
+	defer restore()
+	return "", emit(versionPayload(cmd))
+}
+
+func versionPayload(cmd *cobra.Command) map[string]any {
+	installMethod, _ := detectInstallMethod()
+	return map[string]any{
+		"cli":            currentVersion(cmd),
+		"api_version":    apiVersion,
+		"install_method": string(installMethod),
+	}
 }
 
 // APIVersionLine is the single rendering of which orq API this build speaks,
@@ -49,17 +72,12 @@ func NewVersionCommand() *cobra.Command {
 		Short: "Show the CLI version and the orq API version it was built against",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			cli := currentVersion(cmd)
-			installMethod, _ := detectInstallMethod()
 			if !wantsHumanView(cmd) {
-				return emit(map[string]any{
-					"cli":            cli,
-					"api_version":    apiVersion,
-					"install_method": string(installMethod),
-				})
+				return emit(versionPayload(cmd))
 			}
+			installMethod, _ := detectInstallMethod()
 			fmt.Fprintf(bartolocli.Stdout, "%s version %s\n%s\ninstalled via %s\n",
-				cmd.Root().Name(), cli, APIVersionLine(), installMethod)
+				cmd.Root().Name(), currentVersion(cmd), APIVersionLine(), installMethod)
 			return nil
 		},
 	}
