@@ -12741,6 +12741,848 @@ func OpenapiUpdateTool(paramToolId string, params *viper.Viper, body string) (*g
 	return resp, decoded, nil
 }
 
+// OpenapiInsightRunCancel Cancel an insight run (beta)
+func OpenapiInsightRunCancel(paramInsightId string, paramRunId string, params *viper.Viper, body string) (*gentleman.Response, map[string]interface{}, error) {
+	handlerPath := "insights cancel-run insight-id run-id"
+	server := bartolocli.ResolveServer()
+
+	url := server + "/v2/traces/insights/{insight_id}/runs/{run_id}:cancel"
+	if paramInsightId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter insight_id cannot be empty"))
+	}
+	if paramRunId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter run_id cannot be empty"))
+	}
+
+	url = strings.Replace(url, "{insight_id}", neturl.PathEscape(paramInsightId), 1)
+	url = strings.Replace(url, "{run_id}", neturl.PathEscape(paramRunId), 1)
+
+	req := bartolocli.Client.Post().URL(url)
+
+	if body != "" {
+		req = req.AddHeader("Content-Type", "application/json").BodyString(body)
+	}
+
+	bartolocli.HandleBefore(handlerPath, params, req)
+
+	resp, err := req.Do()
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "request failed")
+	}
+
+	var decoded map[string]interface{}
+
+	if resp.StatusCode < 400 {
+		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
+		}
+	} else {
+		return nil, nil, bartolocli.ResponseError(resp)
+	}
+
+	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
+	if after != nil {
+		replaced, ok := after.(map[string]interface{})
+		if !ok {
+			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
+		}
+		decoded = replaced
+	}
+
+	return resp, decoded, nil
+}
+
+// OpenapiInsightCreate Create an insight (beta)
+func OpenapiInsightCreate(params *viper.Viper, body string) (*gentleman.Response, map[string]interface{}, error) {
+	handlerPath := "insights create"
+	server := bartolocli.ResolveServer()
+
+	url := server + "/v2/traces/insights"
+
+	req := bartolocli.Client.Post().URL(url)
+
+	if body != "" {
+		req = req.AddHeader("Content-Type", "application/json").BodyString(body)
+	}
+
+	bartolocli.HandleBefore(handlerPath, params, req)
+
+	resp, err := req.Do()
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "request failed")
+	}
+
+	var decoded map[string]interface{}
+
+	if resp.StatusCode < 400 {
+		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
+		}
+	} else {
+		return nil, nil, bartolocli.ResponseError(resp)
+	}
+
+	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
+	if after != nil {
+		replaced, ok := after.(map[string]interface{})
+		if !ok {
+			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
+		}
+		decoded = replaced
+	}
+
+	return resp, decoded, nil
+}
+
+// OpenapiInsightDelete Delete an insight (beta)
+func OpenapiInsightDelete(paramInsightId string, params *viper.Viper) (*gentleman.Response, map[string]interface{}, error) {
+	handlerPath := "insights delete insight-id"
+	server := bartolocli.ResolveServer()
+
+	url := server + "/v2/traces/insights/{insight_id}"
+	if paramInsightId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter insight_id cannot be empty"))
+	}
+
+	url = strings.Replace(url, "{insight_id}", neturl.PathEscape(paramInsightId), 1)
+
+	req := bartolocli.Client.Delete().URL(url)
+
+	bartolocli.HandleBefore(handlerPath, params, req)
+
+	resp, err := req.Do()
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "request failed")
+	}
+
+	var decoded map[string]interface{}
+
+	if resp.StatusCode < 400 {
+		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
+		}
+	} else {
+		return nil, nil, bartolocli.ResponseError(resp)
+	}
+
+	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
+	if after != nil {
+		replaced, ok := after.(map[string]interface{})
+		if !ok {
+			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
+		}
+		decoded = replaced
+	}
+
+	return resp, decoded, nil
+}
+
+// OpenapiInsightRunDelete Delete an insight run (beta)
+func OpenapiInsightRunDelete(paramInsightId string, paramRunId string, params *viper.Viper) (*gentleman.Response, map[string]interface{}, error) {
+	handlerPath := "insights delete-run insight-id run-id"
+	server := bartolocli.ResolveServer()
+
+	url := server + "/v2/traces/insights/{insight_id}/runs/{run_id}"
+	if paramInsightId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter insight_id cannot be empty"))
+	}
+	if paramRunId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter run_id cannot be empty"))
+	}
+
+	url = strings.Replace(url, "{insight_id}", neturl.PathEscape(paramInsightId), 1)
+	url = strings.Replace(url, "{run_id}", neturl.PathEscape(paramRunId), 1)
+
+	req := bartolocli.Client.Delete().URL(url)
+
+	bartolocli.HandleBefore(handlerPath, params, req)
+
+	resp, err := req.Do()
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "request failed")
+	}
+
+	var decoded map[string]interface{}
+
+	if resp.StatusCode < 400 {
+		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
+		}
+	} else {
+		return nil, nil, bartolocli.ResponseError(resp)
+	}
+
+	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
+	if after != nil {
+		replaced, ok := after.(map[string]interface{})
+		if !ok {
+			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
+		}
+		decoded = replaced
+	}
+
+	return resp, decoded, nil
+}
+
+// OpenapiInsightGet Retrieve an insight (beta)
+func OpenapiInsightGet(paramInsightId string, params *viper.Viper) (*gentleman.Response, map[string]interface{}, error) {
+	handlerPath := "insights get insight-id"
+	server := bartolocli.ResolveServer()
+
+	url := server + "/v2/traces/insights/{insight_id}"
+	if paramInsightId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter insight_id cannot be empty"))
+	}
+
+	url = strings.Replace(url, "{insight_id}", neturl.PathEscape(paramInsightId), 1)
+
+	req := bartolocli.Client.Get().URL(url)
+
+	bartolocli.HandleBefore(handlerPath, params, req)
+
+	resp, err := req.Do()
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "request failed")
+	}
+
+	var decoded map[string]interface{}
+
+	if resp.StatusCode < 400 {
+		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
+		}
+	} else {
+		return nil, nil, bartolocli.ResponseError(resp)
+	}
+
+	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
+	if after != nil {
+		replaced, ok := after.(map[string]interface{})
+		if !ok {
+			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
+		}
+		decoded = replaced
+	}
+
+	return resp, decoded, nil
+}
+
+// OpenapiInsightClusterGet Retrieve an insight run cluster (beta)
+func OpenapiInsightClusterGet(paramInsightId string, paramRunId string, paramClusterId string, params *viper.Viper) (*gentleman.Response, map[string]interface{}, error) {
+	handlerPath := "insights get-cluster insight-id run-id cluster-id"
+	server := bartolocli.ResolveServer()
+
+	url := server + "/v2/traces/insights/{insight_id}/runs/{run_id}/clusters/{cluster_id}"
+	if paramInsightId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter insight_id cannot be empty"))
+	}
+	if paramRunId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter run_id cannot be empty"))
+	}
+	if paramClusterId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter cluster_id cannot be empty"))
+	}
+
+	url = strings.Replace(url, "{insight_id}", neturl.PathEscape(paramInsightId), 1)
+	url = strings.Replace(url, "{run_id}", neturl.PathEscape(paramRunId), 1)
+	url = strings.Replace(url, "{cluster_id}", neturl.PathEscape(paramClusterId), 1)
+
+	req := bartolocli.Client.Get().URL(url)
+
+	bartolocli.HandleBefore(handlerPath, params, req)
+
+	resp, err := req.Do()
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "request failed")
+	}
+
+	var decoded map[string]interface{}
+
+	if resp.StatusCode < 400 {
+		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
+		}
+	} else {
+		return nil, nil, bartolocli.ResponseError(resp)
+	}
+
+	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
+	if after != nil {
+		replaced, ok := after.(map[string]interface{})
+		if !ok {
+			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
+		}
+		decoded = replaced
+	}
+
+	return resp, decoded, nil
+}
+
+// OpenapiInsightRunGet Retrieve an insight run (beta)
+func OpenapiInsightRunGet(paramInsightId string, paramRunId string, params *viper.Viper) (*gentleman.Response, map[string]interface{}, error) {
+	handlerPath := "insights get-run insight-id run-id"
+	server := bartolocli.ResolveServer()
+
+	url := server + "/v2/traces/insights/{insight_id}/runs/{run_id}"
+	if paramInsightId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter insight_id cannot be empty"))
+	}
+	if paramRunId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter run_id cannot be empty"))
+	}
+
+	url = strings.Replace(url, "{insight_id}", neturl.PathEscape(paramInsightId), 1)
+	url = strings.Replace(url, "{run_id}", neturl.PathEscape(paramRunId), 1)
+
+	req := bartolocli.Client.Get().URL(url)
+
+	bartolocli.HandleBefore(handlerPath, params, req)
+
+	resp, err := req.Do()
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "request failed")
+	}
+
+	var decoded map[string]interface{}
+
+	if resp.StatusCode < 400 {
+		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
+		}
+	} else {
+		return nil, nil, bartolocli.ResponseError(resp)
+	}
+
+	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
+	if after != nil {
+		replaced, ok := after.(map[string]interface{})
+		if !ok {
+			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
+		}
+		decoded = replaced
+	}
+
+	return resp, decoded, nil
+}
+
+// OpenapiInsightRunArtifactsGet Retrieve insight run artifacts (beta)
+func OpenapiInsightRunArtifactsGet(paramInsightId string, paramRunId string, params *viper.Viper) (*gentleman.Response, map[string]interface{}, error) {
+	handlerPath := "insights get-run-artifacts insight-id run-id"
+	server := bartolocli.ResolveServer()
+
+	url := server + "/v2/traces/insights/{insight_id}/runs/{run_id}/artifacts"
+	if paramInsightId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter insight_id cannot be empty"))
+	}
+	if paramRunId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter run_id cannot be empty"))
+	}
+
+	url = strings.Replace(url, "{insight_id}", neturl.PathEscape(paramInsightId), 1)
+	url = strings.Replace(url, "{run_id}", neturl.PathEscape(paramRunId), 1)
+
+	req := bartolocli.Client.Get().URL(url)
+
+	bartolocli.HandleBefore(handlerPath, params, req)
+
+	resp, err := req.Do()
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "request failed")
+	}
+
+	var decoded map[string]interface{}
+
+	if resp.StatusCode < 400 {
+		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
+		}
+	} else {
+		return nil, nil, bartolocli.ResponseError(resp)
+	}
+
+	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
+	if after != nil {
+		replaced, ok := after.(map[string]interface{})
+		if !ok {
+			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
+		}
+		decoded = replaced
+	}
+
+	return resp, decoded, nil
+}
+
+// OpenapiInsightList List insights (beta)
+func OpenapiInsightList(params *viper.Viper) (*gentleman.Response, map[string]interface{}, error) {
+	handlerPath := "insights list"
+	server := bartolocli.ResolveServer()
+
+	url := server + "/v2/traces/insights"
+
+	req := bartolocli.Client.Get().URL(url)
+
+	paramLimit := params.GetInt64("limit")
+	if bartolocli.FlagPassed(params, "limit") || paramLimit != 0 {
+		req = req.AddQuery("limit", fmt.Sprintf("%v", paramLimit))
+	}
+	paramStartingAfter := params.GetString("starting-after")
+	if bartolocli.FlagPassed(params, "starting-after") || paramStartingAfter != "" {
+		req = req.AddQuery("starting_after", fmt.Sprintf("%v", paramStartingAfter))
+	}
+	paramEndingBefore := params.GetString("ending-before")
+	if bartolocli.FlagPassed(params, "ending-before") || paramEndingBefore != "" {
+		req = req.AddQuery("ending_before", fmt.Sprintf("%v", paramEndingBefore))
+	}
+	paramQuery := params.GetString("query")
+	if bartolocli.FlagPassed(params, "query") || paramQuery != "" {
+		req = req.AddQuery("query", fmt.Sprintf("%v", paramQuery))
+	}
+
+	bartolocli.HandleBefore(handlerPath, params, req)
+
+	resp, err := req.Do()
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "request failed")
+	}
+
+	var decoded map[string]interface{}
+
+	if resp.StatusCode < 400 {
+		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
+		}
+	} else {
+		return nil, nil, bartolocli.ResponseError(resp)
+	}
+
+	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
+	if after != nil {
+		replaced, ok := after.(map[string]interface{})
+		if !ok {
+			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
+		}
+		decoded = replaced
+	}
+
+	return resp, decoded, nil
+}
+
+// OpenapiInsightClusterConversationList List conversations in a cluster (beta)
+func OpenapiInsightClusterConversationList(paramInsightId string, paramRunId string, paramClusterId string, params *viper.Viper) (*gentleman.Response, map[string]interface{}, error) {
+	handlerPath := "insights list-cluster-conversations insight-id run-id cluster-id"
+	server := bartolocli.ResolveServer()
+
+	url := server + "/v2/traces/insights/{insight_id}/runs/{run_id}/clusters/{cluster_id}/conversations"
+	if paramInsightId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter insight_id cannot be empty"))
+	}
+	if paramRunId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter run_id cannot be empty"))
+	}
+	if paramClusterId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter cluster_id cannot be empty"))
+	}
+
+	url = strings.Replace(url, "{insight_id}", neturl.PathEscape(paramInsightId), 1)
+	url = strings.Replace(url, "{run_id}", neturl.PathEscape(paramRunId), 1)
+	url = strings.Replace(url, "{cluster_id}", neturl.PathEscape(paramClusterId), 1)
+
+	req := bartolocli.Client.Get().URL(url)
+
+	paramLimit := params.GetInt64("limit")
+	if bartolocli.FlagPassed(params, "limit") || paramLimit != 0 {
+		req = req.AddQuery("limit", fmt.Sprintf("%v", paramLimit))
+	}
+	paramStartingAfter := params.GetString("starting-after")
+	if bartolocli.FlagPassed(params, "starting-after") || paramStartingAfter != "" {
+		req = req.AddQuery("starting_after", fmt.Sprintf("%v", paramStartingAfter))
+	}
+	paramEndingBefore := params.GetString("ending-before")
+	if bartolocli.FlagPassed(params, "ending-before") || paramEndingBefore != "" {
+		req = req.AddQuery("ending_before", fmt.Sprintf("%v", paramEndingBefore))
+	}
+
+	bartolocli.HandleBefore(handlerPath, params, req)
+
+	resp, err := req.Do()
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "request failed")
+	}
+
+	var decoded map[string]interface{}
+
+	if resp.StatusCode < 400 {
+		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
+		}
+	} else {
+		return nil, nil, bartolocli.ResponseError(resp)
+	}
+
+	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
+	if after != nil {
+		replaced, ok := after.(map[string]interface{})
+		if !ok {
+			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
+		}
+		decoded = replaced
+	}
+
+	return resp, decoded, nil
+}
+
+// OpenapiInsightClusterList List insight run clusters (beta)
+func OpenapiInsightClusterList(paramInsightId string, paramRunId string, params *viper.Viper) (*gentleman.Response, map[string]interface{}, error) {
+	handlerPath := "insights list-clusters insight-id run-id"
+	server := bartolocli.ResolveServer()
+
+	url := server + "/v2/traces/insights/{insight_id}/runs/{run_id}/clusters"
+	if paramInsightId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter insight_id cannot be empty"))
+	}
+	if paramRunId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter run_id cannot be empty"))
+	}
+
+	url = strings.Replace(url, "{insight_id}", neturl.PathEscape(paramInsightId), 1)
+	url = strings.Replace(url, "{run_id}", neturl.PathEscape(paramRunId), 1)
+
+	req := bartolocli.Client.Get().URL(url)
+
+	paramDimension := params.GetString("dimension")
+	if bartolocli.FlagPassed(params, "dimension") || paramDimension != "" {
+		{
+			normalized, err := bartolocli.NormalizeParam("--dimension", paramDimension, "", []string{"INSIGHT_DIMENSION_INTENT", "INSIGHT_DIMENSION_SENTIMENT_POSITIVE", "INSIGHT_DIMENSION_SENTIMENT_NEGATIVE", "INSIGHT_DIMENSION_SENTIMENT_NEUTRAL", "INSIGHT_DIMENSION_FAILURE"})
+			if err != nil {
+				return nil, nil, err
+			}
+			paramDimension = normalized
+		}
+		req = req.AddQuery("dimension", fmt.Sprintf("%v", paramDimension))
+	}
+	paramLevel := params.GetString("level")
+	if bartolocli.FlagPassed(params, "level") || paramLevel != "" {
+		{
+			normalized, err := bartolocli.NormalizeParam("--level", paramLevel, "", []string{"INSIGHT_CLUSTER_LEVEL_BASE", "INSIGHT_CLUSTER_LEVEL_META"})
+			if err != nil {
+				return nil, nil, err
+			}
+			paramLevel = normalized
+		}
+		req = req.AddQuery("level", fmt.Sprintf("%v", paramLevel))
+	}
+	paramLimit := params.GetInt64("limit")
+	if bartolocli.FlagPassed(params, "limit") || paramLimit != 0 {
+		req = req.AddQuery("limit", fmt.Sprintf("%v", paramLimit))
+	}
+	paramStartingAfter := params.GetString("starting-after")
+	if bartolocli.FlagPassed(params, "starting-after") || paramStartingAfter != "" {
+		req = req.AddQuery("starting_after", fmt.Sprintf("%v", paramStartingAfter))
+	}
+	paramEndingBefore := params.GetString("ending-before")
+	if bartolocli.FlagPassed(params, "ending-before") || paramEndingBefore != "" {
+		req = req.AddQuery("ending_before", fmt.Sprintf("%v", paramEndingBefore))
+	}
+
+	bartolocli.HandleBefore(handlerPath, params, req)
+
+	resp, err := req.Do()
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "request failed")
+	}
+
+	var decoded map[string]interface{}
+
+	if resp.StatusCode < 400 {
+		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
+		}
+	} else {
+		return nil, nil, bartolocli.ResponseError(resp)
+	}
+
+	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
+	if after != nil {
+		replaced, ok := after.(map[string]interface{})
+		if !ok {
+			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
+		}
+		decoded = replaced
+	}
+
+	return resp, decoded, nil
+}
+
+// OpenapiInsightRunList List insight runs (beta)
+func OpenapiInsightRunList(paramInsightId string, params *viper.Viper) (*gentleman.Response, map[string]interface{}, error) {
+	handlerPath := "insights list-runs insight-id"
+	server := bartolocli.ResolveServer()
+
+	url := server + "/v2/traces/insights/{insight_id}/runs"
+	if paramInsightId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter insight_id cannot be empty"))
+	}
+
+	url = strings.Replace(url, "{insight_id}", neturl.PathEscape(paramInsightId), 1)
+
+	req := bartolocli.Client.Get().URL(url)
+
+	paramStatus := params.GetString("status")
+	if bartolocli.FlagPassed(params, "status") || paramStatus != "" {
+		{
+			normalized, err := bartolocli.NormalizeParam("--status", paramStatus, "", []string{"INSIGHT_RUN_STATUS_QUEUED", "INSIGHT_RUN_STATUS_RUNNING", "INSIGHT_RUN_STATUS_COMPLETED", "INSIGHT_RUN_STATUS_FAILED", "INSIGHT_RUN_STATUS_CANCELED"})
+			if err != nil {
+				return nil, nil, err
+			}
+			paramStatus = normalized
+		}
+		req = req.AddQuery("status", fmt.Sprintf("%v", paramStatus))
+	}
+	paramLimit := params.GetInt64("limit")
+	if bartolocli.FlagPassed(params, "limit") || paramLimit != 0 {
+		req = req.AddQuery("limit", fmt.Sprintf("%v", paramLimit))
+	}
+	paramStartingAfter := params.GetString("starting-after")
+	if bartolocli.FlagPassed(params, "starting-after") || paramStartingAfter != "" {
+		req = req.AddQuery("starting_after", fmt.Sprintf("%v", paramStartingAfter))
+	}
+	paramEndingBefore := params.GetString("ending-before")
+	if bartolocli.FlagPassed(params, "ending-before") || paramEndingBefore != "" {
+		req = req.AddQuery("ending_before", fmt.Sprintf("%v", paramEndingBefore))
+	}
+	paramQuery := params.GetString("query")
+	if bartolocli.FlagPassed(params, "query") || paramQuery != "" {
+		req = req.AddQuery("query", fmt.Sprintf("%v", paramQuery))
+	}
+
+	bartolocli.HandleBefore(handlerPath, params, req)
+
+	resp, err := req.Do()
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "request failed")
+	}
+
+	var decoded map[string]interface{}
+
+	if resp.StatusCode < 400 {
+		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
+		}
+	} else {
+		return nil, nil, bartolocli.ResponseError(resp)
+	}
+
+	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
+	if after != nil {
+		replaced, ok := after.(map[string]interface{})
+		if !ok {
+			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
+		}
+		decoded = replaced
+	}
+
+	return resp, decoded, nil
+}
+
+// OpenapiInsightCandidatesPreview Preview insight candidate traces (beta)
+func OpenapiInsightCandidatesPreview(params *viper.Viper, body string) (*gentleman.Response, map[string]interface{}, error) {
+	handlerPath := "insights preview-candidates"
+	server := bartolocli.ResolveServer()
+
+	url := server + "/v2/traces/insights:previewCandidates"
+
+	req := bartolocli.Client.Post().URL(url)
+
+	if body != "" {
+		req = req.AddHeader("Content-Type", "application/json").BodyString(body)
+	}
+
+	bartolocli.HandleBefore(handlerPath, params, req)
+
+	resp, err := req.Do()
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "request failed")
+	}
+
+	var decoded map[string]interface{}
+
+	if resp.StatusCode < 400 {
+		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
+		}
+	} else {
+		return nil, nil, bartolocli.ResponseError(resp)
+	}
+
+	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
+	if after != nil {
+		replaced, ok := after.(map[string]interface{})
+		if !ok {
+			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
+		}
+		decoded = replaced
+	}
+
+	return resp, decoded, nil
+}
+
+// OpenapiInsightRunReEvaluate Re-evaluate an insight run (beta)
+func OpenapiInsightRunReEvaluate(paramInsightId string, paramRunId string, params *viper.Viper, body string) (*gentleman.Response, map[string]interface{}, error) {
+	handlerPath := "insights re-evaluate-run insight-id run-id"
+	server := bartolocli.ResolveServer()
+
+	url := server + "/v2/traces/insights/{insight_id}/runs/{run_id}:reEvaluate"
+	if paramInsightId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter insight_id cannot be empty"))
+	}
+	if paramRunId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter run_id cannot be empty"))
+	}
+
+	url = strings.Replace(url, "{insight_id}", neturl.PathEscape(paramInsightId), 1)
+	url = strings.Replace(url, "{run_id}", neturl.PathEscape(paramRunId), 1)
+
+	req := bartolocli.Client.Post().URL(url)
+
+	if body != "" {
+		req = req.AddHeader("Content-Type", "application/json").BodyString(body)
+	}
+
+	bartolocli.HandleBefore(handlerPath, params, req)
+
+	resp, err := req.Do()
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "request failed")
+	}
+
+	var decoded map[string]interface{}
+
+	if resp.StatusCode < 400 {
+		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
+		}
+	} else {
+		return nil, nil, bartolocli.ResponseError(resp)
+	}
+
+	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
+	if after != nil {
+		replaced, ok := after.(map[string]interface{})
+		if !ok {
+			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
+		}
+		decoded = replaced
+	}
+
+	return resp, decoded, nil
+}
+
+// OpenapiInsightRunCreate Start an insight run (beta)
+func OpenapiInsightRunCreate(paramInsightId string, params *viper.Viper, body string) (*gentleman.Response, map[string]interface{}, error) {
+	handlerPath := "insights run insight-id"
+	server := bartolocli.ResolveServer()
+
+	url := server + "/v2/traces/insights/{insight_id}/runs"
+	if paramInsightId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter insight_id cannot be empty"))
+	}
+
+	url = strings.Replace(url, "{insight_id}", neturl.PathEscape(paramInsightId), 1)
+
+	req := bartolocli.Client.Post().URL(url)
+
+	if body != "" {
+		req = req.AddHeader("Content-Type", "application/json").BodyString(body)
+	}
+
+	bartolocli.HandleBefore(handlerPath, params, req)
+
+	resp, err := req.Do()
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "request failed")
+	}
+
+	var decoded map[string]interface{}
+
+	if resp.StatusCode < 400 {
+		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
+		}
+	} else {
+		return nil, nil, bartolocli.ResponseError(resp)
+	}
+
+	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
+	if after != nil {
+		replaced, ok := after.(map[string]interface{})
+		if !ok {
+			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
+		}
+		decoded = replaced
+	}
+
+	return resp, decoded, nil
+}
+
+// OpenapiInsightUpdate Update an insight (beta)
+func OpenapiInsightUpdate(paramInsightId string, params *viper.Viper, body string) (*gentleman.Response, map[string]interface{}, error) {
+	handlerPath := "insights update insight-id"
+	server := bartolocli.ResolveServer()
+
+	url := server + "/v2/traces/insights/{insight_id}"
+	if paramInsightId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter insight_id cannot be empty"))
+	}
+
+	url = strings.Replace(url, "{insight_id}", neturl.PathEscape(paramInsightId), 1)
+
+	req := bartolocli.Client.Patch().URL(url)
+
+	paramUpdateMask := params.GetString("update-mask")
+	if bartolocli.FlagPassed(params, "update-mask") || paramUpdateMask != "" {
+		{
+			normalized, err := bartolocli.NormalizeParam("--update-mask", paramUpdateMask, "field-mask", []string{})
+			if err != nil {
+				return nil, nil, err
+			}
+			paramUpdateMask = normalized
+		}
+		req = req.AddQuery("update_mask", fmt.Sprintf("%v", paramUpdateMask))
+	}
+
+	if body != "" {
+		req = req.AddHeader("Content-Type", "application/json").BodyString(body)
+	}
+
+	bartolocli.HandleBefore(handlerPath, params, req)
+
+	resp, err := req.Do()
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "request failed")
+	}
+
+	var decoded map[string]interface{}
+
+	if resp.StatusCode < 400 {
+		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
+		}
+	} else {
+		return nil, nil, bartolocli.ResponseError(resp)
+	}
+
+	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
+	if after != nil {
+		replaced, ok := after.(map[string]interface{})
+		if !ok {
+			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
+		}
+		decoded = replaced
+	}
+
+	return resp, decoded, nil
+}
+
 // OpenapiTracesAggregate Aggregate traces
 func OpenapiTracesAggregate(params *viper.Viper, body string) (*gentleman.Response, map[string]interface{}, error) {
 	handlerPath := "traces aggregate"

@@ -13,6 +13,7 @@ import (
 // trace, with the key in lowercase.
 const (
 	threadIDHeader       = "X-ORQ-THREAD-ID"
+	gitRemoteHeader      = "x-git-remote"
 	metadataHeaderPrefix = "X-ORQ-METADATA-"
 
 	claudeHeadersEnv = "ANTHROPIC_CUSTOM_HEADERS"

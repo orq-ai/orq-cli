@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -91,7 +92,7 @@ func TestCodexResolve(t *testing.T) {
 	if plan.Cleanup != nil {
 		defer plan.Cleanup()
 	}
-	if plan.Env["ORQ_API_KEY"] != "orq-key" || plan.Env["ORQ_SERVER"] != "https://my.orq.ai" || len(plan.Env) != 2 {
+	if plan.Env["ORQ_API_KEY"] != "orq-key" || plan.Env["ORQ_SERVER"] != "https://my.orq.ai" || plan.Env["ORQ_TRACE_DISABLED"] != "1" || len(plan.Env) != 4 {
 		t.Fatalf("env: %v", plan.Env)
 	}
 	joined := strings.Join(plan.PreArgs, " ")
@@ -161,5 +162,131 @@ func TestCodexResolveSubscription(t *testing.T) {
 	ctx = codexCtx(nil, GatewayFlags{Subscription: true, Model: "anthropic/claude-sonnet-5"}, okProbe)
 	if _, err := resolveCodex(ctx); err == nil || !strings.Contains(err.Error(), "openai/") {
 		t.Fatalf("non-OpenAI model under --subscription: err = %v", err)
+	}
+}
+
+const codexTraceListJSON = `{"installed":[{"pluginId":"orq-trace-codex@orq-marketplace","enabled":true}],"available":[]}`
+
+func codexTraceProbe(version, pluginList string) func(string, ...string) (string, error) {
+	return func(_ string, args ...string) (string, error) {
+		switch strings.Join(args, " ") {
+		case "--version":
+			return version + "\n", nil
+		case "plugin list --json":
+			return pluginList, nil
+		}
+		return okProbe("", args...)
+	}
+}
+
+func codexHomeWith(t *testing.T, config string) map[string]string {
+	t.Helper()
+	home := t.TempDir()
+	if config != "" {
+		if err := os.WriteFile(filepath.Join(home, "config.toml"), []byte(config), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return map[string]string{"CODEX_HOME": home}
+}
+
+func resolveCodexTraced(t *testing.T, ctx *AgentContext) *LaunchPlan {
+	t.Helper()
+	plan, err := resolveCodex(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.Cleanup != nil {
+		t.Cleanup(plan.Cleanup)
+	}
+	return plan
+}
+
+func TestCodexLaunchPassesOTLPEndpoint(t *testing.T) {
+	probe := codexTraceProbe("codex-cli 0.173.0", codexTraceListJSON)
+	plan := resolveCodexTraced(t, codexCtx(codexHomeWith(t, ""), GatewayFlags{Trace: true, Model: "openai/gpt-5.4"}, probe))
+	if got, want := plan.Env["ORQ_OTLP_ENDPOINT"], OTLPEndpoint(DefaultGatewayAPIBaseURL); got == "" || got != want {
+		t.Fatalf("ORQ_OTLP_ENDPOINT = %q, want %q", got, want)
+	}
+	if _, disabled := plan.Env["ORQ_TRACE_DISABLED"]; disabled {
+		t.Fatal("capture on must not disable the plugin")
+	}
+
+	plan = resolveCodexTraced(t, codexCtx(codexHomeWith(t, ""), GatewayFlags{Model: "openai/gpt-5.4"}, probe))
+	if plan.Env["ORQ_TRACE_DISABLED"] != "1" {
+		t.Fatalf("capture off should set ORQ_TRACE_DISABLED, env: %v", plan.Env)
+	}
+	if len(plan.Warnings) != 0 {
+		t.Fatalf("capture off should show no plugin warnings, got %v", plan.Warnings)
+	}
+}
+
+func TestCodexLaunchSetsActiveProfile(t *testing.T) {
+	probe := codexTraceProbe("codex-cli 0.173.0", codexTraceListJSON)
+	plan := resolveCodexTraced(t, codexCtx(codexHomeWith(t, ""), GatewayFlags{Trace: true, Model: "openai/gpt-5.4"}, probe))
+	if _, set := plan.Env["ORQ_ACTIVE_PROFILE"]; set {
+		t.Fatalf("no profile: ORQ_ACTIVE_PROFILE = %q, want unset", plan.Env["ORQ_ACTIVE_PROFILE"])
+	}
+	ctx := codexCtx(codexHomeWith(t, ""), GatewayFlags{Trace: true, Model: "openai/gpt-5.4"}, probe)
+	ctx.Creds.Profile = "work"
+	plan = resolveCodexTraced(t, ctx)
+	if plan.Env["ORQ_ACTIVE_PROFILE"] != "work" {
+		t.Fatalf("ORQ_ACTIVE_PROFILE = %q, want work", plan.Env["ORQ_ACTIVE_PROFILE"])
+	}
+}
+
+func TestCodexLaunchSendsGitRemoteHeader(t *testing.T) {
+	probe := codexTraceProbe("codex-cli 0.173.0", codexTraceListJSON)
+	ctx := codexCtx(codexHomeWith(t, ""), GatewayFlags{Trace: true, Model: "openai/gpt-5.4"}, probe)
+	ctx.GitRemote = func() string { return "https://github.com/orq-ai/orq-cli" }
+	plan := resolveCodexTraced(t, ctx)
+	want := `model_providers.orq.http_headers.x-git-remote="https://github.com/orq-ai/orq-cli"`
+	for i, arg := range plan.PreArgs {
+		if arg == want && i > 0 && plan.PreArgs[i-1] == "-c" {
+			return
+		}
+	}
+	t.Fatalf("missing %s in %v", want, plan.PreArgs)
+}
+
+func TestCodexLaunchWarnsWhenTracePluginUntrusted(t *testing.T) {
+	probe := codexTraceProbe("codex-cli 0.173.0", codexTraceListJSON)
+	plan := resolveCodexTraced(t, codexCtx(codexHomeWith(t, "[hooks]\n"), GatewayFlags{Trace: true, Model: "openai/gpt-5.4"}, probe))
+	if len(plan.Warnings) != 1 || !strings.Contains(plan.Warnings[0], "type /hooks") {
+		t.Fatalf("want one trust warning, got %v", plan.Warnings)
+	}
+
+	trusted := "[hooks.state.\"" + codexTraceTrustKey + "\"]\ntrusted_hash = \"sha256:abc\"\n"
+	plan = resolveCodexTraced(t, codexCtx(codexHomeWith(t, trusted), GatewayFlags{Trace: true, Model: "openai/gpt-5.4"}, probe))
+	if len(plan.Warnings) != 0 {
+		t.Fatalf("trusted plugin should not warn, got %v", plan.Warnings)
+	}
+}
+
+func TestCodexLaunchWarnsWhenTracePluginDisabled(t *testing.T) {
+	disabled := `{"installed":[{"pluginId":"orq-trace-codex@orq-marketplace","enabled":false}]}`
+	probe := codexTraceProbe("codex-cli 0.173.0", disabled)
+	plan := resolveCodexTraced(t, codexCtx(codexHomeWith(t, ""), GatewayFlags{Trace: true, Model: "openai/gpt-5.4"}, probe))
+	if len(plan.Warnings) != 1 || !strings.Contains(plan.Warnings[0], "orq connect codex otel") {
+		t.Fatalf("want the missing warning for a disabled plugin, got %v", plan.Warnings)
+	}
+}
+
+func TestCodexLaunchWarnsOnOldCodex(t *testing.T) {
+	probe := codexTraceProbe("codex-cli 0.147.0", `{"installed":[]}`)
+	plan := resolveCodexTraced(t, codexCtx(codexHomeWith(t, ""), GatewayFlags{Trace: true, Model: "openai/gpt-5.4"}, probe))
+	if len(plan.Warnings) != 1 || !strings.Contains(plan.Warnings[0], "Codex 0.147.0 is older than 0.148") {
+		t.Fatalf("want only the version warning, got %v", plan.Warnings)
+	}
+}
+
+func TestCodexHomeDirIgnoresWhitespaceOnlyCodexHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if got, want := CodexHomeDir(func(string) string { return "  \t" }), filepath.Join(home, ".codex"); got != want {
+		t.Errorf("CodexHomeDir = %q, want %q", got, want)
+	}
+	if got := CodexHomeDir(func(string) string { return " /x/codex " }); got != "/x/codex" {
+		t.Errorf("CodexHomeDir = %q, want the trimmed value", got)
 	}
 }

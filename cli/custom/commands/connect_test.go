@@ -2967,7 +2967,7 @@ func TestOtelWantsKey(t *testing.T) {
 		{name: "durable saved key", savedKey: "sk-saved"},
 		{name: "no-input", opts: setupOptions{noInput: true}},
 		{name: "yes", opts: setupOptions{yes: true}},
-		{name: "no agent writes otel", agents: []string{"codex"}},
+		{name: "no agent writes otel", agents: []string{"kimi"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("HOME", t.TempDir())
@@ -3062,11 +3062,11 @@ func testConnectOtelMints(t *testing.T, envKey string) {
 
 func TestConnectOtelSkipsUnsupportedAgent(t *testing.T) {
 	var out strings.Builder
-	results, failed := connectOtel(&reporter{w: &out}, &setupOptions{}, []string{"codex"})
+	results, failed := connectOtel(&reporter{w: &out}, &setupOptions{}, []string{"kimi"})
 	if failed {
 		t.Fatal("an agent without native OTel support failed connect")
 	}
-	if len(results) != 1 || results[0].Agent != "codex" || results[0].Skipped == "" || results[0].Path != "" {
+	if len(results) != 1 || results[0].Agent != "kimi" || results[0].Skipped == "" || results[0].Path != "" {
 		t.Fatalf("unsupported agent result = %+v, want an informational skip", results)
 	}
 	if !strings.Contains(out.String(), "not supported") {
