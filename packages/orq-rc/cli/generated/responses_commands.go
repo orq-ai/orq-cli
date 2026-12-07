@@ -269,7 +269,7 @@ func registerresponsesCommands(root *cobra.Command) {
 							Name:        "max_tool_calls",
 							FlagName:    "max-tool-calls",
 							Type:        "int64",
-							Description: "Maximum number of tool call rounds in the agentic loop.",
+							Description: "Accepted and echoed for compatibility; it does not limit the server-side loop, which limits.max_iterations bounds. Model Fusion rejects requests that set it (400 invalid_model_fusion); the fusion configuration's own max_tool_calls bounds its inner loop. It is forwarded to OpenAI-compatible providers, where it caps built-in tool calls.",
 						},
 						{
 							Name:        "memory",
@@ -606,7 +606,7 @@ func registerresponsesCommands(root *cobra.Command) {
 					Name:        "max_tool_calls",
 					FlagName:    "max-tool-calls",
 					Type:        "int64",
-					Description: "Maximum number of tool call rounds in the agentic loop.",
+					Description: "Accepted and echoed for compatibility; it does not limit the server-side loop, which limits.max_iterations bounds. Model Fusion rejects requests that set it (400 invalid_model_fusion); the fusion configuration's own max_tool_calls bounds its inner loop. It is forwarded to OpenAI-compatible providers, where it caps built-in tool calls.",
 				},
 				{
 					Name:        "memory",
