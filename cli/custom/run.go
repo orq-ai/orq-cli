@@ -9,6 +9,7 @@ import (
 
 	"orq/cli/custom/commands"
 
+	"github.com/mattn/go-isatty"
 	bartolocli "github.com/orq-ai/bartolo/cli"
 	"github.com/spf13/cobra"
 )
@@ -41,7 +42,7 @@ func Run(version, apiVersion string, traceAPI commands.TraceAPI, registerGenerat
 		AppName:             "orq",
 		EnvPrefix:           "ORQ",
 		APIKeyEnvVar:        "ORQ_API_KEY",
-		SerializationFormat: defaultSerialization(commands.StdoutIsTerminal()),
+		SerializationFormat: serializationFormat,
 		Version:             version,
 	})
 
@@ -98,12 +99,15 @@ func Run(version, apiVersion string, traceAPI commands.TraceAPI, registerGenerat
 	}
 }
 
-// defaultSerialization is the format used when no -o, ORQ_OUTPUT_FORMAT or
-// config default names one and the output is not a table. At a terminal that
-// is TOON, for a person reading it. Off a terminal it is JSON: whatever reads a
-// pipe is a program, and the stability contract only covers -o json, so an
-// agent or script that never passed -o used to get TOON, which nothing may
-// parse. `orq default-format toon` or ORQ_OUTPUT_FORMAT=toon keeps TOON.
+// serializationFormat is what a run serializes to when it renders no table and
+// nothing (-o, ORQ_OUTPUT_FORMAT, `orq default-format`) names a format. It is
+// resolved once so everything that must agree with bartolo's encoder reads the
+// same value; the terminal probe is bartolo's own, Cygwin included, so it
+// cannot disagree with bartolo's table decision.
+var serializationFormat = defaultSerialization(isatty.IsTerminal(os.Stdout.Fd()) || isatty.IsCygwinTerminal(os.Stdout.Fd()))
+
+// defaultSerialization is TOON for a person at a terminal and JSON for the
+// program reading a pipe, since only -o json is a contract.
 func defaultSerialization(stdoutIsTerminal bool) string {
 	if stdoutIsTerminal {
 		return "toon"
