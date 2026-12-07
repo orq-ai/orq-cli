@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"orq/cli/custom/gitlink"
 )
 
 // Hooks are the commands-package flows launch needs but cannot import without
@@ -71,6 +73,7 @@ func Run(def *AgentDef, argv []string, hooks Hooks) (int, error) {
 		Flags:     flags,
 		ExecProbe: hostExecProbe,
 		Hooks:     hooks,
+		GitRemote: func() string { return gitlink.RepoURL(context.Background(), "") },
 	})
 	if err != nil {
 		return 1, err
@@ -87,6 +90,10 @@ func Run(def *AgentDef, argv []string, hooks Hooks) (int, error) {
 	}
 
 	args := append(append([]string{}, plan.PreArgs...), passthrough...)
+
+	if flags.LinkCommits {
+		linkCommits(os.Stderr, flags.DryRun)
+	}
 
 	if flags.DryRun {
 		printDryRun(def, args, plan, creds.APIKey)
@@ -150,14 +157,27 @@ Flags:
 		fmt.Println("  --no-fetch-models     Skip fetching the enabled-model catalog")
 	}
 	if def.Traceable {
-		fmt.Print(`  --otel                Capture the session as an orq trace: loads the orq-trace
-                        plugin for this session only and turns on Claude Code's
-                        metrics and logs export (default)
-  --no-otel             Do not capture this session. To capture the sessions you
-                        start yourself, outside orq launch, run 'orq connect otel'
+		fmt.Print(`  --capture <mode>      workspace (default): capture the session in your orq
+                        workspace, loading the orq-trace plugin for this session
+                        only and turning on Claude Code's metrics and logs export.
+                        off: no plugin and no Claude Code telemetry; gateway
+                        routing is unaffected. To capture the sessions you start
+                        yourself, outside orq launch, run 'orq connect otel'
+  --otel, --no-otel     Same as --capture workspace and --capture off
   --gateway             Send model traffic through the orq.ai AI Router (default).
                         Usage bills to the orq workspace, not your subscription
   --no-gateway          Keep your own Anthropic login for model calls
+`)
+	}
+	if def.Capturable {
+		fmt.Print(def.CaptureHelp)
+	}
+	if def.Traceable || def.Capturable {
+		fmt.Print(`  --no-link-commits     Do not install the git hooks that link this repository's
+                        commits to the captured threads. By default launch adds
+                        them when capture is on, unless the repository has hooks
+                        of its own or sets core.hooksPath. They stay installed;
+                        'orq threads git remove' takes them out
 `)
 	}
 	fmt.Print(`  --mcp                 Wire the orq MCP server (workspace tools) into the agent (default)
@@ -221,6 +241,9 @@ Everything after -- is passed to the agent untouched.
 func printDryRun(def *AgentDef, args []string, plan *LaunchPlan, apiKey string) {
 	fmt.Printf("binary: %s\n", def.Binary)
 	fmt.Printf("args:   %s\n", strings.Join(args, " "))
+	if plan.Capture != "" {
+		fmt.Printf("capture: %s\n", plan.Capture)
+	}
 	fmt.Println("env:")
 	keys := make([]string, 0, len(plan.Env))
 	for k := range plan.Env {

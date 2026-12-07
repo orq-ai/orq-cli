@@ -177,8 +177,9 @@ jobs:
               # One tree entry per staged path. Existing files become a base64 blob;
               # deleted files carry a null sha so the API drops them from the tree.
               : > tree-items.jsonl
-              # --no-renames: a rename otherwise lists only its new path, and
-              # the old path would survive in the tree.
+              # --no-renames: a rename otherwise lists only its new path, so the old
+              # path never gets sha:null and stays in the tree. -z: without it git
+              # quotes unusual paths (non-ASCII, quotes) and `[ -f ]` misses them.
               while IFS= read -r -d '' path; do
                 [ -z "$path" ] && continue
                 if [ -f "$path" ]; then

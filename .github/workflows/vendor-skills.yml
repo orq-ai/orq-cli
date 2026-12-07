@@ -110,11 +110,11 @@ jobs:
           # A `git commit` on the runner is unsigned. A commit made through the
           # Git Data API with GITHUB_TOKEN is signed by GitHub and shows as
           # Verified, so build it server-side (as release-pipeline.yml does).
-          git add cli/custom/skills/assets cli/custom/launch/assets/orq-trace
+          git add cli/custom/skills/assets cli/custom/launch/assets/orq-trace cli/custom/launch/assets/orq-trace-opencode
           : > tree-items.jsonl
           # --no-renames: a rename otherwise lists only its new path, so the old
-          # path never gets sha:null and stays in the tree (how #190 kept
-          # orq-compare-agents/resources after upstream moved them).
+          # path never gets sha:null and stays in the tree. -z: without it git
+          # quotes unusual paths (non-ASCII, quotes) and `[ -f ]` misses them.
           while IFS= read -r -d '' path; do
             if [ -f "$path" ]; then
               mode=100644
@@ -130,18 +130,14 @@ jobs:
           done < <(git diff --cached --name-only --no-renames -z)
           new_tree="$(jq -sc --arg base "$(git rev-parse 'HEAD^{tree}')" '{base_tree:$base, tree:.}' tree-items.jsonl \
             | gh api "repos/$GITHUB_REPOSITORY/git/trees" --input - --jq .sha)"
-          new_commit="$(gh api "repos/$GITHUB_REPOSITORY/git/commits" \
-            -f message="$title" -f tree="$new_tree" -f "parents[]=$(git rev-parse HEAD)" --jq .sha)"
-          # Tree ids are content hashes, so the API tree must equal the index
-          # that `make test` ran against. Checked before the branch moves.
-          index_tree="$(git write-tree)"
-          if [ "$new_tree" != "$index_tree" ]; then
-            echo "error: the API tree $new_tree differs from the vendored index tree $index_tree:" >&2
-            git fetch --quiet --depth 1 origin "$new_commit" \
-              && git diff-tree -r --name-status "$new_tree" "$index_tree" >&2 \
-              || echo "(could not fetch $new_commit to list the differing paths)" >&2
+          # The tree must be the one `make test` ran on. Tree ids are content hashes,
+          # so any file the API calls missed or added shows up here.
+          if [ "$new_tree" != "$(git write-tree)" ]; then
+            echo "::error::the API-built tree $new_tree differs from the staged tree $(git write-tree)"
             exit 1
           fi
+          new_commit="$(gh api "repos/$GITHUB_REPOSITORY/git/commits" \
+            -f message="$title" -f tree="$new_tree" -f "parents[]=$(git rev-parse HEAD)" --jq .sha)"
           # Force-move the fixed branch to the new commit, creating it on the first run.
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/$branch" -f sha="$new_commit" -F force=true \
             || gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/heads/$branch" -f sha="$new_commit"
