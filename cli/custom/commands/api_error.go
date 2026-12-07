@@ -52,9 +52,6 @@ func ExplainAPIError(err error) error {
 	body, suffix := splitAPIErrorBody(text[loc[4]:loc[5]])
 	prefix := strings.TrimPrefix(text[:loc[0]], operationPrefix)
 	msg := auth.DescribeAPIError(status, []byte(body))
-	if status == http.StatusUnauthorized {
-		msg = describeUnreadableToken(msg, body)
-	}
 	statusLabel := fmt.Sprintf("HTTP %d", status)
 	if reason := http.StatusText(status); reason != "" {
 		statusLabel += " " + reason
@@ -99,8 +96,10 @@ func apiErrorFix(status int, body string) string {
 	switch {
 	case status == http.StatusUnauthorized && strings.Contains(strings.ToLower(body), "not authorized"):
 		return forbiddenGuidance()
-	case status == http.StatusUnauthorized && unreadableTokenMessage(body) != "":
-		return "The server could not read the credential at all: it is mistyped, cut short, or not an orq.ai key. Copy the whole key again, or run `orq auth login`; `orq doctor` shows which credential is in use."
+	case auth.IsUnreadableCredential(status, []byte(body)) && explicitAPIKey:
+		return "The server could not read the API key: it is mistyped, cut short, or not an orq.ai key. Copy the whole key again; `orq doctor` shows where it is set."
+	case auth.IsUnreadableCredential(status, []byte(body)):
+		return "The server could not read the credential. Run `orq auth login`; `orq doctor` shows which credential is in use."
 	case status == http.StatusUnauthorized:
 		return "The credential was rejected. `orq doctor` shows which one is in use; run `orq auth login` or replace the key."
 	case status == http.StatusForbidden && explicitAPIKey && strings.Contains(strings.ToLower(body), "out of scope"):
@@ -170,37 +169,4 @@ func credentialReach(c *IdentityCredential) string {
 		return workspace + ", all projects"
 	}
 	return workspace + ", project scope not readable from the key"
-}
-
-// The API answers a credential it cannot parse with "Authorization token format
-// is invalid. Expected a valid JWT token." That names an implementation detail:
-// API keys are not all JWTs (the opaque sk-orq-<ULID>-<secret> shape is not),
-// and someone holding a mistyped key reads it as a token-format bug.
-var unreadableTokenPattern = regexp.MustCompile(`(?i)token format is invalid|expected a valid jwt`)
-
-// unreadableTokenMessage returns the API's message when body is that
-// cannot-parse answer, and "" otherwise.
-func unreadableTokenMessage(body string) string {
-	var parsed struct {
-		Message string `json:"message"`
-	}
-	if json.Unmarshal([]byte(body), &parsed) != nil || !unreadableTokenPattern.MatchString(parsed.Message) {
-		return ""
-	}
-	return parsed.Message
-}
-
-// describeUnreadableToken swaps the API's JWT wording for one that says what is
-// wrong: the API key, or the credential when a session sent it, is not valid.
-// Only the API's message is replaced; the docs and request_id lines stay.
-func describeUnreadableToken(msg, body string) string {
-	original := unreadableTokenMessage(body)
-	if original == "" {
-		return msg
-	}
-	replacement := "the credential is not valid"
-	if explicitAPIKey {
-		replacement = "the API key is not valid"
-	}
-	return strings.Replace(msg, original, replacement, 1)
 }
