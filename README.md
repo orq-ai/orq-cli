@@ -54,6 +54,20 @@ curl -fsSL .../install.sh | sh -s -- --channel rc
 
 `ORQ_CLI_VERSION`, `ORQ_CLI_CHANNEL` and `ORQ_CLI_INSTALL_DIR` still work as equivalents of `--version`, `--channel` and `--install-dir`. `--channel` and `--version` together are an error, but an exported `ORQ_CLI_CHANNEL` is ambient config and is ignored rather than rejected when `--version` pins a release — that is the combination `orq update` passes. A checksum *mismatch* aborts the install, as does any failure to fetch the checksum other than a 404; releases published before the checksum assets existed simply skip verification with a notice.
 
+### Windows (PowerShell)
+
+```powershell
+& ([scriptblock]::Create((irm https://github.com/orq-ai/orq-cli/releases/latest/download/install.ps1)))
+```
+
+The Windows counterpart of `install.sh`: installs `orq.exe` to `~\.orq\bin`, verifies it against the release's `.sha256`, adds that directory to your user `PATH`, and runs `orq setup`. Works in Windows PowerShell 5.1 and PowerShell 7. Options (`-Version`, `-Channel rc`, `-InstallDir`, `-NoModifyPath`, `-NoSetup`) go after the scriptblock:
+
+```powershell
+& ([scriptblock]::Create((irm https://github.com/orq-ai/orq-cli/releases/latest/download/install.ps1))) -NoModifyPath
+```
+
+npm (above) works on Windows too, as does the pre-built `orq-win32-x64.exe` (below).
+
 ### Pre-built release binaries
 
 Grab a binary for your platform from the [Releases page](https://github.com/orq-ai/orq-cli/releases). Assets are named `orq-<os>-<arch>[.exe]`.

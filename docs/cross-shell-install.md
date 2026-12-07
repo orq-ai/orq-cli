@@ -61,22 +61,20 @@ for checksum acceptance and rejection, architecture and channel guards,
 install, rollback, and PATH persistence. The Unix installer has a separate
 Ubuntu job running under `dash`.
 
-### Rollout steps to ship it
+### Distribution
 
-1. The release pipeline now stamps and uploads `install.ps1` with its `.sha256`
-   alongside `install.sh`. This takes effect when a release is cut from the
-   merged change.
-2. Serve it at `https://cli.orq.ai/install.ps1`. The `cli.orq.ai` redirect that
-   serves `install.sh` lives outside this repo; the same mechanism needs an
-   `install.ps1` route before the one-liner can be advertised.
-3. Keep the Windows PowerShell 5.1 and pwsh 7 integration tests green, and run
-   one live download on Windows before advertising the endpoint. Evaluate
-   Authenticode signing for the Windows executable: a consumer antivirus
-   quarantined an unsigned build during review.
-4. Only then update the README install section to add:
-   `& ([scriptblock]::Create((irm https://cli.orq.ai/install.ps1)))`.
+The release pipeline uploads `install.ps1` and its `.sha256` alongside
+`install.sh`, and the one-liner is advertised at that release-asset URL (README,
+"Windows (PowerShell)"). `scripts/test-install-ps1-live.ps1` runs it against the
+latest release in the Windows CI job, under Windows PowerShell 5.1 and pwsh 7.
 
-Until step 2 is done, do not advertise the one-liner: it would 404.
+Open:
+
+- `https://cli.orq.ai/install.ps1` serves `install.sh`. The redirect lives
+  outside this repo. Once it routes `install.ps1`, switch every advertised URL to
+  it (`git grep releases/latest/download/install.ps1`). Tracked in RES-2038.
+- Authenticode signing of the Windows executable: a consumer antivirus
+  quarantined an unsigned build during review. Tracked in RES-2038.
 
 ## Other POSIX shells: low value, document rather than build
 

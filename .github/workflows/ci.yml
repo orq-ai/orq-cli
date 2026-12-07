@@ -275,6 +275,14 @@ jobs:
         if: ${{ !cancelled() }}
         shell: pwsh
         run: .\scripts\test-install-ps1.ps1
+      - name: published install.ps1 one-liner under Windows PowerShell 5.1
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: .\scripts\test-install-ps1-live.ps1
+      - name: published install.ps1 one-liner under PowerShell 7
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: .\scripts\test-install-ps1-live.ps1
 
   installer:
     name: install.sh runs under dash
