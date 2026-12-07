@@ -546,6 +546,9 @@ func TestImproveArgErrorsAppendsUsageLine(t *testing.T) {
 			t.Errorf("error %q missing %q", err, want)
 		}
 	}
+	if code := bartolocli.ExitCodeFor(err); code != bartolocli.ExitUsage {
+		t.Errorf("exit code for an arity error = %d, want %d (usage)", code, bartolocli.ExitUsage)
+	}
 	if err := sub.Args(sub, []string{"a", "b"}); err != nil {
 		t.Fatalf("valid args rejected: %v", err)
 	}

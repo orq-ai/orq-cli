@@ -1265,7 +1265,7 @@ func improveArgErrors(cmd *cobra.Command) {
 			if err == nil {
 				return nil
 			}
-			return fmt.Errorf("%w\n\nUsage:\n  %s\n\nRun '%s --help' for details.", err, c.UseLine(), c.CommandPath())
+			return bartolocli.NewUsageError(fmt.Errorf("%w\n\nUsage:\n  %s\n\nRun '%s --help' for details.", err, c.UseLine(), c.CommandPath()))
 		}
 	}
 	for _, sub := range cmd.Commands() {
