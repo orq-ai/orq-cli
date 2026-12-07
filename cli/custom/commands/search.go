@@ -56,11 +56,11 @@ var searchTypes = []searchType{
 	{name: "deployment", group: "deployments", pageSize: 50, idField: "id"},
 	{name: "prompt", group: "prompts", pageSize: 200, idField: "_id"},
 	{name: "dataset", group: "datasets", pageSize: 50, idField: "_id"},
-	{name: "experiment", group: "experiments", pageSize: 50, idField: "experiment_id"},
+	{name: "experiment", group: "experiments", pageSize: 200, idField: "experiment_id"},
 	{name: "evaluator", group: "evals", pageSize: 200, idField: "_id"},
 	{name: "knowledge", group: "knowledge-bases", pageSize: 300, idField: "_id"},
 	{name: "memory_store", group: "memory-stores", pageSize: 200, idField: "_id"},
-	{name: "skill", group: "skills", pageSize: 50, idField: "skill_id"},
+	{name: "skill", group: "skills", pageSize: 200, idField: "skill_id"},
 }
 
 // SearchTypeInfo is what a test outside this package needs to hold searchTypes
