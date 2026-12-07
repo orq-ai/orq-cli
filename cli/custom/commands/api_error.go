@@ -23,10 +23,19 @@ const operationPrefix = "error calling operation: "
 var staleAuthRemedy = regexp.MustCompile("configure a profile with `(?:orq )?auth setup[^`]*`")
 
 // apiError keeps the original error for errors.As / exit-code mapping and
-// replaces only what a person reads.
+// replaces only what a person reads. The parts the text is built from stay
+// beside it, so the JSON error form is built from them rather than re-parsed
+// from the text. status is 0 when no response was involved.
 type apiError struct {
 	text string
 	err  error
+
+	status int
+	// prefix is the context a custom command wrapped around the status, and
+	// suffix what it appended after the JSON body.
+	prefix, suffix string
+	body           auth.APIErrorBody
+	fix            string
 }
 
 func (e *apiError) Error() string { return e.text }
@@ -51,7 +60,8 @@ func ExplainAPIError(err error) error {
 	status, _ := strconv.Atoi(text[loc[2]:loc[3]])
 	body, suffix := splitAPIErrorBody(text[loc[4]:loc[5]])
 	prefix := strings.TrimPrefix(text[:loc[0]], operationPrefix)
-	msg := auth.DescribeAPIError(status, []byte(body))
+	parsed := auth.ParseAPIErrorBody(status, []byte(body))
+	msg := parsed.String()
 	statusLabel := fmt.Sprintf("HTTP %d", status)
 	if reason := http.StatusText(status); reason != "" {
 		statusLabel += " " + reason
@@ -61,13 +71,14 @@ func ExplainAPIError(err error) error {
 		out += ": " + msg
 	}
 	out += suffix
-	if fix := apiErrorFix(status, body); fix != "" {
+	fix := apiErrorFix(status, body)
+	if fix != "" {
 		if !strings.HasSuffix(out, "\n") {
 			out += "\n"
 		}
 		out += fix
 	}
-	return &apiError{text: out, err: err}
+	return &apiError{text: out, err: err, status: status, prefix: prefix, suffix: suffix, body: parsed, fix: fix}
 }
 
 // splitAPIErrorBody separates a JSON response from context a custom command

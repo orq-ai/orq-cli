@@ -2,13 +2,13 @@ package custom
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"os/signal"
 	"syscall"
 
 	"orq/cli/custom/commands"
 
+	"github.com/mattn/go-isatty"
 	bartolocli "github.com/orq-ai/bartolo/cli"
 	"github.com/spf13/cobra"
 )
@@ -41,7 +41,7 @@ func Run(version, apiVersion string, traceAPI commands.TraceAPI, registerGenerat
 		AppName:             "orq",
 		EnvPrefix:           "ORQ",
 		APIKeyEnvVar:        "ORQ_API_KEY",
-		SerializationFormat: "toon",
+		SerializationFormat: serializationFormat,
 		Version:             version,
 	})
 
@@ -56,24 +56,33 @@ func Run(version, apiVersion string, traceAPI commands.TraceAPI, registerGenerat
 	// globals typed before the command's own argv and parse them here (see
 	// splitPassthroughGlobals).
 	globals, rest := splitPassthroughGlobals(bartolocli.Root, os.Args[1:])
+	printError := errorPrinter(bartolocli.Root, os.Args[1:], globals)
 	if len(globals) > 0 {
 		if err := bartolocli.Root.PersistentFlags().Parse(globals); err != nil {
-			fmt.Fprintf(bartolocli.Stderr, "Error: %v\n", err)
 			// A malformed global flag is bad input, not a failed operation, so it
 			// maps to the usage exit code like every other flag error.
-			os.Exit(bartolocli.ExitCodeFor(bartolocli.NewUsageError(err)))
+			usage := bartolocli.NewUsageError(err)
+			printError(usage)
+			os.Exit(bartolocli.ExitCodeFor(usage))
 		}
 		bartolocli.Root.SetArgs(rest)
 	}
 	if err := unknownSubcommand(bartolocli.Root, rest); err != nil {
-		fmt.Fprintf(bartolocli.Stderr, "Error: %v\n", err)
+		printError(err)
 		os.Exit(bartolocli.ExitCodeFor(err))
 	}
+
+	// Cobra would print the error itself, as text, before Run could pick the
+	// format; it is printed below instead, in the form the run resolved.
+	bartolocli.Root.SilenceErrors = true
 
 	// ExecuteContextC, not ExecuteContext, for the command that actually ran:
 	// the check's suppression rules are per-command, and root cannot answer
 	// which one this was.
 	executed, err := bartolocli.Root.ExecuteContextC(ctx)
+	if err != nil {
+		printError(err)
+	}
 	if err == nil && executed != nil {
 		// Refreshes the cached answer and prints nothing; the notice went out
 		// before the command (installUpdateNoticePreRun). The round trip is
@@ -95,5 +104,26 @@ func Run(version, apiVersion string, traceAPI commands.TraceAPI, registerGenerat
 		// destructive prompt (ErrDestructiveRefused) exits 0, everything else 1,
 		// so a script can tell a typo from a failed request.
 		os.Exit(bartolocli.ExitCodeFor(err))
+	}
+}
+
+// serializationFormat is what a run serializes to when it does not render a
+// table. The error format follows it too (errorPrinter), so it is named once.
+const serializationFormat = "toon"
+
+// errorPrinter returns how this run prints a failure: as text, or, when the
+// resolved output format is json, as one JSON object on stderr. The format is
+// read when the error is printed, so a value cobra parsed on the way is in it.
+// A passthrough command (launch, orqi) hands everything after its name to the
+// child, so only orq's own globals count there.
+func errorPrinter(root *cobra.Command, args, passthroughGlobals []string) func(error) {
+	formatArgs := args
+	if _, at := leadingGlobals(root, args); at >= 0 {
+		formatArgs = passthroughGlobals
+	}
+	stdoutIsTerminal := isatty.IsTerminal(os.Stdout.Fd()) || isatty.IsCygwinTerminal(os.Stdout.Fd())
+	return func(err error) {
+		format := commands.ErrorOutputFormat(formatArgs, serializationFormat, stdoutIsTerminal)
+		commands.PrintError(bartolocli.Stderr, err, format == "json")
 	}
 }
