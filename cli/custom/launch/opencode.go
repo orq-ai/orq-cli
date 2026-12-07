@@ -1,6 +1,29 @@
 package launch
 
-import "encoding/json"
+import (
+	"embed"
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+)
+
+// openCodeSessionPlugin is the orq-trace-opencode plugin vendored from
+// orq-ai/assistant-plugins. Its SOURCE.json records the plugin ref.
+//
+//go:embed all:assets/orq-trace-opencode
+var openCodeSessionPlugin embed.FS
+
+// OpenCodeSessionPlugin returns the embedded plugin with index.js at its root.
+func OpenCodeSessionPlugin() fs.FS {
+	plugin, err := fs.Sub(openCodeSessionPlugin, "assets/orq-trace-opencode")
+	if err != nil {
+		panic(err)
+	}
+	return plugin
+}
 
 const (
 	DefaultOpenCodeModel = "openai/gpt-5.6-terra"
@@ -24,15 +47,19 @@ type openCodeFamily struct {
 	label        string
 	configEnvVar string
 	installHint  string
+	// sessionPlugin loads the orq-trace-opencode plugin; Kilo's config schema
+	// is OpenCode V1's and does not know the plugins key.
+	sessionPlugin bool
 }
 
 func opencodeAgent() AgentDef {
 	return openCodeFamilyAgent(openCodeFamily{
-		name:         "opencode",
-		binary:       "opencode",
-		label:        "OpenCode",
-		configEnvVar: "OPENCODE_CONFIG_CONTENT",
-		installHint:  "https://opencode.ai/docs",
+		name:          "opencode",
+		binary:        "opencode",
+		label:         "OpenCode",
+		configEnvVar:  "OPENCODE_CONFIG_CONTENT",
+		installHint:   "https://opencode.ai/docs",
+		sessionPlugin: true,
 	})
 }
 
@@ -46,7 +73,17 @@ func kiloAgent() AgentDef {
 	})
 }
 
+const openCodeCaptureHelp = `  --capture <mode>      workspace (default): capture the session as an orq thread,
+                        loading the orq-trace-opencode plugin for this session only
+                        (OpenCode 2.3.1 or later). off: the plugin sends nothing
+  --otel, --no-otel     Same as --capture workspace and --capture off
+`
+
 func openCodeFamilyAgent(family openCodeFamily) AgentDef {
+	captureHelp := ""
+	if family.sessionPlugin {
+		captureHelp = openCodeCaptureHelp
+	}
 	return AgentDef{
 		Name:           family.name,
 		Binary:         family.binary,
@@ -56,6 +93,8 @@ func openCodeFamilyAgent(family openCodeFamily) AgentDef {
 		AllowModels:    true,
 		MCPEnvAuth:     true,
 		RequestHeaders: true,
+		Capturable:     family.sessionPlugin,
+		CaptureHelp:    captureHelp,
 		Prompt: &PromptMapping{
 			Flags:  []string{"-p", "--prompt"},
 			ToArgs: func(v string) []string { return []string{"run", v} },
@@ -97,24 +136,170 @@ func resolveOpenCodeFamily(ctx *AgentContext, family openCodeFamily) (*LaunchPla
 		return nil, err
 	}
 
+	plan := &LaunchPlan{
+		Env: map[string]string{
+			"ORQ_API_KEY": ctx.Creds.APIKey,
+			"ORQ_SERVER":  ctx.Creds.APIBaseURL,
+		},
+	}
+	if ctx.Creds.Profile != "" {
+		plan.Env["ORQ_ACTIVE_PROFILE"] = ctx.Creds.Profile
+	}
+	var plugins []string
+	if family.sessionPlugin {
+		pluginDir, err := wireOpenCodeSession(ctx, plan)
+		if err != nil {
+			return nil, err
+		}
+		if pluginDir != "" {
+			plugins = []string{pluginDir}
+		}
+	}
+
+	headers := threadHeaders(ctx.Flags)
+	if ctx.GitRemote != nil {
+		if remote := ctx.GitRemote(); remote != "" {
+			headers = append(headers, RequestHeader{Name: gitRemoteHeader, Value: remote})
+		}
+	}
 	configJSON, err := buildOpenCodeConfigContent(resolved.BaseURL, resolved.GatewayModel, resolved.GatewayModels, resolved.Infos,
-		sessionMCPURL(ctx, family.name), ctx.Flags.MCPEnvAuth, threadHeaders(ctx.Flags))
+		sessionMCPURL(ctx, family.name), ctx.Flags.MCPEnvAuth, headers, plugins)
 	if err != nil {
 		return nil, err
 	}
-
-	plan := &LaunchPlan{
-		Env: map[string]string{
-			"ORQ_API_KEY":       ctx.Creds.APIKey,
-			"ORQ_SERVER":        ctx.Creds.APIBaseURL,
-			family.configEnvVar: configJSON,
-		},
-	}
+	plan.Env[family.configEnvVar] = configJSON
 	appendModelWarnings(plan, resolved, opencodeNormalize, "openai/gpt-5-mini")
 	// Both members of the family read the shared ~/.agents/skills, which is in
 	// the real home and cannot be redirected by any config env var they take.
 	maybeInstallSessionSkills(ctx, plan, family.name)
 	return plan, nil
+}
+
+const (
+	OpenCodeSessionMinVersion = "2.3.1"
+
+	openCodeSessionPluginName = "orq-trace-opencode"
+
+	OpenCodeVersionUnreadableWarning = "Could not read the OpenCode version, so its sessions are not captured."
+)
+
+// ParseOpenCodeVersion returns the X.Y.Z in `opencode --version` output.
+func ParseOpenCodeVersion(output string) (string, bool) {
+	version := firstSemver(output)
+	return version, version != ""
+}
+
+// OpenCodeSupportsSessionPlugin reports whether the version has the V2
+// plugins config key. A version with no X.Y.Z in it is not supported.
+func OpenCodeSupportsSessionPlugin(version string) bool {
+	return firstSemver(version) != "" && !versionBelow(version, OpenCodeSessionMinVersion)
+}
+
+func OpenCodeSessionTooOldWarning(version string) string {
+	return fmt.Sprintf("OpenCode %s is older than %s, so its sessions are not captured. Upgrade OpenCode to capture them.",
+		version, OpenCodeSessionMinVersion)
+}
+
+func openCodeVersion(ctx *AgentContext) (string, bool) {
+	if ctx.ExecProbe == nil {
+		return "", false
+	}
+	out, err := ctx.ExecProbe("opencode", "--version")
+	if err != nil {
+		return "", false
+	}
+	return ParseOpenCodeVersion(out)
+}
+
+// wireOpenCodeSession returns the directory of the extracted orq-trace-opencode
+// plugin, or "" when the session is not captured: capture is off, or the
+// installed OpenCode cannot load it.
+func wireOpenCodeSession(ctx *AgentContext, plan *LaunchPlan) (string, error) {
+	plan.Capture = CaptureMode(ctx.Flags)
+	if plan.Capture == CaptureOff {
+		plan.Env["ORQ_TRACE_DISABLED"] = "1"
+		return "", nil
+	}
+	version, ok := openCodeVersion(ctx)
+	if !ok {
+		plan.Warnings = append(plan.Warnings, OpenCodeVersionUnreadableWarning)
+		return "", nil
+	}
+	if !OpenCodeSupportsSessionPlugin(version) {
+		plan.Warnings = append(plan.Warnings, OpenCodeSessionTooOldWarning(version))
+		return "", nil
+	}
+	plan.Env["ORQ_OTLP_ENDPOINT"] = OTLPEndpoint(ctx.Creds.APIBaseURL)
+	if openCodeSessionConnected(ctx) {
+		return "", nil
+	}
+	if ctx.Flags.DryRun {
+		return filepath.Join("<session tempdir>", openCodeSessionPluginName), nil
+	}
+	dir, err := os.MkdirTemp("", "orq-trace-opencode-")
+	if err != nil {
+		return "", err
+	}
+	plan.AddCleanup(func() {
+		if err := os.RemoveAll(dir); err != nil {
+			fmt.Fprintf(os.Stderr, "Warning: the session plugin directory is still on disk (%v); it holds a copy of the orq-trace-opencode plugin\n", err)
+		}
+	})
+	plan.TempDirs = append(plan.TempDirs, TempDir{HostPath: dir})
+	pluginDir := filepath.Join(dir, openCodeSessionPluginName)
+	if err := os.CopyFS(pluginDir, OpenCodeSessionPlugin()); err != nil {
+		return "", err
+	}
+	return pluginDir, nil
+}
+
+// openCodeSessionConnected reports the entry `orq connect opencode otel` owns
+// in the global opencode.json: its sidecar claims the entry and the entry is
+// still listed. OpenCode would load a launch copy as a second plugin, so every
+// fact would be sent twice.
+func openCodeSessionConnected(ctx *AgentContext) bool {
+	home := ctx.HomeDir
+	if home == nil {
+		home = os.UserHomeDir
+	}
+	homeDir, err := home()
+	if err != nil || homeDir == "" {
+		return false
+	}
+	configPath := filepath.Join(homeDir, ".config", "opencode", "opencode.json")
+	raw, err := os.ReadFile(configPath + ".orq-session-plugin.json")
+	if err != nil {
+		return false
+	}
+	var owned struct {
+		Version   int    `json:"version"`
+		PluginDir string `json:"plugin_dir"`
+		Entry     bool   `json:"entry"`
+	}
+	if json.Unmarshal(raw, &owned) != nil || owned.Version != 1 || !owned.Entry {
+		return false
+	}
+	pluginDir := owned.PluginDir
+	if pluginDir == "" {
+		pluginDir = filepath.Join(filepath.Dir(configPath), "orq", openCodeSessionPluginName)
+	}
+	raw, err = os.ReadFile(configPath)
+	if err != nil {
+		return false
+	}
+	var config struct {
+		Plugins []any `json:"plugins"`
+	}
+	if json.Unmarshal(raw, &config) != nil {
+		return false
+	}
+	return slices.ContainsFunc(config.Plugins, func(entry any) bool {
+		target, _ := entry.(string)
+		if object, ok := entry.(map[string]any); ok {
+			target, _ = object["package"].(string)
+		}
+		return target != "" && filepath.Clean(target) == filepath.Clean(pluginDir)
+	})
 }
 
 type openCodeProvider struct {
@@ -128,13 +313,13 @@ type openCodeProvider struct {
 // The api key stays out of the file via {env:ORQ_API_KEY} interpolation.
 // A non-empty mcpServerURL adds the orq MCP server as a remote entry.
 func BuildOpenCodeConfigContent(baseURL, gatewayModel string, gatewayModels []string, infos []ModelInfo, mcpServerURL string) (string, error) {
-	return buildOpenCodeConfigContent(baseURL, gatewayModel, gatewayModels, infos, mcpServerURL, false, nil)
+	return buildOpenCodeConfigContent(baseURL, gatewayModel, gatewayModels, infos, mcpServerURL, false, nil, nil)
 }
 
 // buildOpenCodeConfigContent adds what only a launch sets: --mcp-auth env and
 // request headers. `orq connect` writes through the exported form, so neither
 // can reach a persisted config.
-func buildOpenCodeConfigContent(baseURL, gatewayModel string, gatewayModels []string, infos []ModelInfo, mcpServerURL string, mcpEnvAuth bool, headers []RequestHeader) (string, error) {
+func buildOpenCodeConfigContent(baseURL, gatewayModel string, gatewayModels []string, infos []ModelInfo, mcpServerURL string, mcpEnvAuth bool, headers []RequestHeader, plugins []string) (string, error) {
 	options := map[string]any{"baseURL": baseURL, "apiKey": "{env:ORQ_API_KEY}"}
 	if len(headers) > 0 {
 		options["headers"] = headerMap(headers)
@@ -188,11 +373,13 @@ func buildOpenCodeConfigContent(baseURL, gatewayModel string, gatewayModels []st
 		Provider map[string]openCodeProvider `json:"provider"`
 		Model    string                      `json:"model"`
 		MCP      map[string]any              `json:"mcp,omitempty"`
+		Plugins  []string                    `json:"plugins,omitempty"`
 	}{
 		Schema:   "https://opencode.ai/config.json",
 		Provider: provider,
 		Model:    ToOpenCodeModel(isResponses, gatewayModel),
 		MCP:      mcp,
+		Plugins:  plugins,
 	})
 	return string(encoded), err
 }
