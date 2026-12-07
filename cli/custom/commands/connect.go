@@ -453,6 +453,9 @@ func runConnectStatus(opts *setupOptions, args []string) error {
 		reportSkillsVersion(rep, agents)
 		reportBrokenSkillLinks(rep, agents)
 	}
+	if hasCap(caps, capGateway) {
+		reportGatewayWarnings(rep, wired)
+	}
 	if hasCap(caps, capOtel) {
 		reportOtelWarnings(rep, agents)
 	}
@@ -503,6 +506,20 @@ const loginTokenConfigured = "configured with a login token, which stops working
 // config or a login-token bearer), the way reportBrokenSkillLinks does for skills. The table has room for a state
 // but not a cause, and a warned row without one is a warning nobody can act
 // on.
+// reportGatewayWarnings says why a gateway row carries a warning.
+func reportGatewayWarnings(rep *reporter, wired []wiredTarget) {
+	for _, w := range wired {
+		if w.capability != capGateway {
+			continue
+		}
+		if spec, ok := lookupAgent(w.agent); ok && spec.providerWarning != nil {
+			if msg := spec.providerWarning(w.path); msg != "" {
+				rep.warn("%-8s %-9s %s", w.agent, capGateway, msg)
+			}
+		}
+	}
+}
+
 func reportOtelWarnings(rep *reporter, agents []string) {
 	for _, id := range agents {
 		spec, ok := lookupAgent(id)
@@ -1504,7 +1521,11 @@ func wiredTargets(agents, caps []string, opts *setupOptions) []wiredTarget {
 		if hasCap(caps, capGateway) {
 			if path, ok := wiredPath(spec.providerConfig, spec.providerPresent); ok {
 				ws, _ := agentWiring(id)
-				out = append(out, wiredTarget{agent: id, capability: capGateway, path: path, workspace: ws, status: "pass"})
+				status := "pass"
+				if spec.providerWarning != nil && spec.providerWarning(path) != "" {
+					status = "warn"
+				}
+				out = append(out, wiredTarget{agent: id, capability: capGateway, path: path, workspace: ws, status: status})
 			}
 		}
 		if hasCap(caps, capMCP) {

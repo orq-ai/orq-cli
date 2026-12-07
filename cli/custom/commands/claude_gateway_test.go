@@ -2,6 +2,7 @@ package commands
 
 import (
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -320,5 +321,156 @@ func TestConnectMenuAsksSeparatelyAboutClaudeInAMixedSet(t *testing.T) {
 	}
 	if len(billing) == 0 || strings.Contains(strings.Join(billing, " "), "Claude") {
 		t.Fatalf("billing question should only name ChatGPT now: %v", billing)
+	}
+}
+
+// unrecordedRoute is an orq route in settings.json with no ownership record
+// beside it: the state a lost record, or a route written before records
+// existed, leaves behind.
+func unrecordedRoute(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "settings.json")
+	writeSettings(t, path, map[string]any{"env": map[string]any{
+		"ANTHROPIC_BASE_URL":    launch.DefaultClaudeGatewayURL,
+		launch.ClaudeHeadersEnv: "x-team: research\nx-orq-api-key: orq-key-0",
+		"KEEP":                  "1",
+	}})
+	return path
+}
+
+func TestClaudeGatewayUnrecordedRouteIsReportedAndRemoved(t *testing.T) {
+	path := unrecordedRoute(t)
+	if !claudeGatewayPresent(path) {
+		t.Fatal("a route Claude obeys was reported absent because its record is missing")
+	}
+	if w := claudeGatewayWarning(path); !strings.Contains(w, "no record") {
+		t.Fatalf("warning = %q, want it to name the missing record", w)
+	}
+	changed, err := removeClaudeGateway(path)
+	if err != nil || !changed {
+		t.Fatalf("remove: changed=%v err=%v", changed, err)
+	}
+	env := settingsEnv(t, path)
+	if len(env) != 2 || env["KEEP"] != "1" || env[launch.ClaudeHeadersEnv] != "x-team: research" {
+		t.Fatalf("remove left %v, want only the user's own keys", env)
+	}
+	if claudeGatewayPresent(path) {
+		t.Fatal("route still in force after disconnect")
+	}
+}
+
+// Connecting over an unrecorded route must not record it as the original, or
+// disconnect puts the route straight back.
+func TestClaudeGatewayConnectOverUnrecordedRouteDisconnectsClean(t *testing.T) {
+	path := unrecordedRoute(t)
+	if _, err := writeClaudeGatewaySubscription(path, testRouter, "orq-key-1", anthropicModels(), ""); err != nil {
+		t.Fatal(err)
+	}
+	if w := claudeGatewayWarning(path); w != "" {
+		t.Fatalf("freshly connected route warns: %q", w)
+	}
+	if _, err := removeClaudeGateway(path); err != nil {
+		t.Fatal(err)
+	}
+	env := settingsEnv(t, path)
+	if len(env) != 2 || env["KEEP"] != "1" || env[launch.ClaudeHeadersEnv] != "x-team: research" {
+		t.Fatalf("disconnect left %v", env)
+	}
+}
+
+// A record written before this fix can hold an orq route as the original.
+func TestClaudeGatewayDisconnectNeverRestoresAnOrqRoute(t *testing.T) {
+	path := unrecordedRoute(t)
+	if _, err := writeClaudeGatewaySubscription(path, testRouter, "orq-key-1", anthropicModels(), ""); err != nil {
+		t.Fatal(err)
+	}
+	o, err := readClaudeGatewayOwnership(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.Original["ANTHROPIC_BASE_URL"] = json.RawMessage(`"` + launch.DefaultClaudeGatewayURL + `"`)
+	o.Original[launch.ClaudeHeadersEnv] = json.RawMessage(`"x-orq-api-key: orq-key-0"`)
+	if err := writeClaudeGatewayOwnership(path, o); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := removeClaudeGateway(path); err != nil {
+		t.Fatal(err)
+	}
+	if claudeGatewayPresent(path) {
+		t.Fatalf("disconnect restored an orq route: %v", settingsEnv(t, path))
+	}
+}
+
+func TestClaudeGatewayChangedRouteWarnsAndIsRemoved(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if _, err := writeClaudeGateway(path, testRouter, "orq-key-1", anthropicModels(), ""); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ := readJSONConfig(path)
+	cfg["env"].(map[string]any)["ANTHROPIC_BASE_URL"] = "https://staging.orq.example/v3/anthropic"
+	if err := writeJSONConfig(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	if w := claudeGatewayWarning(path); !strings.Contains(w, "ANTHROPIC_BASE_URL changed") {
+		t.Fatalf("warning = %q", w)
+	}
+	if _, err := removeClaudeGateway(path); err != nil {
+		t.Fatal(err)
+	}
+	if env := settingsEnv(t, path); claudeGatewayPresent(path) || env["ANTHROPIC_AUTH_TOKEN"] != nil {
+		t.Fatalf("route or its bearer survived disconnect: %v", env)
+	}
+}
+
+func TestConnectStatusReportsUnrecordedClaudeRoute(t *testing.T) {
+	home := connectStatusHarness(t)
+	dir := filepath.Join(home, ".claude")
+	t.Setenv("CLAUDE_CONFIG_DIR", dir)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeSettings(t, filepath.Join(dir, "settings.json"), map[string]any{"env": map[string]any{
+		"ANTHROPIC_BASE_URL": launch.DefaultClaudeGatewayURL, launch.ClaudeHeadersEnv: "x-orq-api-key: k",
+	}})
+	got := captureOutput(t, func() {
+		c := NewConnectCommand()
+		c.SetArgs([]string{"--status", "claude", "gateway"})
+		if err := c.Execute(); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if strings.Contains(got, "nothing wired") || strings.Contains(got, "not wired") {
+		t.Fatalf("status denies a route Claude obeys:\n%s", got)
+	}
+	if !strings.Contains(got, "no record") {
+		t.Fatalf("status does not explain the missing record:\n%s", got)
+	}
+}
+
+// A run that never named the gateway rewrites a wired route in place; it must
+// keep the subscription billing on disk rather than move it to the workspace.
+func TestBareConnectKeepsClaudeSubscriptionBilling(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	dir := filepath.Join(home, ".claude")
+	t.Setenv("CLAUDE_CONFIG_DIR", dir)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	resetSetupMemos(t)
+	codingModelsFetched, cachedCodingModels = true, anthropicModels()
+	path := filepath.Join(dir, "settings.json")
+	writeSettings(t, path, map[string]any{"env": map[string]any{
+		"ANTHROPIC_BASE_URL": launch.DefaultClaudeGatewayURL, launch.ClaudeHeadersEnv: "x-orq-api-key: old",
+	}})
+	spec, _ := lookupAgent("claude")
+	var res agentResult
+	writeAgentProvider(&reporter{w: io.Discard}, auth.NewClient("https://api.orq.ai"), &authState{bearer: "orq-key-1", durableKey: true}, &setupOptions{}, spec, &res)
+	if res.Error != "" {
+		t.Fatal(res.Error)
+	}
+	env := settingsEnv(t, path)
+	if env["ANTHROPIC_AUTH_TOKEN"] != "" || env[launch.ClaudeHeadersEnv] != "x-orq-api-key: orq-key-1" {
+		t.Fatalf("bare connect moved the subscription route to workspace billing: %v", env)
 	}
 }

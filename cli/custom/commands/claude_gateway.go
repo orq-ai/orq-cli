@@ -140,15 +140,24 @@ func claudeGatewayPrior(o *claudeGatewayOwnership, env map[string]any, key strin
 // mergeOrqKeyHeader keeps the user's own custom headers and replaces any
 // x-orq-api-key line among them. Claude separates entries with newlines.
 func mergeOrqKeyHeader(existing, apiKey string) string {
+	rest := withoutOrqKeyHeader(existing)
+	if rest != "" {
+		rest += "\n"
+	}
+	return rest + launch.OrqAPIKeyHeader + ": " + apiKey
+}
+
+// withoutOrqKeyHeader drops x-orq-api-key and blank lines from a custom-headers value.
+func withoutOrqKeyHeader(headers string) string {
 	var lines []string
-	for _, line := range strings.Split(existing, "\n") {
+	for _, line := range strings.Split(headers, "\n") {
 		name, _, _ := strings.Cut(line, ":")
 		if strings.TrimSpace(line) == "" || strings.EqualFold(strings.TrimSpace(name), launch.OrqAPIKeyHeader) {
 			continue
 		}
 		lines = append(lines, line)
 	}
-	return strings.Join(append(lines, launch.OrqAPIKeyHeader+": "+apiKey), "\n")
+	return strings.Join(lines, "\n")
 }
 
 // writeClaudeGateway is claude's writeProvider. The catalogue is not written
@@ -198,6 +207,10 @@ func writeClaudeGatewaySettings(path, routerURL, apiKey string, subscription boo
 			Version: 1, Original: map[string]json.RawMessage{}, Written: map[string]string{},
 			CreatedFile: errors.Is(statErr, os.ErrNotExist), CreatedEnv: createdEnv,
 		}
+		// An orq route with no record (its record lost, or written before
+		// there was one) is not the user's original: taking it as one would
+		// make disconnect put the route straight back.
+		stripClaudeOrqRoute(env)
 	case err != nil:
 		return 0, err
 	}
@@ -256,20 +269,60 @@ func restoreClaudeEnvKey(env map[string]any, k string, original json.RawMessage)
 	}
 }
 
-// claudeGatewayPresent is the read side: the ownership record exists and the
-// route it wrote is still in force.
+// claudeGatewayPresent is the read side: settings.json routes Claude through
+// orq, whether or not the ownership record survived. The record decides what
+// disconnect restores; it is not evidence of what Claude does.
 func claudeGatewayPresent(path string) bool {
+	route, _ := launch.ClaudeSettingsOrqRoute(path, os.Getenv)
+	return route
+}
+
+// claudeGatewayWarning explains a route in force that the record does not
+// account for, or "" when the record and settings.json agree.
+func claudeGatewayWarning(path string) string {
+	if !claudeGatewayPresent(path) {
+		return ""
+	}
 	o, err := readClaudeGatewayOwnership(path)
-	if err != nil {
-		return false
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return "settings.json routes through orq, but orq connect has no record of writing it; 'orq disconnect claude gateway' removes it"
+	case err != nil:
+		return err.Error()
 	}
 	cfg, err := readJSONConfig(path)
 	if err != nil {
-		return false
+		return err.Error()
 	}
 	env, _ := claudeSettingsEnv(cfg)
-	got, _ := env[claudeEnvBaseURL].(string)
-	return got != "" && got == o.Written[claudeEnvBaseURL]
+	if k := claudeGatewayChangedKey(o, env); k != "" {
+		return k + " changed since orq connect wrote it; 'orq disconnect claude gateway' removes the route"
+	}
+	return ""
+}
+
+// stripClaudeOrqRoute removes an orq route from env: the base URL, the bearer
+// it carries under workspace billing, the blank ANTHROPIC_API_KEY that keeps a
+// user key from overriding it, and the x-orq-api-key header line, keeping any
+// other headers. It acts only on what reads as orq's (launch.ClaudeEnvOrqRoute),
+// so a user's own endpoint is never touched. Reports whether env changed.
+func stripClaudeOrqRoute(env map[string]any) bool {
+	if route, _ := launch.ClaudeEnvOrqRoute(env, os.Getenv); !route {
+		return false
+	}
+	delete(env, claudeEnvBaseURL)
+	delete(env, claudeEnvAuthToken)
+	if v, ok := env[claudeEnvAPIKey].(string); ok && v == "" {
+		delete(env, claudeEnvAPIKey)
+	}
+	if headers, ok := env[launch.ClaudeHeadersEnv].(string); ok {
+		if rest := withoutOrqKeyHeader(headers); rest == "" {
+			delete(env, launch.ClaudeHeadersEnv)
+		} else {
+			env[launch.ClaudeHeadersEnv] = rest
+		}
+	}
+	return true
 }
 
 // claudeGatewayKey reads back the orq key the route carries, for doctor's
@@ -294,13 +347,17 @@ func claudeGatewayKey(path string) string {
 }
 
 // removeClaudeGateway restores every owned key that still holds what connect
-// wrote. A key the user changed since is theirs and stays as it is.
+// wrote; a key the user changed since is theirs and stays as it is. Whatever
+// is left must not route through orq, record or not: an orq route that
+// survives the restore, because the record was lost or because its original
+// was itself an orq route, is stripped too, so disconnect never reports
+// success over a route still in force.
 func removeClaudeGateway(path string) (bool, error) {
 	o, err := readClaudeGatewayOwnership(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return false, nil
-	}
-	if err != nil {
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		o = nil
+	case err != nil:
 		return false, err
 	}
 	cfg, err := readJSONConfig(path)
@@ -313,17 +370,22 @@ func removeClaudeGateway(path string) (bool, error) {
 	}
 	changed := false
 	if env != nil {
-		for k, written := range o.Written {
-			if got, ok := env[k].(string); ok && got == written {
-				restoreClaudeEnvKey(env, k, o.Original[k])
-				changed = true
+		if o != nil {
+			for k, written := range o.Written {
+				if got, ok := env[k].(string); ok && got == written {
+					restoreClaudeEnvKey(env, k, o.Original[k])
+					changed = true
+				}
 			}
 		}
-		if o.CreatedEnv && len(env) == 0 {
+		if stripClaudeOrqRoute(env) {
+			changed = true
+		}
+		if o != nil && o.CreatedEnv && len(env) == 0 {
 			delete(cfg, "env")
 		}
 		switch {
-		case o.CreatedFile && len(cfg) == 0:
+		case o != nil && o.CreatedFile && len(cfg) == 0:
 			if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 				return false, err
 			}
@@ -332,6 +394,9 @@ func removeClaudeGateway(path string) (bool, error) {
 				return false, err
 			}
 		}
+	}
+	if o == nil {
+		return changed, nil
 	}
 	if err := os.Remove(launch.ClaudeSettingsGatewayOwnershipPath(path)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return changed, err
