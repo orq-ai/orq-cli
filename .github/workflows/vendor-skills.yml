@@ -112,7 +112,10 @@ jobs:
           # Verified, so build it server-side (as release-pipeline.yml does).
           git add cli/custom/skills/assets cli/custom/launch/assets/orq-trace cli/custom/launch/assets/orq-trace-opencode
           : > tree-items.jsonl
-          while IFS= read -r path; do
+          # --no-renames: a rename otherwise lists only its new path, so the old
+          # path never gets sha:null and stays in the tree. -z: without it git
+          # quotes unusual paths (non-ASCII, quotes) and `[ -f ]` misses them.
+          while IFS= read -r -d '' path; do
             if [ -f "$path" ]; then
               mode=100644
               [ -x "$path" ] && mode=100755
@@ -124,8 +127,7 @@ jobs:
             else
               jq -nc --arg p "$path" '{path:$p, mode:"100644", type:"blob", sha:null}' >> tree-items.jsonl
             fi
-          # --no-renames: a moved file must also be deleted at its old path.
-          done < <(git diff --cached --name-only --no-renames)
+          done < <(git diff --cached --name-only --no-renames -z)
           new_tree="$(jq -sc --arg base "$(git rev-parse 'HEAD^{tree}')" '{base_tree:$base, tree:.}' tree-items.jsonl \
             | gh api "repos/$GITHUB_REPOSITORY/git/trees" --input - --jq .sha)"
           # The tree must be the one `make test` ran on. Tree ids are content hashes,

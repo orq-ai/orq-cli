@@ -267,9 +267,12 @@ jobs:
       - name: go test
         run: go test ./cli/custom/skills/
       - name: install.ps1 integration tests under Windows PowerShell 5.1
+        # Independent of the go test step: a skills failure must not hide an installer regression.
+        if: ${{ !cancelled() }}
         shell: powershell
         run: .\scripts\test-install-ps1.ps1
       - name: install.ps1 integration tests under PowerShell 7
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: .\scripts\test-install-ps1.ps1
 
