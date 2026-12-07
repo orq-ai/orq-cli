@@ -77,6 +77,14 @@ func TestErrorPayloadAPIError(t *testing.T) {
 	}
 }
 
+func TestErrorPayloadUsesTheUnreadableCredentialWording(t *testing.T) {
+	body := `{"code":"authentication_required","message":"Authorization token format is invalid. Expected a valid JWT token."}`
+	p := NewErrorPayload(ExplainAPIError(errors.New("error calling operation: HTTP 401:\n" + body)))
+	if p.Message != auth.UnreadableCredentialSummary || strings.Contains(p.Message, "JWT") {
+		t.Fatalf("message = %q, want %q", p.Message, auth.UnreadableCredentialSummary)
+	}
+}
+
 func TestErrorPayloadAPICodeSources(t *testing.T) {
 	cases := []struct {
 		name, body string

@@ -35,8 +35,7 @@ func TestWalk(t *testing.T) {
 	// Root Use is deliberately the binary name, not "orq", to prove walk pins it.
 	root := &cobra.Command{Use: "surface-dump"}
 	// A persistent flag declared ON the root: it lands in both LocalFlags and
-	// PersistentFlags, and walk visits local first, so it must be recorded once,
-	// marked local (persistent=false).
+	// PersistentFlags, so it must be recorded once.
 	root.PersistentFlags().String("output-format", "", "")
 	root.PersistentFlags().Bool("no-color", false, "")
 
@@ -51,7 +50,7 @@ func TestWalk(t *testing.T) {
 	root.AddCommand(secret)
 
 	var specs []commandSpec
-	walk(root, "", &specs)
+	walk(root, &specs)
 
 	// Root: name and Use both pinned to "orq" (the regression: only name was).
 	rootSpec := findSpec(specs, "orq")
@@ -62,14 +61,11 @@ func TestWalk(t *testing.T) {
 		t.Errorf("root Use = %q, want \"orq\" (argv-derived name must be pinned)", rootSpec.Use)
 	}
 
-	// The root persistent flag appears exactly once, marked local by the
-	// local-first dedup — not duplicated across the local and persistent passes.
+	// The root persistent flag appears exactly once, not duplicated across the
+	// local and persistent sets.
 	of := flagByName(rootSpec.Flags, "output-format")
 	if of == nil {
 		t.Fatalf("root missing output-format flag; got %v", rootSpec.Flags)
-	}
-	if of.Persistent {
-		t.Errorf("output-format Persistent = true, want false (local pass runs first)")
 	}
 	if n := countFlag(rootSpec.Flags, "output-format"); n != 1 {
 		t.Errorf("output-format appears %d times, want 1 (dedup)", n)

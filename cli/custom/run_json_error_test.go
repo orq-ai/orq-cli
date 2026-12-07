@@ -64,6 +64,7 @@ func TestFailingRunPrintsJSONErrorWhenFormatIsJSON(t *testing.T) {
 		{name: "flag, unknown root command", args: []string{"-o", "json", "definitely-not-a-command"}, wantCode: "usage_error", wantExit: 2},
 		{name: "flag, bad global before a passthrough command", args: []string{"-o", "json", "--no-input=notabool", "launch", "echo", "hi"}, wantCode: "usage_error", wantExit: 2},
 		{name: "environment", env: []string{"ORQ_OUTPUT_FORMAT=json"}, args: []string{"traces", "bogus"}, wantCode: "usage_error", wantExit: 2},
+		{name: "unflagged off a terminal", args: []string{"traces", "bogus"}, wantCode: "usage_error", wantExit: 2},
 		{name: "config file", config: "json", args: []string{"traces", "bogus"}, wantCode: "usage_error", wantExit: 2},
 		{name: "command error", args: []string{"traces", "list-spans", "abc", "-o", "json"}, wantCode: "error", wantExit: 1},
 		{name: "passthrough command failure", args: []string{"-o", "json", "launch", "claude"}, wantCode: "error", wantExit: 1},
@@ -94,7 +95,7 @@ func TestFailingRunPrintsJSONErrorWhenFormatIsJSON(t *testing.T) {
 	}
 
 	t.Run("text mode is unchanged", func(t *testing.T) {
-		_, stderr, code := run(t, t.TempDir(), nil, "traces", "bogus")
+		_, stderr, code := run(t, t.TempDir(), []string{"ORQ_OUTPUT_FORMAT=toon"}, "traces", "bogus")
 		want := "Error: unknown command \"bogus\" for \"orq traces\"\n\nRun 'orq traces --help' for usage.\n"
 		if stderr != want || code != 2 {
 			t.Fatalf("stderr = %q exit %d, want %q exit 2", stderr, code, want)

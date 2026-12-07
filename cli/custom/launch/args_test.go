@@ -191,3 +191,56 @@ func TestParseArgvTraceFlags(t *testing.T) {
 		t.Fatalf("--gateway must turn routing back on: %+v err=%v", flags, err)
 	}
 }
+
+// Goes through the real agent definitions: building GatewayFlags by hand is
+// how codex and opencode shipped with capture always off.
+func TestParseArgvCaptureOnlyAgents(t *testing.T) {
+	for _, name := range []string{"codex", "opencode"} {
+		opts := FindAgent(name).ParseOptions()
+
+		flags, rest, err := ParseArgv(nil, opts)
+		if err != nil || !flags.Trace || flags.Router || len(rest) != 0 {
+			t.Fatalf("%s: capture must default on without gateway routing: flags=%+v rest=%v err=%v", name, flags, rest, err)
+		}
+		for _, argv := range [][]string{{"--no-otel"}, {"--capture", "off"}, {"--capture=off"}} {
+			flags, rest, err = ParseArgv(argv, opts)
+			if err != nil || flags.Trace || len(rest) != 0 {
+				t.Fatalf("%s %v: must turn capture off: flags=%+v rest=%v err=%v", name, argv, flags, rest, err)
+			}
+		}
+		flags, rest, err = ParseArgv([]string{"--no-gateway"}, opts)
+		if err != nil || !flags.Trace || !reflect.DeepEqual(rest, []string{"--no-gateway"}) {
+			t.Fatalf("%s: --no-gateway belongs to the agent: flags=%+v rest=%v err=%v", name, flags, rest, err)
+		}
+	}
+
+	flags, rest, err := ParseArgv([]string{"--no-otel"}, FindAgent("kilo").ParseOptions())
+	if err != nil || flags.Trace || !reflect.DeepEqual(rest, []string{"--no-otel"}) {
+		t.Fatalf("kilo has no capture wiring: flags=%+v rest=%v err=%v", flags, rest, err)
+	}
+}
+
+func TestParseArgvLinkCommitsFollowsCapture(t *testing.T) {
+	for _, name := range []string{"claude", "codex", "opencode"} {
+		opts := FindAgent(name).ParseOptions()
+		for _, tc := range []struct {
+			argv []string
+			want bool
+		}{
+			{nil, true},
+			{[]string{"--no-link-commits"}, false},
+			{[]string{"--link-commits"}, true},
+			{[]string{"--capture", "off"}, false},
+			{[]string{"--no-otel", "--link-commits"}, false},
+		} {
+			flags, _, err := ParseArgv(tc.argv, opts)
+			if err != nil || flags.LinkCommits != tc.want {
+				t.Fatalf("%s %v: LinkCommits=%v, want %v (err %v)", name, tc.argv, flags.LinkCommits, tc.want, err)
+			}
+		}
+	}
+	flags, rest, err := ParseArgv([]string{"--no-link-commits"}, FindAgent("kilo").ParseOptions())
+	if err != nil || flags.LinkCommits || !reflect.DeepEqual(rest, []string{"--no-link-commits"}) {
+		t.Fatalf("kilo has no capture wiring: flags=%+v rest=%v err=%v", flags, rest, err)
+	}
+}

@@ -271,7 +271,11 @@ type agentResult struct {
 	// MCP failure on the same agent.
 	Otel      string `json:"otel,omitempty"`
 	OtelError string `json:"otel_error,omitempty"`
-	Error     string `json:"error,omitempty"`
+	// OtelPlugin is the orq-trace plugin installed with otel, as a one-line
+	// outcome; OtelPluginError is its failure or skip.
+	OtelPlugin      string `json:"otel_plugin,omitempty"`
+	OtelPluginError string `json:"otel_plugin_error,omitempty"`
+	Error           string `json:"error,omitempty"`
 	// MCPError is an MCP write that was attempted and failed. Separate from
 	// Error because Error is the gateway's — the final screen renders it under
 	// that label — and one agent can lose both wires in the same run. Folding
@@ -1855,7 +1859,10 @@ func writeAgentProvider(rep *reporter, client *auth.Client, state *authState, op
 			}
 			// An empty defaultModel is fine: codex omits the model key, kimi omits default_model.
 			writeProvider := spec.writeProvider
-			if opts.subscription {
+			// A run that never asked about the gateway keeps the billing mode
+			// on disk rather than quietly moving a subscription to the workspace.
+			keepSubscription := !opts.gatewayExplicit && spec.providerSubscription != nil && spec.providerSubscription(path)
+			if opts.subscription || keepSubscription {
 				if spec.writeSubscriptionProvider != nil {
 					writeProvider = spec.writeSubscriptionProvider
 				} else {
@@ -2024,7 +2031,7 @@ func resolveCapabilities(rep *reporter, opts *setupOptions, agents []string) ([]
 func capabilityLabels() map[string]string {
 	return map[string]string{
 		capGateway: fmt.Sprintf("%-9s route the agent's model calls through orq", capGateway),
-		capOtel:    fmt.Sprintf("%-9s trace the agent's sessions into orq", capOtel),
+		capOtel:    fmt.Sprintf("%-9s capture the agent's sessions as orq threads", capOtel),
 		capSkills:  fmt.Sprintf("%-9s install the orq skills so the agent knows how to use orq", capSkills),
 		capMCP:     fmt.Sprintf("%-9s give the agent orq's MCP tools (the agent logs in itself)", capMCP),
 	}
@@ -2449,6 +2456,16 @@ func printFinalScreen(rep *reporter, agents []agentResult, links map[string]stri
 			rows = append(rows, capRow{paint(ansiRed, "✗"), capOtel, a.OtelError})
 		case a.Otel != "":
 			rows = append(rows, capRow{paint(ansiOK, "✓"), capOtel, tilde(a.Otel)})
+		}
+		spec, _ := lookupAgent(a.Agent)
+		switch {
+		case a.OtelPluginError != "":
+			rows = append(rows, capRow{paint(ansiRed, "✗"), spec.tracePluginName, a.OtelPluginError})
+		case a.OtelPlugin != "":
+			rows = append(rows, capRow{paint(ansiOK, "✓"), spec.tracePluginName, a.OtelPlugin})
+			if spec.tracePluginHint != "" {
+				rows = append(rows, capRow{paint(ansiWarn, "!"), "", spec.tracePluginHint})
+			}
 		}
 		if len(rows) == 0 {
 			continue

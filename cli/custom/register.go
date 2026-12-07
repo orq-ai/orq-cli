@@ -51,6 +51,12 @@ var profileExemptCommands = map[string]bool{
 	"auth login":           true,
 	"auth logout":          true,
 	"setup":                true,
+	"threads":              true,
+	"threads git":          true,
+	"threads git setup":    true,
+	"threads git remove":   true,
+	"threads git status":   true,
+	"threads git notes":    true,
 	"auth setup":           true,
 	"auth profile add":     true,
 	"auth profile list":    true, // listing profiles is how you diagnose an unknown one
@@ -63,6 +69,7 @@ var profileExemptCommands = map[string]bool{
 	"update":               true, // updating must work without a credential; it touches no orq API
 	"orqi":                 true, // installs and launches orqi; touches no orq API
 	"version":              true, // reports build info only; never calls the API
+	"commands":             true, // walks the local command tree; never calls the API
 	"help":                 true,
 	"completion":           true,
 	"man-pages":            true,
@@ -147,6 +154,7 @@ func Register(root *cobra.Command, traceAPI commands.TraceAPI) {
 	annotateGlobalFlagEnvVars(root)
 	appendHelpFooter(root)
 	installUpdateNoticeHelp(root)
+	installHelpIndex(root)
 	improveArgErrors(root)
 	configureSubcommandSuggestions(root)
 	explainAPIErrors(root)
@@ -188,6 +196,36 @@ func installUpdateNoticeHelp(root *cobra.Command) {
 	})
 }
 
+// installHelpIndex makes `orq --help -o json` (and `orq help -o json`, and
+// the same for any subcommand) print the `orq commands` index for that subtree
+// instead of the text page. Only a machine format typed as -o on this command
+// line counts, read from the command's own -o where it has one: an exported
+// ORQ_OUTPUT_FORMAT or a saved default-format is a standing choice for results,
+// and must not turn every --help into JSON.
+func installHelpIndex(root *cobra.Command) {
+	help := root.HelpFunc()
+	root.SetHelpFunc(func(cmd *cobra.Command, args []string) {
+		format, ok := commands.TypedMachineFormat(cmd)
+		if !ok {
+			help(cmd, args)
+			return
+		}
+		restore, err := bartolocli.SetOutputFormat(format)
+		if err != nil {
+			err = bartolocli.NewUsageError(err)
+		} else {
+			defer restore()
+			err = commands.WriteIndex(cmd, cmd, false)
+		}
+		if err != nil {
+			commands.PrintError(bartolocli.Stderr, err, format == "json")
+			// Cobra's help path has no error return, so a bad -o or a hidden
+			// command exits here.
+			os.Exit(bartolocli.ExitCodeFor(err))
+		}
+	})
+}
+
 // chainPreRun appends a step to bartolo's single package-level PreRun hook,
 // which is the only seam there is: bartolo's Init owns root.PersistentPreRunE
 // and calls this hook from it, and cobra never looks at a PersistentPreRun on
@@ -197,6 +235,9 @@ func installUpdateNoticeHelp(root *cobra.Command) {
 func chainPreRun(step func(cmd *cobra.Command, args []string) error) {
 	prev := bartolocli.PreRun
 	bartolocli.PreRun = func(cmd *cobra.Command, args []string) error {
+		if rootLevelName(cmd) == "hook" {
+			return nil
+		}
 		if prev != nil {
 			if err := prev(cmd, args); err != nil {
 				return err
@@ -487,9 +528,9 @@ func applyStoredAPIKeyLogin() bool {
 // appear on every `orq version`. status, whoami and doctor are left out: they
 // are where a person goes to find out which credential is in use.
 var quietCredentialCommands = []string{
-	"version", "help", "help-config", "help-input", "default-format", "completion",
+	"version", "commands", "help", "help-config", "help-input", "default-format", "completion",
 	"__complete", "__completeNoDesc", "man-pages",
-	"auth profile", "auth sessions", "server", "update", "disconnect",
+	"auth profile", "auth sessions", "server", "update", "disconnect", "threads git",
 }
 
 func credentialIrrelevant(cmd *cobra.Command) bool {
@@ -822,10 +863,13 @@ func registerCommands(root *cobra.Command, traceAPI commands.TraceAPI) {
 	root.AddCommand(commands.NewLaunchCommand())
 	root.AddCommand(commands.NewOrqiCommand())
 	root.AddCommand(commands.NewSetupCommand())
+	root.AddCommand(commands.NewHookCommand())
+	root.AddCommand(commands.NewThreadsCommand())
 	root.AddCommand(commands.NewConnectCommand())
 	root.AddCommand(commands.NewDisconnectCommand())
 	root.AddCommand(commands.NewUpdateCommand())
 	root.AddCommand(commands.NewVersionCommand())
+	root.AddCommand(commands.NewCommandsCommand())
 	installSkillsRefreshPreRun()
 	installUpdateNoticePreRun()
 }
@@ -1189,6 +1233,15 @@ func stillRecorded(res *skills.Result) []string {
 	return out
 }
 
+// rootLevelName is the name of the root-level command cmd sits under.
+func rootLevelName(cmd *cobra.Command) string {
+	top := cmd
+	for top.Parent() != nil && top.Parent().Parent() != nil {
+		top = top.Parent()
+	}
+	return top.Name()
+}
+
 // skillsCommand reports whether cmd is one whose job involves the skills on
 // this machine, and therefore one that should converge them first.
 //
@@ -1199,11 +1252,7 @@ func skillsCommand(cmd *cobra.Command) bool {
 	if cmd == nil {
 		return false
 	}
-	top := cmd
-	for top.Parent() != nil && top.Parent().Parent() != nil {
-		top = top.Parent()
-	}
-	switch top.Name() {
+	switch rootLevelName(cmd) {
 	// launch installs session links; connect and disconnect are the whole
 	// point; setup installs skills itself (see instrumentAgents in
 	// setup.go). doctor is deliberately absent: it reports
@@ -1249,7 +1298,7 @@ func improveArgErrors(cmd *cobra.Command) {
 			if err == nil {
 				return nil
 			}
-			return fmt.Errorf("%w\n\nUsage:\n  %s\n\nRun '%s --help' for details.", err, c.UseLine(), c.CommandPath())
+			return bartolocli.NewUsageError(fmt.Errorf("%w\n\nUsage:\n  %s\n\nRun '%s --help' for details.", err, c.UseLine(), c.CommandPath()))
 		}
 	}
 	for _, sub := range cmd.Commands() {

@@ -76,6 +76,9 @@ type GatewayFlags struct {
 	// --no-otel. ParseArgv applies these defaults; the struct's zero value is off.
 	Router bool
 	Trace  bool
+	// LinkCommits installs the commit-linking git hooks in the repository the
+	// agent runs in. It follows Trace and is turned off with --no-link-commits.
+	LinkCommits bool
 	// Subscription keeps the agent's own subscription login as the model credential; only parsed for agents with SubscriptionAuth set.
 	Subscription bool
 	// MCPEnvAuth is --mcp-auth env: the session's orq MCP entry authenticates with

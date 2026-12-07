@@ -67,8 +67,8 @@ jobs:
         run: |
           set -euo pipefail
           ./scripts/vendor-skills.sh "$(jq -r .ref cli/custom/skills/assets/SOURCE.json)"
-          git diff --exit-code -- cli/custom/skills/assets cli/custom/launch/assets/orq-trace
-          untracked="$(git ls-files --others --exclude-standard -- cli/custom/skills/assets cli/custom/launch/assets/orq-trace)"
+          git diff --exit-code -- cli/custom/skills/assets cli/custom/launch/assets/orq-trace cli/custom/launch/assets/orq-trace-opencode
+          untracked="$(git ls-files --others --exclude-standard -- cli/custom/skills/assets cli/custom/launch/assets/orq-trace cli/custom/launch/assets/orq-trace-opencode)"
           if [ -n "$untracked" ]; then
             printf 'vendored files missing from the commit:\n%s\n' "$untracked" >&2
             exit 1
@@ -267,11 +267,22 @@ jobs:
       - name: go test
         run: go test ./cli/custom/skills/
       - name: install.ps1 integration tests under Windows PowerShell 5.1
+        # Independent of the go test step: a skills failure must not hide an installer regression.
+        if: ${{ !cancelled() }}
         shell: powershell
         run: .\scripts\test-install-ps1.ps1
       - name: install.ps1 integration tests under PowerShell 7
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: .\scripts\test-install-ps1.ps1
+      - name: published install.ps1 one-liner under Windows PowerShell 5.1
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: .\scripts\test-install-ps1-live.ps1
+      - name: published install.ps1 one-liner under PowerShell 7
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: .\scripts\test-install-ps1-live.ps1
 
   installer:
     name: install.sh runs under dash

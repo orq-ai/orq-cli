@@ -107,6 +107,10 @@ func apiErrorFix(status int, body string) string {
 	switch {
 	case status == http.StatusUnauthorized && strings.Contains(strings.ToLower(body), "not authorized"):
 		return forbiddenGuidance()
+	case auth.IsUnreadableCredential(status, []byte(body)) && explicitAPIKey:
+		return "The server could not read the API key: it is mistyped, cut short, or not an orq.ai key. Copy the whole key again; `orq doctor` shows where it is set."
+	case auth.IsUnreadableCredential(status, []byte(body)):
+		return "The server could not read the credential. Run `orq auth login`; `orq doctor` shows which credential is in use."
 	case status == http.StatusUnauthorized:
 		return "The credential was rejected. `orq doctor` shows which one is in use; run `orq auth login` or replace the key."
 	case status == http.StatusForbidden && explicitAPIKey && strings.Contains(strings.ToLower(body), "out of scope"):

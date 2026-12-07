@@ -1101,6 +1101,33 @@ func (c *Client) jsonRequest(method, url, bearer string, body any, out any) erro
 	return nil
 }
 
+// UnreadableCredentialSummary replaces the API's 401 for a credential it cannot
+// parse: "Authorization token format is invalid. Expected a valid JWT token."
+// Not every orq key is a JWT (see the shapes in projects.go), so the JWT
+// wording sends someone with a mistyped key looking for a token-format bug.
+// Matching the server's prose is a stopgap until it returns a distinct code.
+const UnreadableCredentialSummary = "the credential is not valid"
+
+var unreadableCredentialPattern = regexp.MustCompile(`(?i)token format is invalid|expected a valid jwt`)
+
+func unreadableCredential(status int, message string) bool {
+	return status == http.StatusUnauthorized && unreadableCredentialPattern.MatchString(message)
+}
+
+// IsUnreadableCredential reports whether an error response is the API's
+// cannot-parse-the-credential 401.
+func IsUnreadableCredential(status int, raw []byte) bool {
+	var body struct {
+		Message string `json:"message"`
+		Error   string `json:"error"`
+		Detail  string `json:"detail"`
+	}
+	if json.Unmarshal(raw, &body) != nil {
+		return false
+	}
+	return unreadableCredential(status, firstNonEmpty(body.Message, body.Error, body.Detail))
+}
+
 // DescribeAPIError turns an error response into something actionable. A bare
 // "Request body failed validation." tells the user nothing, so any per-field
 // detail the API returned is appended, then the doc link and the request id
@@ -1158,6 +1185,9 @@ func ParseAPIErrorBody(status int, raw []byte) APIErrorBody {
 	out := APIErrorBody{Summary: firstNonEmpty(body.Message, body.Error, body.Detail)}
 	if out.Summary == "" {
 		out.Summary = fmt.Sprintf("request failed with status %d", status)
+	}
+	if unreadableCredential(status, out.Summary) {
+		out.Summary = UnreadableCredentialSummary
 	}
 
 	// Current API errors carry one problem as details.reason plus the

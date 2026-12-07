@@ -11,7 +11,7 @@ Manage prompts, agents, deployments, knowledge bases, evaluators, and the rest o
 - [Installation](#installation)
 - [Quick start](#quick-start)
 - [Authentication](#authentication), [Workspaces](#workspaces), [Projects](#projects)
-- [Diagnostics](#diagnostics) and [Output formats](#output-formats)
+- [Diagnostics](#diagnostics), [Command index](#command-index) and [Output formats](#output-formats)
 - [Command reference](#command-reference)
 - [Launch](#launch) coding agents through the gateway, and [orqi](#orqi)
 - [Environment variables](#environment-variables)
@@ -54,6 +54,20 @@ curl -fsSL .../install.sh | sh -s -- --channel rc
 
 `ORQ_CLI_VERSION`, `ORQ_CLI_CHANNEL` and `ORQ_CLI_INSTALL_DIR` still work as equivalents of `--version`, `--channel` and `--install-dir`. `--channel` and `--version` together are an error, but an exported `ORQ_CLI_CHANNEL` is ambient config and is ignored rather than rejected when `--version` pins a release — that is the combination `orq update` passes. A checksum *mismatch* aborts the install, as does any failure to fetch the checksum other than a 404; releases published before the checksum assets existed simply skip verification with a notice.
 
+### Windows (PowerShell)
+
+```powershell
+& ([scriptblock]::Create((irm https://github.com/orq-ai/orq-cli/releases/latest/download/install.ps1)))
+```
+
+The Windows counterpart of `install.sh`: installs `orq.exe` to `~\.orq\bin`, verifies it against the release's `.sha256`, adds that directory to your user `PATH`, and runs `orq setup`. Works in Windows PowerShell 5.1 and PowerShell 7. Options (`-Version`, `-Channel rc`, `-InstallDir`, `-NoModifyPath`, `-NoSetup`) go after the scriptblock:
+
+```powershell
+& ([scriptblock]::Create((irm https://github.com/orq-ai/orq-cli/releases/latest/download/install.ps1))) -NoModifyPath
+```
+
+npm (above) works on Windows too, as does the pre-built `orq-win32-x64.exe` (below).
+
 ### Pre-built release binaries
 
 Grab a binary for your platform from the [Releases page](https://github.com/orq-ai/orq-cli/releases). Assets are named `orq-<os>-<arch>[.exe]`.
@@ -95,7 +109,7 @@ orq setup                          # sign in, create the key, then offers to con
 orq connect                        # wire every detected agent through the gateway
 orq connect codex kimi             # specific agents
 orq connect codex gateway          # one capability: gateway, otel, skills or mcp
-orq connect claude otel            # configure native OpenTelemetry metrics and logs
+orq connect claude otel            # capture Claude Code sessions: native telemetry and the orq-trace plugin
 orq connect claude mcp skills --local   # this project only (mcp and skills have a project scope)
 orq connect --dry-run              # show the files that would change
 orq disconnect codex               # remove exactly what connect wrote
@@ -113,7 +127,7 @@ Connect handles four capabilities: `gateway`, `otel`, `skills` and `mcp`. Name n
 
 If the collector endpoint or authorization header was edited, disconnect disables native export and keeps the recovery record beside the settings file. Follow its instructions to resolve the changed fields before retrying; it never prints credentials.
 
-This capability disables native trace export and does not install trace hooks. `--status` checks the native settings, and `orq disconnect claude otel` removes the Orq native exporter settings while preserving unrelated settings, hooks, and plugin installations. To remove an `orq-trace` plugin installed by an earlier CLI, explicitly run `claude plugin uninstall orq-trace@orq-claude-plugin`. Session tracing through `orq launch claude --otel` remains separate.
+This capability disables native trace export and installs the `orq-trace` plugin through Claude's plugin manager (`claude plugin install orq-trace --marketplace orq-ai/assistant-plugins --scope user`), so sessions started with plain `claude` are captured as coding threads, not only those started with `orq launch claude`. The plugin gets the same durable key as its sensitive `ORQ_API_KEY` option, passed on stdin, and its collector from `ORQ_OTLP_ENDPOINT`, which connect writes beside the native settings because Claude Code hides `OTEL_*` from hooks. A run on the login token installs the plugin without a key. A plugin you installed yourself is reported and left as is, and without the `claude` CLI on PATH the plugin step is skipped. `--status` checks the native settings and the plugin connect installed. `orq disconnect claude otel` removes the Orq native exporter settings, uninstalls the plugin when connect installed it, and removes the `orq-claude-plugin` marketplace when connect added it and no other plugin comes from it; unrelated settings, hooks and plugin installations are preserved. After `orq setup` captures Claude Code, it offers to link commits in the current repository with `orq threads git setup`, and names the command instead when it runs under `--yes`, without a terminal, or outside a repository.
 
 `--global` (the default) writes machine-wide, `--local` writes to this project: `mcp` goes into the agent's project config file (`.mcp.json`, `.codex/config.toml`, `opencode.json`, `kilo.json`, `.kimi-code/mcp.json`, `.cursor/mcp.json`), and `skills` into `./.claude/skills` for Claude Code and `./.agents/skills` for every other agent — the two directories `npx skills` uses, anchored at the directory you run from. Add the directories it writes to `.gitignore`; connect names them, and the links point into `~/.orq`. `gateway` and `otel` are machine-wide whatever the flag says. `--local` is refused from your home directory, where the config it would produce would follow you into every session started from home. A bare `orq disconnect` removes both scopes; a local install made from another directory is counted and left for a `--local` run from there. Codex loads its project config only for a repository marked trusted in `~/.codex/config.toml`; connect prints the line to add.
 
@@ -280,7 +294,14 @@ Without a terminal, `orq switch` needs both halves named — `orq switch <worksp
 orq doctor
 orq doctor -o json        # machine-readable
 orq doctor --fix           # chmod the credential paths the permissions check flags (Unix; exits 1 if a repair fails)
+orq doctor --strict        # also exit 1 when no credential is configured
 ```
+
+`doctor` exits 1 when a check fails (a session it cannot load, a rejected
+credential) and 0 otherwise; being offline does not count. Having no credential
+at all (no session, no API key) is only a warning and exits 0 unless you pass
+`--strict`. Other warnings, such as an unwired MCP entry or outdated skills,
+exit 0 even with `--strict`.
 
 `doctor` reports:
 
@@ -295,10 +316,40 @@ orq doctor --fix           # chmod the credential paths the permissions check fl
 
 ---
 
+## Command index
+
+```sh
+orq commands -o json | jq -r '.commands[].path'   # every runnable command, path and short help only
+orq commands traces list-spans -o json            # the full entry for one command, flags included
+orq commands traces -o json                       # a group lists its subtree the slim way
+orq commands --flags -o json                      # the full entry for every command
+orq --help -o json                                # same as `orq commands`; `orq <cmd> --help -o json` same as `orq commands <cmd>`
+```
+
+The result has `global_flags`, the flags every command accepts (`-h/--help`
+among them), `body_flags`, the request-body flags (`--stdin`, `--from-file`,
+`--example`) of every command marked `"body_input": true`, and `commands`.
+
+By default each command has only `path` and `short`. A full entry adds `use`,
+`args` (the usage line after the name), `aliases`, `group` (its help section),
+`runnable`, `deprecated`, `body_input` and `flags`, its own flags (`name`,
+`shorthand`, `type`, `default`, `usage`). Empty values are left out, and so is a
+bool's `false` default. A command whose body flags differ from `body_flags` keeps
+them in its own `flags`. Hidden commands are left out, and asking for one is a
+usage error. Flags are not marked required: generated commands list their
+required body fields in `orq <cmd> --help`.
+
+Only a machine format typed as `-o` turns `--help` into the index, and
+`orq -o json` with no command is the same as `orq --help -o json`.
+`ORQ_OUTPUT_FORMAT` and `orq default-format` leave help as text. `orq --version -o json`
+prints the same object as `orq version -o json`.
+
+---
+
 ## Output formats
 
 ```sh
-orq agents list                             # table at a terminal, TOON when piped
+orq agents list                             # table at a terminal, JSON when piped
 orq agents list --output-format toon        # TOON
 orq agents list --output-format json        # JSON (or the -o json shorthand)
 orq agents list --output-format yaml        # YAML
@@ -375,12 +426,14 @@ surface changes are always a reviewed diff.
 | `orq doctor` | Diagnose config, auth, reachability (`--fix` repairs loose credential permissions) |
 | `orq update` | Update this binary to the latest release (`--check` reports only) |
 | `orq version` | Print the CLI version, the orq API version it was built against, and the install method |
+| `orq commands [path...]` | List the commands for scripts and agents; a command path or `--flags` gives usage, group and flags (see [Command index](#command-index)) |
 | `orq request <method> <path>` | Raw API escape hatch (uses configured auth) |
 | `orq server list` | List OpenAPI-registered servers |
 | `orq completion bash\|zsh\|fish\|powershell` | Generate shell completions |
 | `orq default-format <json\|yaml\|toon\|table>` | Persist a default output format |
 | `orq launch <agent>` | Launch a coding agent routed through the AI Router (see [Launch](#launch)) |
 | `orq orqi` | Run orqi, the orq.ai assistant, installing it on first use (see [orqi](#orqi)) |
+| `orq threads git setup\|remove\|status\|notes` | Link a repo's commits and merges to the coding-agent threads that made them (`--repo DIR`; `--dry-run` on `setup` and `remove`) |
 
 ### Resource commands
 
@@ -419,7 +472,7 @@ orq datasets delete <id> --force   # required in CI
 ```sh
 orq launch claude                 # Claude Code, with model calls through the orq AI Router
 orq launch claude --no-gateway    # ...on your own Anthropic login instead
-orq launch claude --no-otel       # ...without capturing the session in your workspace
+orq launch claude --capture off   # ...without capturing the session in your workspace
 orq launch codex                  # OpenAI Codex CLI
 orq launch opencode               # OpenCode
 orq launch kilo                   # Kilo CLI (OpenCode fork)
@@ -470,14 +523,14 @@ automatically.
 
 orq's skills are linked into the agent's skills directory under the directory you launch from (`./.claude/skills`, `./.agents/skills`) **for the session only**, and under your home directory when launched from there; nothing is installed permanently. Opt out with `--no-skills`. `ORQ_SKILLS_URL` pins your own plugin zip instead, which claude then fetches with `--plugin-url`.
 
-### Claude Code: `--gateway`, `--no-gateway` and `--no-otel`
+### Claude Code: `--gateway`, `--no-gateway` and `--capture`
 
 `orq launch claude` routes Claude Code's model calls through the orq AI Router and picks no model for it, so a `/model` choice survives a restart. Gateway routing and session tracing are on, like MCP and skills:
 
-- Tracing turns on Claude Code's metrics and logs export to `<host>/v2/otel` and loads the `orq-trace` plugin for that session only, through `--plugin-dir`. The plugin ships inside the binary and writes the session's spans; Claude Code's own trace exporter stays off so it does not create duplicate session spans. The plugin itself is never installed into `~/.claude`, and its hooks need `node` on PATH. If you already have `orq-trace` installed and enabled, the launcher uses your copy instead of loading a second one. `--no-otel` leaves the session uncaptured. `orq connect claude otel` configures native metrics and logs for sessions started directly with `claude`; it does not install the trace plugin. A separately installed trace plugin remains under Claude Code's plugin manager.
+- Tracing turns on Claude Code's metrics and logs export to `<host>/v2/otel` and loads the `orq-trace` plugin for that session only, through `--plugin-dir`. The plugin ships inside the binary and writes the session's spans; Claude Code's own trace exporter stays off so it does not create duplicate session spans. The plugin itself is never installed into `~/.claude`, and its hooks need `node` on PATH. If you already have `orq-trace` installed and enabled, the launcher uses your copy instead of loading a second one. `--capture off` (or `--no-otel`) loads no plugin and leaves Claude Code's own telemetry off, so the session is uncaptured. `--capture local` is reserved until the local catalog exists. `orq connect claude otel` configures native metrics and logs for sessions started directly with `claude`; it does not install the trace plugin. A separately installed trace plugin remains under Claude Code's plugin manager.
 - `--gateway` explicitly selects the default routing through `<host>/v3/anthropic`, where usage bills to the workspace the launcher names. `--no-gateway` keeps model calls on your own Anthropic login. No model is forced, and the launcher sets no `ANTHROPIC_DEFAULT_*_MODEL` tier: Claude Code resolves `/model opus|sonnet|haiku` to current model ids itself and the gateway serves them. This was checked with Claude Code 2.1.330. An older Claude Code resolves the tiers to older models without an error (2.1.281 sends haiku as `claude-haiku-4-5-20251001` and sonnet as `claude-sonnet-5`); update it, or export the tier variable with a bare id such as `claude-opus-5-5` to pin a model.
 
-With default routing and tracing the same call is recorded twice, once as a router row and once in the session trace, with different trace ids, so summing cost across both double-counts. `--no-otel` keeps one copy.
+With default routing and capture the plugin records the session's events and the AI Router records each model call, and the router's calls attach to the events. `--capture off` leaves the router's record only.
 
 ### Shared flags
 
@@ -495,8 +548,8 @@ With default routing and tracing the same call is recorded twice, once as a rout
 | `--no-skills` | Do not link orq's skills into the agent for this session |
 | `--gateway` | claude only: route model calls through the orq AI Router, onto workspace billing — the default |
 | `--no-gateway` | claude only: keep model calls on your own Anthropic login |
-| `--otel` | claude only: capture the session as a trace in your workspace — the default |
-| `--no-otel` | claude only: do not capture this session |
+| `--capture <mode>` | claude only: `workspace` captures the session in your workspace — the default; `off` does not capture it |
+| `--otel`, `--no-otel` | claude only: same as `--capture workspace` and `--capture off` |
 | `-p, --prompt <text>` | One-shot prompt, mapped to the agent's own syntax |
 | `--dry-run` | Print the resolved command and env (key redacted) without launching |
 
