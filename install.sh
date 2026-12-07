@@ -27,10 +27,9 @@
 # this repository, verifies it against the published .sha256, and drops it at
 # $ORQ_CLI_INSTALL_DIR/orq.
 #
-# For Windows, install via npm instead:
-#   npm install -g @orq-ai/cli
-# or download orq-win32-x64.exe from
-#   https://github.com/orq-ai/orq-cli/releases/latest
+# For Windows, use the PowerShell installer:
+#   & ([scriptblock]::Create((irm https://github.com/orq-ai/orq-cli/releases/latest/download/install.ps1)))
+# or npm: npm install -g @orq-ai/cli
 
 set -eu
 
@@ -97,10 +96,9 @@ Environment (flags win when both are given):
                         when --version pins a release.
   ORQ_CLI_INSTALL_DIR   Same as --install-dir.
 
-For Windows, install via npm instead:
-  npm install -g @orq-ai/cli
-or download orq-win32-x64.exe from
-  https://github.com/orq-ai/orq-cli/releases/latest
+For Windows, use the PowerShell installer:
+  & ([scriptblock]::Create((irm https://github.com/orq-ai/orq-cli/releases/latest/download/install.ps1)))
+or npm: npm install -g @orq-ai/cli
 USAGE
 }
 
@@ -269,10 +267,9 @@ case "$uname_s" in
   Linux)  os="linux" ;;
   MINGW*|MSYS*|CYGWIN*|Windows_NT)
     err "Windows is not supported by this installer."
-    err "Install it on Windows in one of these ways:"
-    err "  npm install -g @orq-ai/cli"
-    err "  or download orq-win32-x64.exe from https://github.com/orq-ai/orq-cli/releases/latest"
-    err "    and put it on your PATH as orq.exe"
+    err "Install it from PowerShell instead:"
+    err "  & ([scriptblock]::Create((irm https://github.com/orq-ai/orq-cli/releases/latest/download/install.ps1)))"
+    err "or with npm: npm install -g @orq-ai/cli"
     exit 1
     ;;
   *)

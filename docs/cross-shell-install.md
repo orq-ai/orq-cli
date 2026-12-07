@@ -61,22 +61,21 @@ for checksum acceptance and rejection, architecture and channel guards,
 install, rollback, and PATH persistence. The Unix installer has a separate
 Ubuntu job running under `dash`.
 
-### Rollout steps to ship it
+### Rollout status
 
-1. The release pipeline now stamps and uploads `install.ps1` with its `.sha256`
-   alongside `install.sh`. This takes effect when a release is cut from the
-   merged change.
-2. Serve it at `https://cli.orq.ai/install.ps1`. The `cli.orq.ai` redirect that
-   serves `install.sh` lives outside this repo; the same mechanism needs an
-   `install.ps1` route before the one-liner can be advertised.
-3. Keep the Windows PowerShell 5.1 and pwsh 7 integration tests green, and run
-   one live download on Windows before advertising the endpoint. Evaluate
-   Authenticode signing for the Windows executable: a consumer antivirus
+1. Done: the release pipeline stamps and uploads `install.ps1` with its `.sha256`
+   alongside `install.sh`.
+2. Advertised at the release-asset URL, which needs no route outside this repo:
+   `& ([scriptblock]::Create((irm https://github.com/orq-ai/orq-cli/releases/latest/download/install.ps1)))`.
+   The README, `install.sh`'s Windows message and `--help` name it.
+   `https://cli.orq.ai/install.ps1` still serves `install.sh` (the redirect lives
+   outside this repo); once it gets an `install.ps1` route, switch the advertised
+   URL to it.
+3. The Windows job runs the offline integration tests under Windows PowerShell
+   5.1 and pwsh 7, then the advertised one-liner against the live latest release
+   (`-NoSetup -NoModifyPath`) and runs the installed `orq.exe`. Authenticode
+   signing of the Windows executable is still open: a consumer antivirus
    quarantined an unsigned build during review.
-4. Only then update the README install section to add:
-   `& ([scriptblock]::Create((irm https://cli.orq.ai/install.ps1)))`.
-
-Until step 2 is done, do not advertise the one-liner: it would 404.
 
 ## Other POSIX shells: low value, document rather than build
 

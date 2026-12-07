@@ -272,6 +272,17 @@ jobs:
       - name: install.ps1 integration tests under PowerShell 7
         shell: pwsh
         run: .\scripts\test-install-ps1.ps1
+      - name: advertised install.ps1 one-liner against the live release
+        # The README and install.sh advertise this exact command, so run it the
+        # way a user would: the published asset, the latest release, a real
+        # download and checksum check. -NoSetup and -NoModifyPath keep it
+        # non-interactive and off the runner's profile.
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'orq-bin'
+          & ([scriptblock]::Create((irm https://github.com/orq-ai/orq-cli/releases/latest/download/install.ps1))) -NoSetup -NoModifyPath -InstallDir $dir
+          & (Join-Path $dir 'orq.exe') version -o json
 
   installer:
     name: install.sh runs under dash
