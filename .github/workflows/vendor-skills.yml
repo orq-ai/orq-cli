@@ -27,8 +27,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        # persist-credentials required: the job pushes the bump branch.
-        # zizmor: ignore[artipacked]
+        with:
+          # The bump commit goes through the API, not `git push`.
+          persist-credentials: false
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -106,12 +107,31 @@ jobs:
           # force-pushes over the open PR instead of stacking another one.
           branch="bot/vendor-assistant-plugins"
           title="chore(skills): vendor assistant-plugins $TAG"
-          git config user.name "Orq GitHub Actions"
-          git config user.email "admin@orq.ai"
-          git switch -c "$branch"
+          # A `git commit` on the runner is unsigned. A commit made through the
+          # Git Data API with GITHUB_TOKEN is signed by GitHub and shows as
+          # Verified, so build it server-side (as release-pipeline.yml does).
           git add cli/custom/skills/assets cli/custom/launch/assets/orq-trace
-          git commit -m "$title"
-          git push --force origin "$branch"
+          : > tree-items.jsonl
+          while IFS= read -r path; do
+            if [ -f "$path" ]; then
+              mode=100644
+              [ -x "$path" ] && mode=100755
+              base64 < "$path" | tr -d '\n' > blob.b64
+              blob_sha="$(jq -n --rawfile c blob.b64 '{content:$c, encoding:"base64"}' \
+                | gh api "repos/$GITHUB_REPOSITORY/git/blobs" --input - --jq .sha)"
+              jq -nc --arg p "$path" --arg m "$mode" --arg s "$blob_sha" \
+                '{path:$p, mode:$m, type:"blob", sha:$s}' >> tree-items.jsonl
+            else
+              jq -nc --arg p "$path" '{path:$p, mode:"100644", type:"blob", sha:null}' >> tree-items.jsonl
+            fi
+          done < <(git diff --cached --name-only)
+          new_tree="$(jq -sc --arg base "$(git rev-parse 'HEAD^{tree}')" '{base_tree:$base, tree:.}' tree-items.jsonl \
+            | gh api "repos/$GITHUB_REPOSITORY/git/trees" --input - --jq .sha)"
+          new_commit="$(gh api "repos/$GITHUB_REPOSITORY/git/commits" \
+            -f message="$title" -f tree="$new_tree" -f "parents[]=$(git rev-parse HEAD)" --jq .sha)"
+          # Force-move the fixed branch to the new commit, creating it on the first run.
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/$branch" -f sha="$new_commit" -F force=true \
+            || gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/heads/$branch" -f sha="$new_commit"
           if [ "$RESULT" = "pass" ]; then
             tests="\`make test\` passed on the vendored tree ([run]($RUN_URL))."
           else
