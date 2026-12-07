@@ -474,3 +474,100 @@ func TestBareConnectKeepsClaudeSubscriptionBilling(t *testing.T) {
 		t.Fatalf("bare connect moved the subscription route to workspace billing: %v", env)
 	}
 }
+
+// A route that is orq's only by its header runs through the user's own proxy:
+// disconnect drops the orq key and leaves the proxy and its bearer alone.
+func TestClaudeGatewayDisconnectKeepsUserProxy(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	writeSettings(t, path, map[string]any{"env": map[string]any{
+		"ANTHROPIC_BASE_URL":    "https://proxy.example.com",
+		"ANTHROPIC_AUTH_TOKEN":  "proxy-token",
+		launch.ClaudeHeadersEnv: "x-orq-api-key: orq-key-0",
+	}})
+	if _, err := removeClaudeGateway(path); err != nil {
+		t.Fatal(err)
+	}
+	env := settingsEnv(t, path)
+	if len(env) != 2 || env["ANTHROPIC_BASE_URL"] != "https://proxy.example.com" || env["ANTHROPIC_AUTH_TOKEN"] != "proxy-token" {
+		t.Fatalf("disconnect left %v, want the user's proxy and bearer only", env)
+	}
+}
+
+func TestClaudeBaseURLOverride(t *testing.T) {
+	root := t.TempDir()
+	saved := claudeManagedDir
+	claudeManagedDir = filepath.Join(root, "managed")
+	t.Cleanup(func() { claudeManagedDir = saved })
+	user := filepath.Join(root, "home", "settings.json")
+	repo := filepath.Join(root, "repo")
+	dir := filepath.Join(repo, "sub")
+	for _, d := range []string{filepath.Join(repo, ".git"), filepath.Join(dir, ".claude"), filepath.Join(repo, ".claude"), filepath.Join(claudeManagedDir, "managed-settings.d"), filepath.Dir(user)} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	base := func(p, v string) {
+		writeSettings(t, p, map[string]any{"env": map[string]any{"ANTHROPIC_BASE_URL": v}})
+	}
+	noShell := func(string) string { return "" }
+	shell := func(k string) string {
+		if k == "ANTHROPIC_BASE_URL" {
+			return "https://shell.example.com"
+		}
+		return ""
+	}
+	check := func(name, wantSource, wantBase string, getenv func(string) string) {
+		t.Helper()
+		source, got := claudeBaseURLOverride(user, dir, getenv)
+		if source != wantSource || got != wantBase {
+			t.Fatalf("%s: got (%q, %q), want (%q, %q)", name, source, got, wantSource, wantBase)
+		}
+	}
+
+	check("no user base, shell sets it", "the shell's ANTHROPIC_BASE_URL", "https://shell.example.com", shell)
+	base(user, launch.DefaultClaudeGatewayURL)
+	check("user file beats the shell", "", "", shell)
+	shared := filepath.Join(dir, ".claude", "settings.json")
+	base(shared, launch.DefaultClaudeGatewayURL+"/")
+	check("same value elsewhere is no override", "", "", noShell)
+	base(shared, "https://team.example.com")
+	check("shared project", shared, "https://team.example.com", noShell)
+	local := filepath.Join(dir, ".claude", "settings.local.json")
+	base(local, "https://local.example.com")
+	check("local beats shared", local, "https://local.example.com", noShell)
+	rootLocal := filepath.Join(repo, ".claude", "settings.local.json")
+	base(rootLocal, "https://root.example.com")
+	check("git root local beats the start directory's", rootLocal, "https://root.example.com", noShell)
+	dropIn := filepath.Join(claudeManagedDir, "managed-settings.d", "10-proxy.json")
+	base(dropIn, "https://managed.example.com")
+	check("managed beats all", dropIn, "https://managed.example.com", noShell)
+}
+
+func TestConnectStatusWarnsOnProjectBaseURLOverride(t *testing.T) {
+	home := connectStatusHarness(t)
+	dir := filepath.Join(home, ".claude")
+	t.Setenv("CLAUDE_CONFIG_DIR", dir)
+	saved := claudeManagedDir
+	claudeManagedDir = filepath.Join(home, "managed")
+	t.Cleanup(func() { claudeManagedDir = saved })
+	project := t.TempDir()
+	for _, d := range []string{dir, filepath.Join(project, ".claude")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeSettings(t, filepath.Join(project, ".claude", "settings.json"), map[string]any{"env": map[string]any{
+		"ANTHROPIC_BASE_URL": launch.DefaultClaudeGatewayURL,
+	}})
+	t.Chdir(project)
+	got := captureOutput(t, func() {
+		c := NewConnectCommand()
+		c.SetArgs([]string{"--status", "claude", "gateway"})
+		if err := c.Execute(); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if !strings.Contains(got, "routes through orq") || !strings.Contains(got, filepath.Join(".claude", "settings.json")) {
+		t.Fatalf("status hides the project file that routes Claude:\n%s", got)
+	}
+}

@@ -66,9 +66,19 @@ func ClaudeEnvOrqRoute(env map[string]any, getenv func(string) string) (route, s
 	}
 	headers, _ := env[claudeHeadersEnv].(string)
 	subscription = HeadersCarryOrqKey(headers)
-	custom := strings.TrimRight(strings.TrimSpace(getenv("ORQ_ANTHROPIC_BASE_URL")), "/")
-	route = subscription || (custom != "" && base == custom) || strings.HasSuffix(base, "/v3/anthropic")
+	route = subscription || ClaudeBaseIsOrq(base, getenv)
 	return route, route && subscription
+}
+
+// ClaudeBaseIsOrq reports whether base is an orq anthropic endpoint:
+// ORQ_ANTHROPIC_BASE_URL, or any URL ending in /v3/anthropic.
+func ClaudeBaseIsOrq(base string, getenv func(string) string) bool {
+	base = strings.TrimRight(strings.TrimSpace(base), "/")
+	if base == "" {
+		return false
+	}
+	custom := strings.TrimRight(strings.TrimSpace(getenv("ORQ_ANTHROPIC_BASE_URL")), "/")
+	return (custom != "" && base == custom) || strings.HasSuffix(base, "/v3/anthropic")
 }
 
 // HeadersCarryOrqKey reports whether a newline-separated Claude custom-headers

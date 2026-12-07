@@ -454,7 +454,7 @@ func runConnectStatus(opts *setupOptions, args []string) error {
 		reportBrokenSkillLinks(rep, agents)
 	}
 	if hasCap(caps, capGateway) {
-		reportGatewayWarnings(rep, wired)
+		reportGatewayWarnings(rep, wired, agents)
 	}
 	if hasCap(caps, capOtel) {
 		reportOtelWarnings(rep, agents)
@@ -527,10 +527,20 @@ func reportOtelWarnings(rep *reporter, agents []string) {
 }
 
 // reportGatewayWarnings says why a gateway row carries a warning.
-func reportGatewayWarnings(rep *reporter, wired []wiredTarget) {
+// It also names a settings source above Claude's user settings.json that
+// overrides the route, wired or not.
+func reportGatewayWarnings(rep *reporter, wired []wiredTarget, agents []string) {
 	for _, w := range wired {
 		if w.capability == capGateway && w.warning != "" {
 			rep.warn("%-8s %-9s %s", w.agent, capGateway, w.warning)
+		}
+	}
+	if !slices.Contains(agents, "claude") {
+		return
+	}
+	if path, err := launch.ClaudeSettingsPath(os.Getenv); err == nil {
+		if w := claudeBaseURLOverrideWarning(path); w != "" {
+			rep.warn("%-8s %-9s %s", "claude", capGateway, w)
 		}
 	}
 }

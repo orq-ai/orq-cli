@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 
@@ -275,19 +276,22 @@ func claudeGatewayWarning(path string) string {
 	return ""
 }
 
-// stripClaudeOrqRoute removes an orq route from env: the base URL, the bearer
-// it carries under workspace billing, the blank ANTHROPIC_API_KEY that keeps a
-// user key from overriding it, and the x-orq-api-key header line, keeping any
-// other headers. It acts only on what reads as orq's (launch.ClaudeEnvOrqRoute),
-// so a user's own endpoint is never touched. Reports whether env changed.
+// stripClaudeOrqRoute removes an orq route from env: the x-orq-api-key header
+// line, keeping any other headers, and, when the base URL is orq's own, that
+// base URL, the bearer it carries under workspace billing and the blank
+// ANTHROPIC_API_KEY that keeps a user key from overriding it. A route that is
+// orq's only by its header keeps its base URL: that endpoint is the user's
+// proxy. Reports whether env changed.
 func stripClaudeOrqRoute(env map[string]any) bool {
 	if route, _ := launch.ClaudeEnvOrqRoute(env, os.Getenv); !route {
 		return false
 	}
-	delete(env, claudeEnvBaseURL)
-	delete(env, claudeEnvAuthToken)
-	if v, ok := env[claudeEnvAPIKey].(string); ok && v == "" {
-		delete(env, claudeEnvAPIKey)
+	if base, _ := env[claudeEnvBaseURL].(string); launch.ClaudeBaseIsOrq(base, os.Getenv) {
+		delete(env, claudeEnvBaseURL)
+		delete(env, claudeEnvAuthToken)
+		if v, ok := env[claudeEnvAPIKey].(string); ok && v == "" {
+			delete(env, claudeEnvAPIKey)
+		}
 	}
 	if headers, ok := env[launch.ClaudeHeadersEnv].(string); ok {
 		if rest := withoutOrqKeyHeader(headers); rest == "" {
@@ -366,4 +370,92 @@ func removeClaudeGateway(path string) (bool, error) {
 		return changed, err
 	}
 	return changed, nil
+}
+
+// claudeManagedDir is where Claude Code reads file-based managed settings.
+var claudeManagedDir = func() string {
+	switch runtime.GOOS {
+	case "darwin":
+		return "/Library/Application Support/ClaudeCode"
+	case "windows":
+		return `C:\Program Files\ClaudeCode`
+	default:
+		return "/etc/claude-code"
+	}
+}()
+
+// claudeBaseURLOverride reports the source that sets the ANTHROPIC_BASE_URL a
+// Claude session started in dir obeys, when that is not userPath and the value
+// differs from userPath's. Claude Code applies the settings files' env over the
+// shell, highest first: managed, project local, shared project, user. The shell
+// counts only when no file sets the key.
+//
+// ponytail: file sources only. MDM profiles, server-managed settings and
+// --settings are invisible from here, and the local file is read from dir and
+// its git root, not a worktree's main checkout.
+func claudeBaseURLOverride(userPath, dir string, getenv func(string) string) (source, base string) {
+	userBase := claudeEnvString(userPath, claudeEnvBaseURL)
+	managed, _ := filepath.Glob(filepath.Join(claudeManagedDir, "managed-settings.d", "*.json"))
+	chain := append([]string{filepath.Join(claudeManagedDir, "managed-settings.json")}, managed...)
+	if root := gitRoot(dir); root != "" && root != dir {
+		chain = append(chain, filepath.Join(root, ".claude", "settings.local.json"))
+	}
+	chain = append(chain, filepath.Join(dir, ".claude", "settings.local.json"))
+	chain = append(chain, filepath.Join(dir, ".claude", "settings.json"))
+	for _, p := range chain {
+		if filepath.Clean(p) == filepath.Clean(userPath) {
+			break
+		}
+		if v := claudeEnvString(p, claudeEnvBaseURL); v != "" {
+			source, base = p, v
+			break
+		}
+	}
+	if source == "" && userBase == "" {
+		source, base = "the shell's "+claudeEnvBaseURL, getenv(claudeEnvBaseURL)
+	}
+	if base == "" || strings.TrimRight(base, "/") == strings.TrimRight(userBase, "/") {
+		return "", ""
+	}
+	return source, base
+}
+
+func claudeEnvString(path, key string) string {
+	cfg, err := readJSONConfig(path)
+	if err != nil {
+		return ""
+	}
+	env, _ := claudeSettingsEnv(cfg)
+	v, _ := env[key].(string)
+	return strings.TrimSpace(v)
+}
+
+// gitRoot is the nearest ancestor of dir holding a .git entry, or "".
+func gitRoot(dir string) string {
+	for d := dir; ; d = filepath.Dir(d) {
+		if _, err := os.Lstat(filepath.Join(d, ".git")); err == nil {
+			return d
+		}
+		if filepath.Dir(d) == d {
+			return ""
+		}
+	}
+}
+
+// claudeBaseURLOverrideWarning is the status and doctor line for
+// claudeBaseURLOverride, or "" when Claude obeys settings.json.
+func claudeBaseURLOverrideWarning(userPath string) string {
+	dir, err := os.Getwd()
+	if err != nil {
+		return ""
+	}
+	source, base := claudeBaseURLOverride(userPath, dir, os.Getenv)
+	if source == "" {
+		return ""
+	}
+	via := "a non-orq endpoint"
+	if launch.ClaudeBaseIsOrq(base, os.Getenv) {
+		via = "orq"
+	}
+	return fmt.Sprintf("%s sets %s=%s, so Claude started here routes through %s, not what %s says", source, claudeEnvBaseURL, base, via, userPath)
 }
