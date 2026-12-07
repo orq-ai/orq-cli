@@ -390,7 +390,7 @@ func TestClaudeGatewayDisconnectNeverRestoresAnOrqRoute(t *testing.T) {
 	}
 	o.Original["ANTHROPIC_BASE_URL"] = json.RawMessage(`"` + launch.DefaultClaudeGatewayURL + `"`)
 	o.Original[launch.ClaudeHeadersEnv] = json.RawMessage(`"x-orq-api-key: orq-key-0"`)
-	if err := writeClaudeGatewayOwnership(path, o); err != nil {
+	if err := launch.WriteClaudeGatewayOwnership(path, o); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := removeClaudeGateway(path); err != nil {
@@ -494,14 +494,15 @@ func TestClaudeGatewayDisconnectKeepsUserProxy(t *testing.T) {
 }
 
 func TestClaudeBaseURLOverride(t *testing.T) {
-	root := t.TempDir()
-	saved := claudeManagedDir
-	claudeManagedDir = filepath.Join(root, "managed")
-	t.Cleanup(func() { claudeManagedDir = saved })
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	managed := filepath.Join(root, "managed")
 	user := filepath.Join(root, "home", "settings.json")
 	repo := filepath.Join(root, "repo")
 	dir := filepath.Join(repo, "sub")
-	for _, d := range []string{filepath.Join(repo, ".git"), filepath.Join(dir, ".claude"), filepath.Join(repo, ".claude"), filepath.Join(claudeManagedDir, "managed-settings.d"), filepath.Dir(user)} {
+	for _, d := range []string{filepath.Join(repo, ".git"), filepath.Join(dir, ".claude"), filepath.Join(repo, ".claude"), filepath.Join(managed, "managed-settings.d"), filepath.Dir(user)} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -518,7 +519,7 @@ func TestClaudeBaseURLOverride(t *testing.T) {
 	}
 	check := func(name, wantSource, wantBase string, getenv func(string) string) {
 		t.Helper()
-		source, got := claudeBaseURLOverride(user, dir, getenv)
+		source, got := claudeBaseURLOverride(user, dir, managed, getenv)
 		if source != wantSource || got != wantBase {
 			t.Fatalf("%s: got (%q, %q), want (%q, %q)", name, source, got, wantSource, wantBase)
 		}
@@ -538,9 +539,35 @@ func TestClaudeBaseURLOverride(t *testing.T) {
 	rootLocal := filepath.Join(repo, ".claude", "settings.local.json")
 	base(rootLocal, "https://root.example.com")
 	check("git root local beats the start directory's", rootLocal, "https://root.example.com", noShell)
-	dropIn := filepath.Join(claudeManagedDir, "managed-settings.d", "10-proxy.json")
-	base(dropIn, "https://managed.example.com")
-	check("managed beats all", dropIn, "https://managed.example.com", noShell)
+	base(filepath.Join(managed, "managed-settings.json"), "https://managed-base.example.com")
+	check("managed beats all", filepath.Join(managed, "managed-settings.json"), "https://managed-base.example.com", noShell)
+	base(filepath.Join(managed, "managed-settings.d", "10-proxy.json"), "https://ten.example.com")
+	later := filepath.Join(managed, "managed-settings.d", "20-proxy.json")
+	base(later, "https://twenty.example.com")
+	check("the last drop-in beats earlier ones and the base file", later, "https://twenty.example.com", noShell)
+}
+
+// An override with orq on neither side is the user's own business.
+func TestClaudeBaseURLOverrideWarnsOnlyWhenOrqIsInvolved(t *testing.T) {
+	home := t.TempDir()
+	user := filepath.Join(home, "settings.json")
+	project := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(project, ".claude"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	saved := claudeManagedDir
+	claudeManagedDir = filepath.Join(home, "managed")
+	t.Cleanup(func() { claudeManagedDir = saved })
+	t.Chdir(project)
+	t.Setenv("ANTHROPIC_BASE_URL", "")
+	writeSettings(t, filepath.Join(project, ".claude", "settings.json"), map[string]any{"env": map[string]any{"ANTHROPIC_BASE_URL": "https://proxy.example.com"}})
+	if w := claudeBaseURLOverrideWarning(user); w != "" {
+		t.Fatalf("warned with no orq route on either side: %q", w)
+	}
+	writeSettings(t, user, map[string]any{"env": map[string]any{"ANTHROPIC_BASE_URL": launch.DefaultClaudeGatewayURL}})
+	if w := claudeBaseURLOverrideWarning(user); !strings.Contains(w, "instead of the orq route") {
+		t.Fatalf("override of a wired route: warning = %q", w)
+	}
 }
 
 func TestConnectStatusWarnsOnProjectBaseURLOverride(t *testing.T) {

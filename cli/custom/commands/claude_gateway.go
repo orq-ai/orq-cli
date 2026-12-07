@@ -8,11 +8,13 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 
 	"orq/cli/custom/auth"
 	"orq/cli/custom/launch"
+	"orq/cli/custom/skills"
 )
 
 // Claude Code has no provider config: it reads its endpoint and credential from
@@ -35,20 +37,9 @@ const (
 // claudeGatewayKeys is every env key the gateway leg may own.
 var claudeGatewayKeys = []string{claudeEnvBaseURL, claudeEnvAuthToken, claudeEnvAPIKey, launch.ClaudeHeadersEnv, claudeEnvToolSearch}
 
-type claudeGatewayOwnership = launch.ClaudeGatewayOwnership
-
-func writeClaudeGatewayOwnership(path string, o *claudeGatewayOwnership) error {
-	raw, err := json.MarshalIndent(o, "", "  ")
-	if err != nil {
-		return err
-	}
-	// It holds the key that was written, so it gets the same mode as a key file.
-	return auth.WriteSecretFile(launch.ClaudeSettingsGatewayOwnershipPath(path), raw)
-}
-
 // claudeGatewayChangedKey names an owned key whose current value is no longer
 // the one connect wrote, or "".
-func claudeGatewayChangedKey(o *claudeGatewayOwnership, env map[string]any) string {
+func claudeGatewayChangedKey(o *launch.ClaudeGatewayOwnership, env map[string]any) string {
 	keys := make([]string, 0, len(o.Written))
 	for k := range o.Written {
 		keys = append(keys, k)
@@ -84,7 +75,7 @@ func claudeGatewayConflict(cfg, env map[string]any, subscription bool) error {
 // its own login as the bearer, and moves the orq key into a header.
 // ENABLE_TOOL_SEARCH is only claimed when nothing else set it, because a value
 // the user chose wins, as it does under `orq launch`.
-func claudeGatewayValues(o *claudeGatewayOwnership, env map[string]any, baseURL, apiKey string, subscription bool) map[string]string {
+func claudeGatewayValues(o *launch.ClaudeGatewayOwnership, env map[string]any, baseURL, apiKey string, subscription bool) map[string]string {
 	want := map[string]string{
 		claudeEnvBaseURL:   baseURL,
 		claudeEnvAPIKey:    "",
@@ -104,7 +95,7 @@ func claudeGatewayValues(o *claudeGatewayOwnership, env map[string]any, baseURL,
 
 // claudeGatewayPrior is the value a key would have without orq: the recorded
 // original for an owned key, the current value otherwise.
-func claudeGatewayPrior(o *claudeGatewayOwnership, env map[string]any, key string) string {
+func claudeGatewayPrior(o *launch.ClaudeGatewayOwnership, env map[string]any, key string) string {
 	if raw, owned := o.Original[key]; owned {
 		var s string
 		_ = json.Unmarshal(raw, &s)
@@ -172,7 +163,7 @@ func writeClaudeGatewaySettings(path, routerURL, apiKey string, subscription boo
 	o, err := launch.ReadClaudeGatewayOwnership(path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
-		o = &claudeGatewayOwnership{
+		o = &launch.ClaudeGatewayOwnership{
 			Version: 1, Original: map[string]json.RawMessage{}, Written: map[string]string{},
 			CreatedFile: errors.Is(statErr, os.ErrNotExist), CreatedEnv: createdEnv,
 		}
@@ -218,7 +209,7 @@ func writeClaudeGatewaySettings(path, routerURL, apiKey string, subscription boo
 	}
 	// Ownership first: a settings write that lands without its record could
 	// never be undone, while a record without the write is harmless.
-	if err := writeClaudeGatewayOwnership(path, o); err != nil {
+	if err := launch.WriteClaudeGatewayOwnership(path, o); err != nil {
 		return 0, err
 	}
 	if err := writeJSONConfig(path, cfg); err != nil {
@@ -329,7 +320,7 @@ func removeClaudeGateway(path string) (bool, error) {
 	o, err := launch.ReadClaudeGatewayOwnership(path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
-		o = &claudeGatewayOwnership{}
+		o = &launch.ClaudeGatewayOwnership{}
 	case err != nil:
 		return false, err
 	}
@@ -387,21 +378,23 @@ var claudeManagedDir = func() string {
 // claudeBaseURLOverride reports the source that sets the ANTHROPIC_BASE_URL a
 // Claude session started in dir obeys, when that is not userPath and the value
 // differs from userPath's. Claude Code applies the settings files' env over the
-// shell, highest first: managed, project local, shared project, user. The shell
-// counts only when no file sets the key.
+// shell, highest first: managed (managed-settings.json, then managed-settings.d
+// in name order, later files winning), the project local file at the git root,
+// then in dir (the root's wins), shared project in dir, user. The shell counts
+// only when no file sets the key.
 //
 // ponytail: file sources only. MDM profiles, server-managed settings and
 // --settings are invisible from here, and the local file is read from dir and
 // its git root, not a worktree's main checkout.
-func claudeBaseURLOverride(userPath, dir string, getenv func(string) string) (source, base string) {
+func claudeBaseURLOverride(userPath, dir, managedDir string, getenv func(string) string) (source, base string) {
 	userBase := claudeEnvString(userPath, claudeEnvBaseURL)
-	managed, _ := filepath.Glob(filepath.Join(claudeManagedDir, "managed-settings.d", "*.json"))
-	chain := append([]string{filepath.Join(claudeManagedDir, "managed-settings.json")}, managed...)
-	if root := gitRoot(dir); root != "" && root != dir {
+	dropIns, _ := filepath.Glob(filepath.Join(managedDir, "managed-settings.d", "*.json"))
+	slices.Reverse(dropIns)
+	chain := append(dropIns, filepath.Join(managedDir, "managed-settings.json"))
+	if root, ok := skills.RepoRoot(dir); ok {
 		chain = append(chain, filepath.Join(root, ".claude", "settings.local.json"))
 	}
-	chain = append(chain, filepath.Join(dir, ".claude", "settings.local.json"))
-	chain = append(chain, filepath.Join(dir, ".claude", "settings.json"))
+	chain = append(chain, filepath.Join(dir, ".claude", "settings.local.json"), filepath.Join(dir, ".claude", "settings.json"))
 	for _, p := range chain {
 		if filepath.Clean(p) == filepath.Clean(userPath) {
 			break
@@ -430,32 +423,27 @@ func claudeEnvString(path, key string) string {
 	return strings.TrimSpace(v)
 }
 
-// gitRoot is the nearest ancestor of dir holding a .git entry, or "".
-func gitRoot(dir string) string {
-	for d := dir; ; d = filepath.Dir(d) {
-		if _, err := os.Lstat(filepath.Join(d, ".git")); err == nil {
-			return d
-		}
-		if filepath.Dir(d) == d {
-			return ""
-		}
-	}
-}
-
 // claudeBaseURLOverrideWarning is the status and doctor line for
-// claudeBaseURLOverride, or "" when Claude obeys settings.json.
+// claudeBaseURLOverride when orq is on either side of it, or "".
 func claudeBaseURLOverrideWarning(userPath string) string {
 	dir, err := os.Getwd()
 	if err != nil {
 		return ""
 	}
-	source, base := claudeBaseURLOverride(userPath, dir, os.Getenv)
+	source, base := claudeBaseURLOverride(userPath, dir, claudeManagedDir, os.Getenv)
 	if source == "" {
 		return ""
 	}
-	via := "a non-orq endpoint"
-	if launch.ClaudeBaseIsOrq(base, os.Getenv) {
-		via = "orq"
+	toOrq := launch.ClaudeBaseIsOrq(base, os.Getenv)
+	switch {
+	case claudeGatewayPresent(userPath):
+		via := "a non-orq endpoint"
+		if toOrq {
+			via = "another orq endpoint"
+		}
+		return fmt.Sprintf("%s sets %s=%s, so Claude started here routes through %s instead of the orq route in %s", source, claudeEnvBaseURL, base, via, userPath)
+	case toOrq:
+		return fmt.Sprintf("%s sets %s=%s, so Claude started here routes through orq although %s has no orq route", source, claudeEnvBaseURL, base, userPath)
 	}
-	return fmt.Sprintf("%s sets %s=%s, so Claude started here routes through %s, not what %s says", source, claudeEnvBaseURL, base, via, userPath)
+	return ""
 }

@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"orq/cli/custom/auth"
 )
 
 // OrqAPIKeyHeader is the header that carries the orq key when Authorization
@@ -134,6 +136,16 @@ func ReadClaudeGatewayOwnership(settingsPath string) (*ClaudeGatewayOwnership, e
 		return nil, fmt.Errorf("%s: invalid gateway ownership file", path)
 	}
 	return &o, nil
+}
+
+// WriteClaudeGatewayOwnership writes o beside the settings file at
+// settingsPath, with a key file's mode since it holds the key that was written.
+func WriteClaudeGatewayOwnership(settingsPath string, o *ClaudeGatewayOwnership) error {
+	raw, err := json.MarshalIndent(o, "", "  ")
+	if err != nil {
+		return err
+	}
+	return auth.WriteSecretFile(ClaudeSettingsGatewayOwnershipPath(settingsPath), raw)
 }
 
 func recordedBaseURL(settingsPath, base string) bool {

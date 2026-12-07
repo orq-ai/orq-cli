@@ -623,12 +623,6 @@ func probeURL(parent context.Context, id, method, url, bearer string) doctorChec
 	}
 }
 
-// mcpCheck reports detected MCP-capable agents and the OAuth command their
-// users must run. An entry is only the wiring state: doctor cannot know
-// whether the agent's OAuth flow has completed.
-//
-// wiredPath probes both project and machine-wide scopes. Pi is deliberately
-// absent from the registry's MCP fields, so it is never reported here.
 // claudeRouteOverrideCheck warns when a settings source above Claude's user
 // settings.json, or the shell, sets the base URL Claude obeys in this directory.
 func claudeRouteOverrideCheck() (doctorCheck, bool) {
@@ -643,6 +637,12 @@ func claudeRouteOverrideCheck() (doctorCheck, bool) {
 	return doctorCheck{ID: "claude_base_url_override", Status: "warn", Message: msg, AlwaysShow: true}, true
 }
 
+// mcpCheck reports detected MCP-capable agents and the OAuth command their
+// users must run. An entry is only the wiring state: doctor cannot know
+// whether the agent's OAuth flow has completed.
+//
+// wiredPath probes both project and machine-wide scopes. Pi is deliberately
+// absent from the registry's MCP fields, so it is never reported here.
 func mcpCheck() (doctorCheck, bool) {
 	var present, missing []string
 	for _, spec := range agentRegistry() {
