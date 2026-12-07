@@ -1271,8 +1271,8 @@ var acceptsAnyArgs = map[string]bool{
 // cobra.NoArgs, so `orq doctor extra` is a usage error (exit 2) instead of a
 // silent success. Cobra only rejects stray positionals at the root; below it,
 // a nil Args accepts anything. Commands with DisableFlagParsing (launch's
-// agents, orqi) are skipped: their flags arrive as positionals and are
-// forwarded to a child program.
+// agents, orqi, hook's git-hook commands) are skipped: their flags arrive as
+// positionals and are forwarded to a child program or hook handler.
 func rejectUnexpectedArgs(cmd *cobra.Command) {
 	for _, sub := range cmd.Commands() {
 		rejectUnexpectedArgs(sub)

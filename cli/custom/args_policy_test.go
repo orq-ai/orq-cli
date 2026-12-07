@@ -5,6 +5,7 @@ import (
 	"sort"
 	"testing"
 
+	"orq/cli/custom/gitlink"
 	"orq/cli/custom/launch"
 
 	bartolocli "github.com/orq-ai/bartolo/cli"
@@ -17,10 +18,14 @@ import (
 // reason, so a reviewer sees it.
 func takesAnyArgs() map[string]string {
 	m := map[string]string{
-		"launch":     "group that prints help; its agent subcommands are the passthroughs",
-		"orqi":       "passthrough: forwards its argv to orqi",
-		"connect":    "takes any number of agent and capability names",
-		"disconnect": "takes any number of agent and capability names",
+		"launch":       "group that prints help; its agent subcommands are the passthroughs",
+		"orqi":         "passthrough: forwards its argv to orqi",
+		"connect":      "takes any number of agent and capability names",
+		"disconnect":   "takes any number of agent and capability names",
+		"hook deliver": "hidden git-hook plumbing: must never fail inside a hook",
+	}
+	for _, name := range gitlink.HookNames {
+		m["hook "+name] = "passthrough: the installed git hook forwards git's \"$@\""
 	}
 	for _, def := range launch.Agents() {
 		m["launch "+def.Name] = "passthrough: forwards its argv to the agent"
