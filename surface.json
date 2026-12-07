@@ -3147,6 +3147,10 @@
         {
           "name": "report",
           "type": "bool"
+        },
+        {
+          "name": "strict",
+          "type": "bool"
         }
       ]
     },

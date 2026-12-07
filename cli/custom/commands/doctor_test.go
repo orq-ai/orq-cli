@@ -1465,15 +1465,23 @@ func TestBlockingFailureIDs(t *testing.T) {
 		// not block the exit, so being offline does not read as a broken setup.
 		{ID: "auth_base_url", Status: "fail", Transient: true},
 	}
-	got := blockingFailureIDs(checks)
+	got := blockingFailureIDs(checks, false)
 	if len(got) != 2 || got[0] != "login" || got[1] != "gateway_key" {
 		t.Fatalf("blockingFailureIDs = %v, want [login gateway_key]", got)
 	}
-	if ids := blockingFailureIDs([]doctorCheck{{ID: "ok", Status: "pass"}}); len(ids) != 0 {
+	if ids := blockingFailureIDs([]doctorCheck{{ID: "ok", Status: "pass"}}, false); len(ids) != 0 {
 		t.Fatalf("blockingFailureIDs with no fail = %v, want empty", ids)
 	}
-	if ids := blockingFailureIDs([]doctorCheck{{ID: "net", Status: "fail", Transient: true}}); len(ids) != 0 {
+	if ids := blockingFailureIDs([]doctorCheck{{ID: "net", Status: "fail", Transient: true}}, false); len(ids) != 0 {
 		t.Fatalf("blockingFailureIDs with only a transient fail = %v, want empty", ids)
+	}
+	// --strict: a warning blocks as well, a transient failure still does not.
+	got = blockingFailureIDs(checks, true)
+	if len(got) != 3 || got[0] != "login" || got[1] != "credentials" || got[2] != "gateway_key" {
+		t.Fatalf("strict blockingFailureIDs = %v, want [login credentials gateway_key]", got)
+	}
+	if ids := blockingFailureIDs([]doctorCheck{{ID: "info", Status: "info"}, {ID: "ok", Status: "pass"}}, true); len(ids) != 0 {
+		t.Fatalf("strict blockingFailureIDs with only pass/info = %v, want empty", ids)
 	}
 }
 

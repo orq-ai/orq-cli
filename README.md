@@ -280,7 +280,12 @@ Without a terminal, `orq switch` needs both halves named — `orq switch <worksp
 orq doctor
 orq doctor -o json        # machine-readable
 orq doctor --fix           # chmod the credential paths the permissions check flags (Unix; exits 1 if a repair fails)
+orq doctor --strict        # exit 1 on any warning too, e.g. no credentials configured
 ```
+
+`doctor` exits 1 when a check fails (a session it cannot load, a rejected
+credential) and 0 otherwise; being offline does not count. Warnings, such as no
+credentials at all, exit 0 unless you pass `--strict`.
 
 `doctor` reports:
 

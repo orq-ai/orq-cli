@@ -46,11 +46,13 @@ type doctorCheck struct {
 // non-zero: any check with status "fail" that is not transient. A dead login, a
 // revoked gateway key, a rejected credential, or a permissions repair that could
 // not run all block. Timeouts, refused connections, and 5xx (marked Transient)
-// do not; DNS, TLS, and malformed server configuration still block.
-func blockingFailureIDs(checks []doctorCheck) []string {
+// do not; DNS, TLS, and malformed server configuration still block. strict
+// (--strict) makes a warning block too, so no credentials at all, which is only
+// a warning, fails the run.
+func blockingFailureIDs(checks []doctorCheck, strict bool) []string {
 	var ids []string
 	for _, c := range checks {
-		if c.Status == "fail" && !c.Transient {
+		if (c.Status == "fail" || (strict && c.Status == "warn")) && !c.Transient {
 			ids = append(ids, c.ID)
 		}
 	}
@@ -74,6 +76,7 @@ type doctorReport struct {
 func NewDoctorCommand() *cobra.Command {
 	var bugReport bool
 	var fixPerms bool
+	var strict bool
 	cmd := &cobra.Command{
 		Use:   "doctor",
 		Short: "Inspect config, auth state, and endpoint reachability",
@@ -315,8 +318,12 @@ func NewDoctorCommand() *cobra.Command {
 			// that could not run) is joined with the failing checks rather than masking
 			// them, so the message names both the repair failure and what is broken.
 			var doctorErr error
-			if failed := blockingFailureIDs(checks); len(failed) > 0 {
-				doctorErr = fmt.Errorf("doctor found %d failing check(s): %s", len(failed), strings.Join(failed, ", "))
+			if failed := blockingFailureIDs(checks, strict); len(failed) > 0 {
+				kind := "failing"
+				if strict {
+					kind = "failing or warning"
+				}
+				doctorErr = fmt.Errorf("doctor found %d %s check(s): %s", len(failed), kind, strings.Join(failed, ", "))
 			}
 			if permsErr != nil {
 				doctorErr = errors.Join(permsErr, doctorErr)
@@ -333,6 +340,7 @@ func NewDoctorCommand() *cobra.Command {
 	}
 	DeprecatedAPIBaseFlag(cmd)
 	cmd.Flags().BoolVar(&bugReport, "report", false, "Print a pre-filled GitHub issue URL for filing a bug report")
+	cmd.Flags().BoolVar(&strict, "strict", false, "Exit 1 on any warning as well as a failure, for example when no credentials are configured")
 	// Registered on every platform so the single platform-neutral surface
 	// manifest stays true; on Windows the flag is rejected at run time.
 	cmd.Flags().BoolVar(&fixPerms, "fix", false, "Chmod the credential paths the permissions check flags (0600 files, 0700 directories)")
