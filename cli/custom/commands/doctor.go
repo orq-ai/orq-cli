@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"orq/cli/custom/auth"
+	"orq/cli/custom/launch"
 
 	bartolocli "github.com/orq-ai/bartolo/cli"
 	"github.com/spf13/cobra"
@@ -133,6 +134,9 @@ func NewDoctorCommand() *cobra.Command {
 			}
 			if mcp, ok := mcpCheck(); ok {
 				checks = append(checks, mcp)
+			}
+			if override, ok := claudeRouteOverrideCheck(); ok {
+				checks = append(checks, override)
 			}
 			if shadow, ok := gatewayKeyShadowsSessionCheck(inspect); ok {
 				checks = append(checks, shadow)
@@ -617,6 +621,20 @@ func probeURL(parent context.Context, id, method, url, bearer string) doctorChec
 		Details:   map[string]any{"url": url, "http_status": res.StatusCode},
 		Transient: transient,
 	}
+}
+
+// claudeRouteOverrideCheck warns when a settings source above Claude's user
+// settings.json, or the shell, sets the base URL Claude obeys in this directory.
+func claudeRouteOverrideCheck() (doctorCheck, bool) {
+	path, err := launch.ClaudeSettingsPath(os.Getenv)
+	if err != nil {
+		return doctorCheck{}, false
+	}
+	msg := claudeBaseURLOverrideWarning(path)
+	if msg == "" {
+		return doctorCheck{}, false
+	}
+	return doctorCheck{ID: "claude_base_url_override", Status: "warn", Message: msg, AlwaysShow: true}, true
 }
 
 // mcpCheck reports detected MCP-capable agents and the OAuth command their
