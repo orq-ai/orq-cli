@@ -59,6 +59,13 @@ func Run(version, apiVersion string, traceAPI commands.TraceAPI, registerGenerat
 		}
 		bartolocli.Root.SetArgs(rest)
 	}
+	// Cobra adds the root's --help and --version flags only once the root
+	// executes, after it has already split argv to find the command. Until then
+	// each is an unknown flag, which cobra assumes takes a value, so
+	// `orq --help -o json` swallowed -o as that value and rejected "json" as an
+	// unknown command.
+	bartolocli.Root.InitDefaultHelpFlag()
+	bartolocli.Root.InitDefaultVersionFlag()
 	if err := unknownSubcommand(bartolocli.Root, rest); err != nil {
 		fmt.Fprintf(bartolocli.Stderr, "Error: %v\n", err)
 		os.Exit(bartolocli.ExitCodeFor(err))

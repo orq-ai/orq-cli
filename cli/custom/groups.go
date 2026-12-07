@@ -60,6 +60,7 @@ var commandGroup = map[string]string{
 	"doctor":     groupGetStarted,
 	"update":     groupGetStarted,
 	"version":    groupUtilities,
+	"commands":   groupUtilities,
 	"auth":       groupGetStarted,
 	"login":      groupGetStarted,
 	"logout":     groupGetStarted,
