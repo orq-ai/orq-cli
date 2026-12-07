@@ -177,7 +177,9 @@ jobs:
               # One tree entry per staged path. Existing files become a base64 blob;
               # deleted files carry a null sha so the API drops them from the tree.
               : > tree-items.jsonl
-              while IFS= read -r path; do
+              # --no-renames: a rename otherwise lists only its new path, and
+              # the old path would survive in the tree.
+              while IFS= read -r -d '' path; do
                 [ -z "$path" ] && continue
                 if [ -f "$path" ]; then
                   mode=100644
@@ -191,7 +193,7 @@ jobs:
                   jq -nc --arg p "$path" \
                     '{path:$p, mode:"100644", type:"blob", sha:null}' >> tree-items.jsonl
                 fi
-              done < <(git diff --cached --name-only)
+              done < <(git diff --cached --name-only --no-renames -z)
 
               new_tree="$(jq -sc --arg base "$base_tree" '{base_tree:$base, tree:.}' tree-items.jsonl \
                 | gh api "repos/$REPO/git/trees" --input - --jq .sha)"
@@ -200,6 +202,24 @@ jobs:
                 -f tree="$new_tree" \
                 -f "parents[]=$base_sha" \
                 --jq .sha)"
+              # Tree ids are content hashes: the API tree must equal base_tree
+              # with the staged changes applied, built locally in a scratch index.
+              expected_index="$(mktemp)"
+              GIT_INDEX_FILE="$expected_index" git read-tree "$base_tree"
+              git diff --cached --name-only --no-renames -z --diff-filter=d \
+                | xargs -0 -r git ls-files --stage -z -- \
+                | GIT_INDEX_FILE="$expected_index" git update-index -z --index-info
+              git diff --cached --name-only --no-renames -z --diff-filter=D \
+                | GIT_INDEX_FILE="$expected_index" git update-index -z --force-remove --stdin
+              expected_tree="$(GIT_INDEX_FILE="$expected_index" git write-tree)"
+              rm -f "$expected_index"
+              if [ "$new_tree" != "$expected_tree" ]; then
+                echo "error: the API tree $new_tree differs from the expected tree $expected_tree:" >&2
+                git fetch --quiet --depth 1 origin "$new_commit" \
+                  && git diff-tree -r --name-status "$new_tree" "$expected_tree" >&2 \
+                  || echo "(could not fetch $new_commit to list the differing paths)" >&2
+                exit 1
+              fi
               if gh api --method PATCH "repos/$REPO/git/refs/heads/main" -f sha="$new_commit"; then
                 break
               fi

@@ -272,7 +272,6 @@ jobs:
         shell: powershell
         run: .\scripts\test-install-ps1.ps1
       - name: install.ps1 integration tests under PowerShell 7
-        # Independent of the go test step: a skills failure must not hide an installer regression.
         if: ${{ !cancelled() }}
         shell: pwsh
         run: .\scripts\test-install-ps1.ps1

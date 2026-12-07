@@ -47,6 +47,14 @@ cat > "$trace/SOURCE.json" <<JSON
 {"repo": "$REPO", "ref": "$REF", "commit": "$resolved", "path": "plugins/trace-hooks"}
 JSON
 
+# The CLI embeds every top-level directory as a skill, so each needs a SKILL.md.
+for dir in "$skills"/*/; do
+  if [ ! -f "$dir/SKILL.md" ]; then
+    echo "error: $(basename "$dir") has no SKILL.md, so it is not a skill" >&2
+    exit 1
+  fi
+done
+
 rm -rf "$DEST" "$TRACE_DEST"
 mkdir -p "$(dirname "$DEST")" "$(dirname "$TRACE_DEST")"
 mv "$skills" "$DEST"
