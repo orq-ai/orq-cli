@@ -3,6 +3,7 @@ package commands
 import (
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"sync"
 
@@ -11,57 +12,81 @@ import (
 	"github.com/spf13/viper"
 )
 
-// SearchAPI maps an entity type to its generated list operation. Stable and rc
-// binaries inject wrappers for their own generated client, as with TraceAPI, so
-// the command compiles against both schemas. A type with no entry is reported
-// as unavailable in that build rather than panicking.
-type SearchAPI map[string]func(params *viper.Viper) (map[string]any, error)
+// ListFunc is one generated list operation, reduced to its decoded response.
+type ListFunc func(params *viper.Viper) (map[string]any, error)
 
-// searchType describes how one entity type is listed. The names are the orq
-// MCP's `search_entities` types, so an agent moving between the two keeps its
-// vocabulary.
+// ListOp adapts a generated list operation to a ListFunc. It is generic over
+// the response type so this package does not import the HTTP client.
+func ListOp[R any](op func(*viper.Viper) (R, map[string]any, error)) ListFunc {
+	return func(params *viper.Viper) (map[string]any, error) {
+		_, decoded, err := op(params)
+		return decoded, err
+	}
+}
+
+// SearchAPI maps an entity type name to its list operation. A type with no
+// entry is reported as unavailable in that build.
+type SearchAPI map[string]ListFunc
+
+// GeneratedAPI is every schema-generated operation the hand-written commands
+// call. The stable and rc binaries each fill it from their own generated
+// client; the zero value is valid and leaves those commands unavailable.
+type GeneratedAPI struct {
+	Trace  TraceAPI
+	Search SearchAPI
+}
+
 type searchType struct {
+	// name is the orq MCP's `search_entities` type name.
 	name string
-	// serverSearch is set when the list endpoint takes a `search` parameter.
-	// The others are paged in full and matched here, until BACK-2485 gives
-	// them the parameter.
-	serverSearch bool
-	// pageSize is the largest `limit` the endpoint accepts, used when paging a
-	// list that is filtered client side.
+	// group is the CLI command group that lists the type, accepted for --type
+	// beside name.
+	group string
+	// pageSize is the largest `limit` the endpoint accepts.
 	pageSize int
+	// idField is the item field holding the id, which is also the paging
+	// cursor.
+	idField string
 }
 
-// searchTypes is in output order: the order `orq search` reports types in when
-// none is named.
+// searchTypes is in output order.
 var searchTypes = []searchType{
-	{name: "project", pageSize: 200},
-	{name: "agent", pageSize: 200},
-	{name: "deployment", pageSize: 50},
-	{name: "prompt", pageSize: 200},
-	{name: "dataset", serverSearch: true, pageSize: 50},
-	{name: "experiment", pageSize: 50},
-	{name: "evaluator", serverSearch: true, pageSize: 200},
-	{name: "knowledge", serverSearch: true, pageSize: 300},
-	{name: "memory_store", serverSearch: true, pageSize: 200},
-	{name: "skill", serverSearch: true, pageSize: 50},
+	{name: "project", group: "projects", pageSize: 200, idField: "project_id"},
+	{name: "agent", group: "agents", pageSize: 200, idField: "_id"},
+	{name: "deployment", group: "deployments", pageSize: 50, idField: "id"},
+	{name: "prompt", group: "prompts", pageSize: 200, idField: "_id"},
+	{name: "dataset", group: "datasets", pageSize: 50, idField: "_id"},
+	{name: "experiment", group: "experiments", pageSize: 50, idField: "experiment_id"},
+	{name: "evaluator", group: "evals", pageSize: 200, idField: "_id"},
+	{name: "knowledge", group: "knowledge-bases", pageSize: 300, idField: "_id"},
+	{name: "memory_store", group: "memory-stores", pageSize: 200, idField: "_id"},
+	{name: "skill", group: "skills", pageSize: 50, idField: "skill_id"},
 }
 
-// searchTypeAliases accepts the CLI's own group names beside the MCP's type
-// names, since `orq search --type evals` is what the rest of the CLI suggests.
-var searchTypeAliases = map[string]string{
-	"eval":           "evaluator",
-	"knowledge_base": "knowledge",
-	"kb":             "knowledge",
-	"memory":         "memory_store",
+// SearchTypeInfo is what a test outside this package needs to hold searchTypes
+// to the generated command tree.
+type SearchTypeInfo struct {
+	Name, Group string
+}
+
+func SearchTypes() []SearchTypeInfo {
+	infos := make([]SearchTypeInfo, len(searchTypes))
+	for i, t := range searchTypes {
+		infos[i] = SearchTypeInfo{Name: t.name, Group: t.group}
+	}
+	return infos
 }
 
 const (
 	searchDefaultLimit = 50
 	searchMaxLimit     = 100
 	searchConcurrency  = 5
+	// searchScanBudget bounds the items one type's scan reads, so a query in a
+	// large workspace returns instead of paging indefinitely. A type that hits
+	// it is reported as incomplete rather than as having no further matches.
+	searchScanBudget = 2000
 )
 
-// searchRow is one match, the same shape whichever list it came from.
 type searchRow struct {
 	Type        string `json:"type"`
 	ID          string `json:"id"`
@@ -81,28 +106,42 @@ type searchResult struct {
 	Object string      `json:"object"`
 	Data   []searchRow `json:"data"`
 	// Truncated names the types that have more matches than --limit returned.
-	Truncated []string          `json:"truncated,omitempty"`
-	Errors    []searchTypeError `json:"errors,omitempty"`
+	Truncated []string `json:"truncated,omitempty"`
+	// Incomplete names the types whose scan stopped at searchScanBudget items
+	// before the end of the list, so matches past that point were not seen.
+	Incomplete []string          `json:"incomplete,omitempty"`
+	Errors     []searchTypeError `json:"errors,omitempty"`
 }
 
+// searchState is how one type's search ended.
+type searchState int
+
+const (
+	searchComplete searchState = iota
+	searchTruncated
+	searchIncomplete
+)
+
 // NewSearchCommand builds `orq search`, the CLI counterpart of the orq MCP's
-// `search_entities`.
+// `search_entities`: that tool queries an internal store with no public route,
+// so this goes through the list endpoints.
 func NewSearchCommand(api SearchAPI) *cobra.Command {
 	var types []string
+	var strict bool
 	limit := searchDefaultLimit
 	cmd := &cobra.Command{
 		Use:   "search [query]",
-		Short: "Find workspace entities by name, key or description",
+		Short: "Find workspace entities by name or key",
 		Long: strings.Join([]string{
 			"Find projects, agents, deployments, prompts, datasets, experiments, evaluators, knowledge bases, memory stores and skills by name.",
 			"",
-			"The query is a case-insensitive substring matched against display name, key and description. With no query, every entity of the selected types is listed. With no --type, all ten types are searched.",
+			"The query is a case-insensitive substring of the display name, key or description, the same for every type. With no query, every entity of the selected types is listed. With no --type, all ten types are searched.",
 			"",
-			"--limit applies per type. A type with more matches than that is named in `truncated`; narrow the query or raise --limit. When several types are searched and one cannot be read (for example a key without access to it), the others are still returned and the failure is listed in `errors`.",
+			fmt.Sprintf("The list endpoints do not all search those fields, so each type's list is read and matched here. A scan stops after %d items of a type; a type cut short that way is named in `incomplete`, and matches further down its list were not seen. Narrow it with --type, or use the type's own list command.", searchScanBudget),
 			"",
-			"Datasets, evaluators, knowledge bases, memory stores and skills are filtered by the API. The other types have no server-side search yet, so their full list is paged through and matched locally, which is slower in a large workspace.",
+			"--limit applies per type. A type with more matches than that is named in `truncated`; narrow the query or raise --limit. When several types are searched and one cannot be read (for example a key without access to it), the others are still returned and the failure is listed in `errors`. With --strict the command then exits 1 after printing what it found, as it does when a type is incomplete.",
 			"",
-			"Types: " + strings.Join(searchTypeNames(), ", ") + ".",
+			"Types, each also accepted by its command group name: " + strings.Join(searchTypeUsage(), ", ") + ".",
 		}, "\n"),
 		Example: strings.Join([]string{
 			"  orq search support",
@@ -131,13 +170,18 @@ func NewSearchCommand(api SearchAPI) *cobra.Command {
 			}
 			if wantsHumanView(cmd) {
 				printSearchResult(result, query)
-				return nil
+			} else if err := emit(result); err != nil {
+				return err
 			}
-			return emit(result)
+			if strict {
+				return result.partialError()
+			}
+			return nil
 		},
 	}
 	cmd.Flags().StringSliceVar(&types, "type", nil, "Entity type to search; repeat or comma-separate for several (default: all)")
 	cmd.Flags().IntVar(&limit, "limit", searchDefaultLimit, fmt.Sprintf("Maximum matches per type (1-%d)", searchMaxLimit))
+	cmd.Flags().BoolVar(&strict, "strict", false, "Exit 1 when any type could not be searched or its scan was incomplete")
 	return cmd
 }
 
@@ -149,8 +193,16 @@ func searchTypeNames() []string {
 	return names
 }
 
-// resolveSearchTypes turns the --type values into search types, in the fixed
-// output order and without duplicates. No value selects every type.
+func searchTypeUsage() []string {
+	usage := make([]string, len(searchTypes))
+	for i, t := range searchTypes {
+		usage[i] = fmt.Sprintf("%s (%s)", t.name, t.group)
+	}
+	return usage
+}
+
+// resolveSearchTypes returns the selected types in output order whatever order
+// --type named them in. No value selects every type.
 func resolveSearchTypes(values []string) ([]searchType, error) {
 	if len(values) == 0 {
 		return searchTypes, nil
@@ -172,31 +224,25 @@ func resolveSearchTypes(values []string) ([]searchType, error) {
 	return selected, nil
 }
 
-// normalizeSearchType maps what a user would plausibly type (`agents`,
-// `memory-stores`, `evals`) to a type name, or "" when nothing matches.
+// normalizeSearchType returns the type a --type value names, by type name or
+// command group, or "" when it names none.
 func normalizeSearchType(value string) string {
-	name := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(value)), "-", "_")
-	for _, candidate := range []string{name, strings.TrimSuffix(name, "s")} {
-		if alias, ok := searchTypeAliases[candidate]; ok {
-			candidate = alias
-		}
-		for _, t := range searchTypes {
-			if t.name == candidate {
-				return candidate
-			}
+	value = strings.ToLower(strings.TrimSpace(value))
+	for _, t := range searchTypes {
+		if value == t.name || value == t.group {
+			return t.name
 		}
 	}
 	return ""
 }
 
-// runSearch searches each type concurrently and merges the results in type
-// order. A failing type does not fail the others; the command only errors when
-// nothing could be read at all.
+// runSearch fails only when no type could be read; otherwise a failing type is
+// reported in the result beside the others' matches.
 func runSearch(api SearchAPI, types []searchType, query string, limit int) (searchResult, error) {
 	type outcome struct {
-		rows      []searchRow
-		truncated bool
-		err       error
+		rows  []searchRow
+		state searchState
+		err   error
 	}
 	outcomes := make([]outcome, len(types))
 	sem := make(chan struct{}, searchConcurrency)
@@ -207,8 +253,8 @@ func runSearch(api SearchAPI, types []searchType, query string, limit int) (sear
 		go func(i int, t searchType) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			rows, truncated, err := searchOneType(api, t, query, limit)
-			outcomes[i] = outcome{rows, truncated, err}
+			rows, state, err := searchOneType(api, t, query, limit)
+			outcomes[i] = outcome{rows, state, err}
 		}(i, t)
 	}
 	wg.Wait()
@@ -224,8 +270,11 @@ func runSearch(api SearchAPI, types []searchType, query string, limit int) (sear
 			continue
 		}
 		result.Data = append(result.Data, o.rows...)
-		if o.truncated {
+		switch o.state {
+		case searchTruncated:
 			result.Truncated = append(result.Truncated, types[i].name)
+		case searchIncomplete:
+			result.Incomplete = append(result.Incomplete, types[i].name)
 		}
 	}
 	if len(result.Errors) == len(types) {
@@ -234,63 +283,85 @@ func runSearch(api SearchAPI, types []searchType, query string, limit int) (sear
 	return result, nil
 }
 
-// searchOneType returns up to limit matches of one type, and whether more
-// exist. With server-side search the API does the matching and one page is
-// usually enough; otherwise the list is paged until limit matches are found or
-// it ends.
-func searchOneType(api SearchAPI, t searchType, query string, limit int) ([]searchRow, bool, error) {
+// partialError is what --strict exits with: nil when every selected type was
+// searched to the end of its list.
+func (r searchResult) partialError() error {
+	var parts []string
+	if len(r.Errors) > 0 {
+		failed := make([]string, len(r.Errors))
+		for i, e := range r.Errors {
+			failed[i] = e.Type
+		}
+		parts = append(parts, "could not be searched: "+strings.Join(failed, ", "))
+	}
+	if len(r.Incomplete) > 0 {
+		parts = append(parts, "scan incomplete: "+strings.Join(r.Incomplete, ", "))
+	}
+	if len(parts) == 0 {
+		return nil
+	}
+	return fmt.Errorf("partial search result (%s)", strings.Join(parts, "; "))
+}
+
+// searchOneType returns up to limit matches of one type and how the search
+// ended. It collects one match past limit to learn whether more exist. With a
+// query it reads whole pages and matches them here, up to searchScanBudget
+// items.
+func searchOneType(api SearchAPI, t searchType, query string, limit int) ([]searchRow, searchState, error) {
 	list := api[t.name]
 	if list == nil {
-		return nil, false, errors.New("not available in this build")
+		return nil, searchComplete, errors.New("not available in this build")
 	}
-	filterHere := query != "" && !t.serverSearch
+	params := viper.New()
+	scanning := query != ""
 	needle := strings.ToLower(query)
 	rows := []searchRow{}
-	params := viper.New()
-	if query != "" && t.serverSearch {
-		params.Set("search", query)
-	}
 	seen := map[string]bool{}
+	scanned := 0
 	for {
 		size := t.pageSize
-		if !filterHere {
-			size = min(size, limit-len(rows))
+		if !scanning {
+			size = min(size, limit+1-len(rows))
 		}
 		params.Set("limit", size)
 		response, err := list(params)
 		if err != nil {
-			return nil, false, err
+			return nil, searchComplete, err
 		}
 		page := listEnvelopeData(response)
-		hasMore, _ := response["has_more"].(bool)
+		scanned += len(page)
 		cursor := ""
-		for i, item := range page {
-			row := newSearchRow(t.name, item)
+		for _, item := range page {
+			row := newSearchRow(t, item)
+			if row.ID == "" {
+				return nil, searchComplete, fmt.Errorf("a listed %s has no %s", t.name, t.idField)
+			}
 			cursor = row.ID
-			if filterHere && !row.matches(needle) {
+			if scanning && !row.matches(needle) {
 				continue
 			}
 			if len(rows) == limit {
-				return rows, true, nil
+				return rows, searchTruncated, nil
 			}
 			rows = append(rows, row)
-			if len(rows) == limit && !filterHere {
-				return rows, hasMore || i < len(page)-1, nil
-			}
 		}
-		// A repeated or missing cursor would loop forever on a server that
-		// ignores starting_after.
-		if !hasMore || cursor == "" || seen[cursor] {
-			return rows, false, nil
+		if hasMore, _ := response["has_more"].(bool); !hasMore {
+			return rows, searchComplete, nil
+		}
+		if scanned >= searchScanBudget {
+			return rows, searchIncomplete, nil
+		}
+		// Stopping here instead would return the first page as if it were the
+		// whole list.
+		if cursor == "" || seen[cursor] {
+			return nil, searchComplete, errors.New("the list reports more results but gives no new cursor to continue from")
 		}
 		seen[cursor] = true
 		params.Set("starting-after", cursor)
 	}
 }
 
-// newSearchRow reads the fields the list endpoints spell differently: the id is
-// `_id`, `id` or `<type>_id`, and the name is `display_name` or `name`.
-func newSearchRow(typeName string, item map[string]any) searchRow {
+func newSearchRow(t searchType, item map[string]any) searchRow {
 	str := func(keys ...string) string {
 		for _, key := range keys {
 			if s, ok := item[key].(string); ok && s != "" {
@@ -300,14 +371,15 @@ func newSearchRow(typeName string, item map[string]any) searchRow {
 		return ""
 	}
 	row := searchRow{
-		Type:        typeName,
-		ID:          str("_id", "id", typeName+"_id"),
+		Type:        t.name,
+		ID:          str(t.idField),
 		Key:         str("key"),
 		DisplayName: str("display_name", "name"),
 		Description: str("description"),
 		Path:        str("path"),
 	}
-	if typeName != "project" {
+	// A project's project_id is its own id, not a parent.
+	if t.name != "project" {
 		row.ProjectID = str("project_id")
 	}
 	return row
@@ -322,8 +394,7 @@ func (r searchRow) matches(needle string) bool {
 	return false
 }
 
-// name is what a person recognises the entity by: its display name, or its key
-// for the types that have no separate name.
+// Deployments, knowledge bases and memory stores have no display name.
 func (r searchRow) name() string {
 	if r.DisplayName != "" {
 		return r.DisplayName
@@ -334,11 +405,19 @@ func (r searchRow) name() string {
 func printSearchResult(result searchResult, query string) {
 	out := bartolocli.Stdout
 	if len(result.Data) == 0 {
-		if query == "" {
-			fmt.Fprintln(out, "No entities found.")
-		} else {
-			fmt.Fprintf(out, "No entities match %q.\n", query)
+		message := "No entities found"
+		if query != "" {
+			message = fmt.Sprintf("No entities match %q", query)
 		}
+		if len(result.Errors) > 0 {
+			failed := make([]string, len(result.Errors))
+			for i, e := range result.Errors {
+				failed[i] = e.Type
+			}
+			message += " in the types that could be searched (not searched: " + strings.Join(failed, ", ") + ")"
+		}
+		fmt.Fprintln(out, message+".")
+		printIncomplete(out, result.Incomplete)
 		return
 	}
 	table := make([]tableRow, 0, len(result.Data))
@@ -352,5 +431,12 @@ func printSearchResult(result searchResult, query string) {
 	printTable(out, []string{"TYPE", "NAME", "KEY", "ID"}, table)
 	if len(result.Truncated) > 0 {
 		fmt.Fprintln(out, paint(ansiDim, "\nMore matches exist for: "+strings.Join(result.Truncated, ", ")+". Narrow the query or raise --limit."))
+	}
+	printIncomplete(out, result.Incomplete)
+}
+
+func printIncomplete(out io.Writer, incomplete []string) {
+	if len(incomplete) > 0 {
+		fmt.Fprintln(out, paint(ansiDim, fmt.Sprintf("\nScan stopped after %d items, so later matches were not seen for: %s. Narrow it with --type or use the type's list command.", searchScanBudget, strings.Join(incomplete, ", "))))
 	}
 }

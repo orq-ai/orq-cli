@@ -7,7 +7,6 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
-	"gopkg.in/h2non/gentleman.v2"
 )
 
 // version is overwritten at release build time via
@@ -20,7 +19,7 @@ var version = "dev"
 var apiVersion = "unknown"
 
 func main() {
-	custom.Run(version, apiVersion, traceAPI(), searchAPI(), func(root *cobra.Command) { generated.Register(root) })
+	custom.Run(version, apiVersion, commands.GeneratedAPI{Trace: traceAPI(), Search: searchAPI()}, func(root *cobra.Command) { generated.Register(root) })
 }
 
 func traceAPI() commands.TraceAPI {
@@ -44,25 +43,17 @@ func traceAPI() commands.TraceAPI {
 	}
 }
 
-// searchAPI lists each entity type `orq search` covers. The keys are the
-// command's type names.
 func searchAPI() commands.SearchAPI {
-	list := func(op func(*viper.Viper) (*gentleman.Response, map[string]any, error)) func(*viper.Viper) (map[string]any, error) {
-		return func(params *viper.Viper) (map[string]any, error) {
-			_, decoded, err := op(params)
-			return decoded, err
-		}
-	}
 	return commands.SearchAPI{
-		"project":      list(generated.OpenapiProjectList),
-		"agent":        list(generated.OpenapiListAgents),
-		"deployment":   list(generated.OpenapiDeployments),
-		"prompt":       list(generated.OpenapiGetAllPrompts),
-		"dataset":      list(generated.OpenapiListDatasets),
-		"experiment":   list(generated.OpenapiExperimentList),
-		"evaluator":    list(generated.OpenapiGetEvals),
-		"knowledge":    list(generated.OpenapiListKnowledgeBases),
-		"memory_store": list(generated.OpenapiGetAllMemoryStores),
-		"skill":        list(generated.OpenapiSkillList),
+		"project":      commands.ListOp(generated.OpenapiProjectList),
+		"agent":        commands.ListOp(generated.OpenapiListAgents),
+		"deployment":   commands.ListOp(generated.OpenapiDeployments),
+		"prompt":       commands.ListOp(generated.OpenapiGetAllPrompts),
+		"dataset":      commands.ListOp(generated.OpenapiListDatasets),
+		"experiment":   commands.ListOp(generated.OpenapiExperimentList),
+		"evaluator":    commands.ListOp(generated.OpenapiGetEvals),
+		"knowledge":    commands.ListOp(generated.OpenapiListKnowledgeBases),
+		"memory_store": commands.ListOp(generated.OpenapiGetAllMemoryStores),
+		"skill":        commands.ListOp(generated.OpenapiSkillList),
 	}
 }

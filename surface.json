@@ -9764,6 +9764,10 @@
           "type": "int"
         },
         {
+          "name": "strict",
+          "type": "bool"
+        },
+        {
           "name": "type",
           "type": "stringSlice"
         }
