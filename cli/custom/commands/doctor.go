@@ -40,23 +40,27 @@ type doctorCheck struct {
 	// not make the command exit non-zero, so being offline is not reported as a
 	// broken login. A rejected credential or a dead login is NOT transient.
 	Transient bool `json:"-"`
+	// NoCredential marks the warning that nothing authenticates: no session and
+	// no API key. It is the only warning --strict turns into a non-zero exit;
+	// advisory warnings (MCP wiring, skills, an expiring key) would make a
+	// healthy setup fail the gate.
+	NoCredential bool `json:"-"`
 }
 
-// blockingFailureIDs returns the ids of checks that should make the command exit
+// blockingChecks returns the checks that should make the command exit
 // non-zero: any check with status "fail" that is not transient. A dead login, a
 // revoked gateway key, a rejected credential, or a permissions repair that could
 // not run all block. Timeouts, refused connections, and 5xx (marked Transient)
 // do not; DNS, TLS, and malformed server configuration still block. strict
-// (--strict) makes a warning block too, so no credentials at all, which is only
-// a warning, fails the run.
-func blockingFailureIDs(checks []doctorCheck, strict bool) []string {
-	var ids []string
+// (--strict) also blocks on the NoCredential warning.
+func blockingChecks(checks []doctorCheck, strict bool) []doctorCheck {
+	var blocking []doctorCheck
 	for _, c := range checks {
-		if (c.Status == "fail" || (strict && c.Status == "warn")) && !c.Transient {
-			ids = append(ids, c.ID)
+		if (c.Status == "fail" && !c.Transient) || (strict && c.NoCredential) {
+			blocking = append(blocking, c)
 		}
 	}
-	return ids
+	return blocking
 }
 
 type resolvedValue struct {
@@ -318,12 +322,16 @@ func NewDoctorCommand() *cobra.Command {
 			// that could not run) is joined with the failing checks rather than masking
 			// them, so the message names both the repair failure and what is broken.
 			var doctorErr error
-			if failed := blockingFailureIDs(checks, strict); len(failed) > 0 {
+			if blocking := blockingChecks(checks, strict); len(blocking) > 0 {
 				kind := "failing"
-				if strict {
-					kind = "failing or warning"
+				ids := make([]string, len(blocking))
+				for i, c := range blocking {
+					ids[i] = c.ID
+					if c.Status == "warn" {
+						kind = "failing or warning"
+					}
 				}
-				doctorErr = fmt.Errorf("doctor found %d %s check(s): %s", len(failed), kind, strings.Join(failed, ", "))
+				doctorErr = fmt.Errorf("doctor found %d %s check(s): %s", len(blocking), kind, strings.Join(ids, ", "))
 			}
 			if permsErr != nil {
 				doctorErr = errors.Join(permsErr, doctorErr)
@@ -340,7 +348,7 @@ func NewDoctorCommand() *cobra.Command {
 	}
 	DeprecatedAPIBaseFlag(cmd)
 	cmd.Flags().BoolVar(&bugReport, "report", false, "Print a pre-filled GitHub issue URL for filing a bug report")
-	cmd.Flags().BoolVar(&strict, "strict", false, "Exit 1 on any warning as well as a failure, for example when no credentials are configured")
+	cmd.Flags().BoolVar(&strict, "strict", false, "Also exit 1 when no credential is configured (no session, no API key); other warnings still exit 0")
 	// Registered on every platform so the single platform-neutral surface
 	// manifest stays true; on Windows the flag is rejected at run time.
 	cmd.Flags().BoolVar(&fixPerms, "fix", false, "Chmod the credential paths the permissions check flags (0600 files, 0700 directories)")
@@ -481,10 +489,11 @@ func sessionStateChecks(inspect auth.SessionInspectResult) []doctorCheck {
 			message = "No session file (authenticated with an API key)"
 		}
 		return []doctorCheck{{
-			ID:      "session_file",
-			Status:  status,
-			Message: message,
-			Details: map[string]any{"session_file": inspect.Path},
+			ID:           "session_file",
+			Status:       status,
+			Message:      message,
+			Details:      map[string]any{"session_file": inspect.Path},
+			NoCredential: status == "warn",
 		}}
 	default:
 		return []doctorCheck{{

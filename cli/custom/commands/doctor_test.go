@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -1455,34 +1456,58 @@ func TestGatewayKeyServerCheck(t *testing.T) {
 	}
 }
 
-func TestBlockingFailureIDs(t *testing.T) {
+func blockingIDs(checks []doctorCheck, strict bool) []string {
+	var ids []string
+	for _, c := range blockingChecks(checks, strict) {
+		ids = append(ids, c.ID)
+	}
+	return ids
+}
+
+func TestBlockingChecks(t *testing.T) {
 	checks := []doctorCheck{
 		{ID: "api_base_url", Status: "pass"},
 		{ID: "login", Status: "fail"},
-		{ID: "credentials", Status: "warn"},
+		{ID: "session_file", Status: "warn", NoCredential: true},
 		{ID: "gateway_key", Status: "fail"},
 		// A transient failure (unreachable server / 5xx) shows as fail but must
 		// not block the exit, so being offline does not read as a broken setup.
 		{ID: "auth_base_url", Status: "fail", Transient: true},
+		// Advisory and offline warnings never block, even under --strict.
+		{ID: "mcp", Status: "warn"},
+		{ID: "login_verify", Status: "warn"},
 	}
-	got := blockingFailureIDs(checks, false)
-	if len(got) != 2 || got[0] != "login" || got[1] != "gateway_key" {
-		t.Fatalf("blockingFailureIDs = %v, want [login gateway_key]", got)
+	if got := blockingIDs(checks, false); !slices.Equal(got, []string{"login", "gateway_key"}) {
+		t.Fatalf("blockingChecks = %v, want [login gateway_key]", got)
 	}
-	if ids := blockingFailureIDs([]doctorCheck{{ID: "ok", Status: "pass"}}, false); len(ids) != 0 {
-		t.Fatalf("blockingFailureIDs with no fail = %v, want empty", ids)
+	if ids := blockingIDs([]doctorCheck{{ID: "ok", Status: "pass"}}, false); len(ids) != 0 {
+		t.Fatalf("blockingChecks with no fail = %v, want empty", ids)
 	}
-	if ids := blockingFailureIDs([]doctorCheck{{ID: "net", Status: "fail", Transient: true}}, false); len(ids) != 0 {
-		t.Fatalf("blockingFailureIDs with only a transient fail = %v, want empty", ids)
+	if ids := blockingIDs([]doctorCheck{{ID: "net", Status: "fail", Transient: true}}, false); len(ids) != 0 {
+		t.Fatalf("blockingChecks with only a transient fail = %v, want empty", ids)
 	}
-	// --strict: a warning blocks as well, a transient failure still does not.
-	got = blockingFailureIDs(checks, true)
-	if len(got) != 3 || got[0] != "login" || got[1] != "credentials" || got[2] != "gateway_key" {
-		t.Fatalf("strict blockingFailureIDs = %v, want [login credentials gateway_key]", got)
+	if got := blockingIDs(checks, true); !slices.Equal(got, []string{"login", "session_file", "gateway_key"}) {
+		t.Fatalf("strict blockingChecks = %v, want [login session_file gateway_key]", got)
 	}
-	if ids := blockingFailureIDs([]doctorCheck{{ID: "info", Status: "info"}, {ID: "ok", Status: "pass"}}, true); len(ids) != 0 {
-		t.Fatalf("strict blockingFailureIDs with only pass/info = %v, want empty", ids)
+}
+
+// --strict is the setup gate RES-2030 asks for: with no credential at all the
+// only finding is a warning, which exits 0 by default and 1 under --strict.
+func TestDoctorStrictFailsWithoutCredential(t *testing.T) {
+	doctorAuthHarness(t, "")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {}))
+	t.Cleanup(srv.Close)
+	previous, source := auth.Server(), auth.ServerSource()
+	auth.SetServer(srv.URL, "flag")
+	t.Cleanup(func() { auth.SetServer(previous, source) })
+
+	if check := findCheck(t, runDoctor(t, false), "session_file"); check == nil || check["status"] != "warn" {
+		t.Fatalf("session_file = %v, want warn without credentials", check)
 	}
+	runDoctor(t, true, "--strict")
+
+	t.Setenv("ORQ_API_KEY", "test-key")
+	runDoctor(t, false, "--strict")
 }
 
 // A signed-out session with a bootstrap token that has NOT locally expired must
