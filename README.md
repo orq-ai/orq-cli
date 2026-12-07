@@ -54,6 +54,10 @@ curl -fsSL .../install.sh | sh -s -- --channel rc
 
 `ORQ_CLI_VERSION`, `ORQ_CLI_CHANNEL` and `ORQ_CLI_INSTALL_DIR` still work as equivalents of `--version`, `--channel` and `--install-dir`. `--channel` and `--version` together are an error, but an exported `ORQ_CLI_CHANNEL` is ambient config and is ignored rather than rejected when `--version` pins a release — that is the combination `orq update` passes. A checksum *mismatch* aborts the install, as does any failure to fetch the checksum other than a 404; releases published before the checksum assets existed simply skip verification with a notice.
 
+### Windows
+
+`install.sh` does not run on Windows. Use npm (above), or download `orq-win32-x64.exe` from the [latest release](https://github.com/orq-ai/orq-cli/releases/latest), rename it to `orq.exe` and put it on your `PATH`.
+
 ### Pre-built release binaries
 
 Grab a binary for your platform from the [Releases page](https://github.com/orq-ai/orq-cli/releases). Assets are named `orq-<os>-<arch>[.exe]`.

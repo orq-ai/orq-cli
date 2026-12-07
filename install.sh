@@ -29,6 +29,8 @@
 #
 # For Windows, install via npm instead:
 #   npm install -g @orq-ai/cli
+# or download orq-win32-x64.exe from
+#   https://github.com/orq-ai/orq-cli/releases/latest
 
 set -eu
 
@@ -97,6 +99,8 @@ Environment (flags win when both are given):
 
 For Windows, install via npm instead:
   npm install -g @orq-ai/cli
+or download orq-win32-x64.exe from
+  https://github.com/orq-ai/orq-cli/releases/latest
 USAGE
 }
 
@@ -265,7 +269,10 @@ case "$uname_s" in
   Linux)  os="linux" ;;
   MINGW*|MSYS*|CYGWIN*|Windows_NT)
     err "Windows is not supported by this installer."
-    err "Install via npm instead: npm install -g @orq-ai/cli"
+    err "Install it on Windows in one of these ways:"
+    err "  npm install -g @orq-ai/cli"
+    err "  or download orq-win32-x64.exe from https://github.com/orq-ai/orq-cli/releases/latest"
+    err "    and put it on your PATH as orq.exe"
     exit 1
     ;;
   *)
