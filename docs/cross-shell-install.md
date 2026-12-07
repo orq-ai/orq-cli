@@ -61,21 +61,21 @@ for checksum acceptance and rejection, architecture and channel guards,
 install, rollback, and PATH persistence. The Unix installer has a separate
 Ubuntu job running under `dash`.
 
-### Rollout status
+### Distribution
 
-1. Done: the release pipeline stamps and uploads `install.ps1` with its `.sha256`
-   alongside `install.sh`.
-2. Advertised at the release-asset URL, which needs no route outside this repo:
-   `& ([scriptblock]::Create((irm https://github.com/orq-ai/orq-cli/releases/latest/download/install.ps1)))`.
-   The README, `install.sh`'s Windows message and `--help` name it.
-   `https://cli.orq.ai/install.ps1` still serves `install.sh` (the redirect lives
-   outside this repo); once it gets an `install.ps1` route, switch the advertised
-   URL to it.
-3. The Windows job runs the offline integration tests under Windows PowerShell
-   5.1 and pwsh 7, then the advertised one-liner against the live latest release
-   (`-NoSetup -NoModifyPath`) and runs the installed `orq.exe`. Authenticode
-   signing of the Windows executable is still open: a consumer antivirus
-   quarantined an unsigned build during review.
+The release pipeline uploads `install.ps1` and its `.sha256` alongside
+`install.sh`. The README, `install.ps1`'s own help, and `install.sh`'s Windows
+message and `--help` all advertise the release-asset URL:
+`& ([scriptblock]::Create((irm https://github.com/orq-ai/orq-cli/releases/latest/download/install.ps1)))`.
+The Windows CI job also runs that one-liner against the live latest release,
+under both Windows PowerShell 5.1 and pwsh 7.
+
+Open:
+
+- `https://cli.orq.ai/install.ps1` serves `install.sh`. The redirect lives
+  outside this repo. Once it routes `install.ps1`, switch every advertised URL to it.
+- Authenticode signing of the Windows executable: a consumer antivirus
+  quarantined an unsigned build during review.
 
 ## Other POSIX shells: low value, document rather than build
 

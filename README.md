@@ -60,11 +60,10 @@ curl -fsSL .../install.sh | sh -s -- --channel rc
 & ([scriptblock]::Create((irm https://github.com/orq-ai/orq-cli/releases/latest/download/install.ps1)))
 ```
 
-The Windows counterpart of `install.sh`: installs `orq.exe` to `~\.orq\bin`, verifies it against the release's `.sha256`, adds that directory to your user `PATH`, and runs `orq setup`. Works in Windows PowerShell 5.1 and PowerShell 7. For options (`-Version`, `-Channel rc`, `-InstallDir`, `-NoModifyPath`, `-NoSetup`), download it first:
+The Windows counterpart of `install.sh`: installs `orq.exe` to `~\.orq\bin`, verifies it against the release's `.sha256`, adds that directory to your user `PATH`, and runs `orq setup`. Works in Windows PowerShell 5.1 and PowerShell 7. Options (`-Version`, `-Channel rc`, `-InstallDir`, `-NoModifyPath`, `-NoSetup`) go after the scriptblock:
 
 ```powershell
-irm https://github.com/orq-ai/orq-cli/releases/latest/download/install.ps1 -OutFile install.ps1
-powershell -ExecutionPolicy Bypass -File .\install.ps1 -NoModifyPath
+& ([scriptblock]::Create((irm https://github.com/orq-ai/orq-cli/releases/latest/download/install.ps1))) -NoModifyPath
 ```
 
 npm (above) works on Windows too, or download `orq-win32-x64.exe` from the [latest release](https://github.com/orq-ai/orq-cli/releases/latest) and put it on your `PATH` as `orq.exe`.

@@ -9,12 +9,11 @@
   ~/.orq/bin layout), adds that directory to the user PATH, and runs 'orq setup'.
 
 .EXAMPLE
-  & ([scriptblock]::Create((irm https://cli.orq.ai/install.ps1)))
+  & ([scriptblock]::Create((irm https://github.com/orq-ai/orq-cli/releases/latest/download/install.ps1)))
 
 .EXAMPLE
-  # With options, download first:
-  #   irm https://cli.orq.ai/install.ps1 -OutFile install.ps1
-  #   powershell -ExecutionPolicy Bypass -File .\install.ps1 -NoModifyPath
+  # Options go after the scriptblock:
+  & ([scriptblock]::Create((irm https://github.com/orq-ai/orq-cli/releases/latest/download/install.ps1))) -NoModifyPath
 
 .NOTES
   Env vars (flags win when both are given), matching install.sh:
