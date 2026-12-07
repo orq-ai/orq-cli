@@ -11,7 +11,7 @@ Manage prompts, agents, deployments, knowledge bases, evaluators, and the rest o
 - [Installation](#installation)
 - [Quick start](#quick-start)
 - [Authentication](#authentication), [Workspaces](#workspaces), [Projects](#projects)
-- [Diagnostics](#diagnostics) and [Output formats](#output-formats)
+- [Diagnostics](#diagnostics), [Command index](#command-index) and [Output formats](#output-formats)
 - [Command reference](#command-reference)
 - [Launch](#launch) coding agents through the gateway, and [orqi](#orqi)
 - [Environment variables](#environment-variables)
@@ -53,6 +53,20 @@ curl -fsSL .../install.sh | sh -s -- --channel rc
 ```
 
 `ORQ_CLI_VERSION`, `ORQ_CLI_CHANNEL` and `ORQ_CLI_INSTALL_DIR` still work as equivalents of `--version`, `--channel` and `--install-dir`. `--channel` and `--version` together are an error, but an exported `ORQ_CLI_CHANNEL` is ambient config and is ignored rather than rejected when `--version` pins a release — that is the combination `orq update` passes. A checksum *mismatch* aborts the install, as does any failure to fetch the checksum other than a 404; releases published before the checksum assets existed simply skip verification with a notice.
+
+### Windows (PowerShell)
+
+```powershell
+& ([scriptblock]::Create((irm https://github.com/orq-ai/orq-cli/releases/latest/download/install.ps1)))
+```
+
+The Windows counterpart of `install.sh`: installs `orq.exe` to `~\.orq\bin`, verifies it against the release's `.sha256`, adds that directory to your user `PATH`, and runs `orq setup`. Works in Windows PowerShell 5.1 and PowerShell 7. Options (`-Version`, `-Channel rc`, `-InstallDir`, `-NoModifyPath`, `-NoSetup`) go after the scriptblock:
+
+```powershell
+& ([scriptblock]::Create((irm https://github.com/orq-ai/orq-cli/releases/latest/download/install.ps1))) -NoModifyPath
+```
+
+npm (above) works on Windows too, as does the pre-built `orq-win32-x64.exe` (below).
 
 ### Pre-built release binaries
 
@@ -280,7 +294,14 @@ Without a terminal, `orq switch` needs both halves named — `orq switch <worksp
 orq doctor
 orq doctor -o json        # machine-readable
 orq doctor --fix           # chmod the credential paths the permissions check flags (Unix; exits 1 if a repair fails)
+orq doctor --strict        # also exit 1 when no credential is configured
 ```
+
+`doctor` exits 1 when a check fails (a session it cannot load, a rejected
+credential) and 0 otherwise; being offline does not count. Having no credential
+at all (no session, no API key) is only a warning and exits 0 unless you pass
+`--strict`. Other warnings, such as an unwired MCP entry or outdated skills,
+exit 0 even with `--strict`.
 
 `doctor` reports:
 
@@ -295,10 +316,40 @@ orq doctor --fix           # chmod the credential paths the permissions check fl
 
 ---
 
+## Command index
+
+```sh
+orq commands -o json | jq -r '.commands[].path'   # every runnable command, path and short help only
+orq commands traces list-spans -o json            # the full entry for one command, flags included
+orq commands traces -o json                       # a group lists its subtree the slim way
+orq commands --flags -o json                      # the full entry for every command
+orq --help -o json                                # same as `orq commands`; `orq <cmd> --help -o json` same as `orq commands <cmd>`
+```
+
+The result has `global_flags`, the flags every command accepts (`-h/--help`
+among them), `body_flags`, the request-body flags (`--stdin`, `--from-file`,
+`--example`) of every command marked `"body_input": true`, and `commands`.
+
+By default each command has only `path` and `short`. A full entry adds `use`,
+`args` (the usage line after the name), `aliases`, `group` (its help section),
+`runnable`, `deprecated`, `body_input` and `flags`, its own flags (`name`,
+`shorthand`, `type`, `default`, `usage`). Empty values are left out, and so is a
+bool's `false` default. A command whose body flags differ from `body_flags` keeps
+them in its own `flags`. Hidden commands are left out, and asking for one is a
+usage error. Flags are not marked required: generated commands list their
+required body fields in `orq <cmd> --help`.
+
+Only a machine format typed as `-o` turns `--help` into the index, and
+`orq -o json` with no command is the same as `orq --help -o json`.
+`ORQ_OUTPUT_FORMAT` and `orq default-format` leave help as text. `orq --version -o json`
+prints the same object as `orq version -o json`.
+
+---
+
 ## Output formats
 
 ```sh
-orq agents list                             # table at a terminal, TOON when piped
+orq agents list                             # table at a terminal, JSON when piped
 orq agents list --output-format toon        # TOON
 orq agents list --output-format json        # JSON (or the -o json shorthand)
 orq agents list --output-format yaml        # YAML
@@ -375,6 +426,7 @@ surface changes are always a reviewed diff.
 | `orq doctor` | Diagnose config, auth, reachability (`--fix` repairs loose credential permissions) |
 | `orq update` | Update this binary to the latest release (`--check` reports only) |
 | `orq version` | Print the CLI version, the orq API version it was built against, and the install method |
+| `orq commands [path...]` | List the commands for scripts and agents; a command path or `--flags` gives usage, group and flags (see [Command index](#command-index)) |
 | `orq request <method> <path>` | Raw API escape hatch (uses configured auth) |
 | `orq server list` | List OpenAPI-registered servers |
 | `orq completion bash\|zsh\|fish\|powershell` | Generate shell completions |

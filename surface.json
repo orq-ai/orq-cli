@@ -2343,6 +2343,16 @@
       ]
     },
     {
+      "path": "orq commands",
+      "use": "commands [command-path...]",
+      "flags": [
+        {
+          "name": "flags",
+          "type": "bool"
+        }
+      ]
+    },
+    {
       "path": "orq completion",
       "use": "completion [bash|zsh|fish|powershell]"
     },
@@ -3146,6 +3156,10 @@
         },
         {
           "name": "report",
+          "type": "bool"
+        },
+        {
+          "name": "strict",
           "type": "bool"
         }
       ]

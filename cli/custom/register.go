@@ -69,6 +69,7 @@ var profileExemptCommands = map[string]bool{
 	"update":               true, // updating must work without a credential; it touches no orq API
 	"orqi":                 true, // installs and launches orqi; touches no orq API
 	"version":              true, // reports build info only; never calls the API
+	"commands":             true, // walks the local command tree; never calls the API
 	"help":                 true,
 	"completion":           true,
 	"man-pages":            true,
@@ -153,6 +154,7 @@ func Register(root *cobra.Command, traceAPI commands.TraceAPI) {
 	annotateGlobalFlagEnvVars(root)
 	appendHelpFooter(root)
 	installUpdateNoticeHelp(root)
+	installHelpIndex(root)
 	// Before improveArgErrors, so the NoArgs it installs is wrapped too.
 	rejectUnexpectedArgs(root)
 	improveArgErrors(root)
@@ -193,6 +195,36 @@ func installUpdateNoticeHelp(root *cobra.Command) {
 	root.SetHelpFunc(func(cmd *cobra.Command, args []string) {
 		printUpdateNoticeOnce(cmd)
 		help(cmd, args)
+	})
+}
+
+// installHelpIndex makes `orq --help -o json` (and `orq help -o json`, and
+// the same for any subcommand) print the `orq commands` index for that subtree
+// instead of the text page. Only a machine format typed as -o on this command
+// line counts, read from the command's own -o where it has one: an exported
+// ORQ_OUTPUT_FORMAT or a saved default-format is a standing choice for results,
+// and must not turn every --help into JSON.
+func installHelpIndex(root *cobra.Command) {
+	help := root.HelpFunc()
+	root.SetHelpFunc(func(cmd *cobra.Command, args []string) {
+		format, ok := commands.TypedMachineFormat(cmd)
+		if !ok {
+			help(cmd, args)
+			return
+		}
+		restore, err := bartolocli.SetOutputFormat(format)
+		if err != nil {
+			err = bartolocli.NewUsageError(err)
+		} else {
+			defer restore()
+			err = commands.WriteIndex(cmd, cmd, false)
+		}
+		if err != nil {
+			fmt.Fprintf(bartolocli.Stderr, "Error: %v\n", err)
+			// Cobra's help path has no error return, so a bad -o or a hidden
+			// command exits here.
+			os.Exit(bartolocli.ExitCodeFor(err))
+		}
 	})
 }
 
@@ -498,7 +530,7 @@ func applyStoredAPIKeyLogin() bool {
 // appear on every `orq version`. status, whoami and doctor are left out: they
 // are where a person goes to find out which credential is in use.
 var quietCredentialCommands = []string{
-	"version", "help", "help-config", "help-input", "default-format", "completion",
+	"version", "commands", "help", "help-config", "help-input", "default-format", "completion",
 	"__complete", "__completeNoDesc", "man-pages",
 	"auth profile", "auth sessions", "server", "update", "disconnect", "threads git",
 }
@@ -839,6 +871,7 @@ func registerCommands(root *cobra.Command, traceAPI commands.TraceAPI) {
 	root.AddCommand(commands.NewDisconnectCommand())
 	root.AddCommand(commands.NewUpdateCommand())
 	root.AddCommand(commands.NewVersionCommand())
+	root.AddCommand(commands.NewCommandsCommand())
 	installSkillsRefreshPreRun()
 	installUpdateNoticePreRun()
 }

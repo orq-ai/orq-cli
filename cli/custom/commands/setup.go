@@ -1859,7 +1859,10 @@ func writeAgentProvider(rep *reporter, client *auth.Client, state *authState, op
 			}
 			// An empty defaultModel is fine: codex omits the model key, kimi omits default_model.
 			writeProvider := spec.writeProvider
-			if opts.subscription {
+			// A run that never asked about the gateway keeps the billing mode
+			// on disk rather than quietly moving a subscription to the workspace.
+			keepSubscription := !opts.gatewayExplicit && spec.providerSubscription != nil && spec.providerSubscription(path)
+			if opts.subscription || keepSubscription {
 				if spec.writeSubscriptionProvider != nil {
 					writeProvider = spec.writeSubscriptionProvider
 				} else {

@@ -50,6 +50,10 @@ type agentSpec struct {
 	writeSubscriptionProvider func(path, routerURL, apiKey string, models []auth.RouterModel, defaultModel string) (int, error)
 	// providerPresent is the read-side pair of writeProvider, in that agent's own format; required whenever writeProvider is set.
 	providerPresent func(path string) bool
+	// providerWarning, when set, explains a wired provider config that is not in the state connect left it in, or returns "".
+	providerWarning func(path string) string
+	// providerSubscription reports whether the wired provider config bills to the agent's own subscription.
+	providerSubscription func(path string) bool
 	// removeProvider is writeProvider's inverse; required whenever the writer is set.
 	removeProvider func(path string) (bool, error)
 	// gatewayOptIn keeps the gateway off this agent unless the run asked for it
@@ -128,6 +132,8 @@ func agentRegistry() []agentSpec {
 			writeProvider:             writeClaudeGateway,
 			writeSubscriptionProvider: writeClaudeGatewaySubscription,
 			providerPresent:           claudeGatewayPresent,
+			providerWarning:           claudeGatewayWarning,
+			providerSubscription:      claudeGatewaySubscription,
 			removeProvider:            removeClaudeGateway,
 			providerEmbedsKey:         true,
 			providerKey:               claudeGatewayKey,

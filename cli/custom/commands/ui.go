@@ -51,10 +51,12 @@ func brandPalette(getenv func(string) string) (brand, ok, warn string) {
 }
 
 // humanOutput reports whether stdout is an interactive terminal, i.e. a person
-// is watching rather than a pipe or file consuming structured output.
-// Variable so tests can force the colour path, which no test TTY provides.
+// is watching rather than a pipe or file consuming structured output. It is
+// bartolo's own probe, Cygwin (Git Bash) included, so it agrees with bartolo's
+// table decision. Variable so tests can force the colour path, which no test
+// TTY provides.
 var humanOutput = func() bool {
-	return isatty.IsTerminal(os.Stdout.Fd())
+	return isatty.IsTerminal(os.Stdout.Fd()) || isatty.IsCygwinTerminal(os.Stdout.Fd())
 }
 
 // StdoutIsTerminal exposes the shared terminal decision to the root package,
@@ -125,8 +127,23 @@ func machineFormatRequested(cmd *cobra.Command) bool {
 // default cannot be a request here: counting one would drop the notices written
 // for a person on the very run that renders them the readable thread.
 func ownFormatRequested(cmd *cobra.Command) bool {
+	_, ok := TypedMachineFormat(cmd)
+	return ok
+}
+
+// TypedMachineFormat returns the machine format typed as -o on this command
+// line, read the way cmd parses it: its own -o if it has one, else the root's.
+// A standing default (ORQ_OUTPUT_FORMAT, default-format) is not typed, and
+// neither is a layout like xml or markdown.
+func TypedMachineFormat(cmd *cobra.Command) (string, bool) {
 	f := cmd.Flags().Lookup("output-format")
-	return f != nil && f.Changed && namesMachineFormat(f.Value.String())
+	if f == nil {
+		f = cmd.Root().PersistentFlags().Lookup("output-format")
+	}
+	if f == nil || !f.Changed || !namesMachineFormat(f.Value.String()) {
+		return "", false
+	}
+	return f.Value.String(), true
 }
 
 // namesMachineFormat reports whether a named format is a serialization for a

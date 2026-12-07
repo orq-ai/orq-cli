@@ -37,13 +37,7 @@ func Run(version, apiVersion string, traceAPI commands.TraceAPI, registerGenerat
 		cancel()
 	}()
 
-	bartolocli.Init(&bartolocli.Config{
-		AppName:             "orq",
-		EnvPrefix:           "ORQ",
-		APIKeyEnvVar:        "ORQ_API_KEY",
-		SerializationFormat: "toon",
-		Version:             version,
-	})
+	bartolocli.Init(initConfig(version))
 
 	commands.SetAPIVersion(bartolocli.Root, apiVersion)
 
@@ -65,6 +59,13 @@ func Run(version, apiVersion string, traceAPI commands.TraceAPI, registerGenerat
 		}
 		bartolocli.Root.SetArgs(rest)
 	}
+	// Cobra adds the root's --help and --version flags only once the root
+	// executes, after it has already split argv to find the command. Until then
+	// each is an unknown flag, which cobra assumes takes a value, so
+	// `orq --help -o json` swallowed -o as that value and rejected "json" as an
+	// unknown command.
+	bartolocli.Root.InitDefaultHelpFlag()
+	bartolocli.Root.InitDefaultVersionFlag()
 	if err := unknownSubcommand(bartolocli.Root, rest); err != nil {
 		fmt.Fprintf(bartolocli.Stderr, "Error: %v\n", err)
 		os.Exit(bartolocli.ExitCodeFor(err))
@@ -96,4 +97,25 @@ func Run(version, apiVersion string, traceAPI commands.TraceAPI, registerGenerat
 		// so a script can tell a typo from a failed request.
 		os.Exit(bartolocli.ExitCodeFor(err))
 	}
+}
+
+// initConfig is the bartolo configuration every orq binary starts with.
+func initConfig(version string) *bartolocli.Config {
+	return &bartolocli.Config{
+		AppName:             "orq",
+		EnvPrefix:           "ORQ",
+		APIKeyEnvVar:        "ORQ_API_KEY",
+		SerializationFormat: serializationFormat(),
+		Version:             version,
+	}
+}
+
+// serializationFormat is what bartolo encodes when it renders no table and no
+// -o, ORQ_OUTPUT_FORMAT or `orq default-format` names a format: TOON for a
+// person, JSON for a pipe, since only -o json is a contract.
+func serializationFormat() string {
+	if stdoutIsTerminal() {
+		return "toon"
+	}
+	return "json"
 }

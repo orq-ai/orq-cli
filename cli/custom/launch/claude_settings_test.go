@@ -78,3 +78,39 @@ func TestPersistentGatewayReplacesLaunchBillingLine(t *testing.T) {
 		t.Fatalf("launch still claims the workspace pays:\n%s", all)
 	}
 }
+
+// The record is bookkeeping: a route without one still overrides the launch.
+func TestPersistentGatewayWarnsWithoutOwnershipRecord(t *testing.T) {
+	dir := t.TempDir()
+	body := `{"env":{"ANTHROPIC_BASE_URL":"https://api.orq.ai/v3/anthropic","ANTHROPIC_CUSTOM_HEADERS":"x-orq-api-key: k"}}`
+	if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx := claudeCtx(map[string]string{"CLAUDE_CONFIG_DIR": dir}, routerFlags(GatewayFlags{}))
+	if got := strings.Join(persistentGatewayWarnings(ctx), "\n"); !strings.Contains(got, "bills to your subscription") {
+		t.Fatalf("unrecorded orq route not explained: %q", got)
+	}
+}
+
+func TestClaudeEnvOrqRoute(t *testing.T) {
+	none := func(string) string { return "" }
+	cases := []struct {
+		name                string
+		env                 map[string]any
+		route, subscription bool
+	}{
+		{"hosted workspace", map[string]any{"ANTHROPIC_BASE_URL": DefaultClaudeGatewayURL}, true, false},
+		{"self-hosted", map[string]any{"ANTHROPIC_BASE_URL": "https://orq.internal/v3/anthropic/"}, true, false},
+		{"subscription header", map[string]any{"ANTHROPIC_BASE_URL": "https://proxy.example", claudeHeadersEnv: "X-Orq-Api-Key: k"}, true, true},
+		{"own endpoint", map[string]any{"ANTHROPIC_BASE_URL": "https://mine.example"}, false, false},
+		{"header without base", map[string]any{claudeHeadersEnv: "x-orq-api-key: k"}, false, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			route, sub := ClaudeEnvOrqRoute(tc.env, none)
+			if route != tc.route || sub != tc.subscription {
+				t.Fatalf("got route=%v subscription=%v, want %v %v", route, sub, tc.route, tc.subscription)
+			}
+		})
+	}
+}
