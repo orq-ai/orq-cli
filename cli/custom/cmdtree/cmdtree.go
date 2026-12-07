@@ -58,13 +58,7 @@ type Flag struct {
 	Type      string
 	Default   string
 	Usage     string
-	// Required is cobra's MarkFlagRequired annotation. Generated commands
-	// state required body fields in their help text instead, so this is set
-	// only for flags a command enforces through cobra.
-	Required bool
-	Hidden   bool
-	// Inherited is true for a persistent flag declared on an ancestor.
-	Inherited bool
+	Hidden    bool
 	// Global is true for a persistent flag declared on the root, which every
 	// command accepts. It is set on the root's own entry too.
 	Global bool
@@ -73,29 +67,16 @@ type Flag struct {
 // LocalFlags are the flags declared on cmd itself, persistent ones included,
 // sorted by name.
 func LocalFlags(cmd *cobra.Command) []Flag {
-	return collect(cmd, cmd.LocalFlags(), false)
-}
-
-// InheritedFlags are the persistent flags cmd takes from its ancestors,
-// sorted by name. The root's are marked Global.
-func InheritedFlags(cmd *cobra.Command) []Flag {
-	return collect(cmd, cmd.InheritedFlags(), true)
-}
-
-func collect(cmd *cobra.Command, fs *pflag.FlagSet, inherited bool) []Flag {
 	globals := cmd.Root().PersistentFlags()
 	var out []Flag
-	fs.VisitAll(func(f *pflag.Flag) {
-		req := f.Annotations[cobra.BashCompOneRequiredFlag]
+	cmd.LocalFlags().VisitAll(func(f *pflag.Flag) {
 		out = append(out, Flag{
 			Name:      f.Name,
 			Shorthand: f.Shorthand,
 			Type:      f.Value.Type(),
 			Default:   f.DefValue,
 			Usage:     f.Usage,
-			Required:  len(req) > 0 && req[0] == "true",
 			Hidden:    f.Hidden,
-			Inherited: inherited,
 			Global:    globals.Lookup(f.Name) == f,
 		})
 	})

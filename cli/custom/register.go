@@ -210,14 +210,11 @@ func installHelpIndex(root *cobra.Command) {
 		}
 		if err != nil {
 			fmt.Fprintf(bartolocli.Stderr, "Error: %v\n", err)
-			exitHelpIndex(bartolocli.ExitCodeFor(bartolocli.NewUsageError(err)))
+			// Cobra's help path has no error return, so a bad -o exits here.
+			os.Exit(bartolocli.ExitCodeFor(bartolocli.NewUsageError(err)))
 		}
 	})
 }
-
-// exitHelpIndex is os.Exit; a variable so a test can observe the exit code.
-// Cobra's help path has no error return, so a bad -o value exits here.
-var exitHelpIndex = os.Exit
 
 // chainPreRun appends a step to bartolo's single package-level PreRun hook,
 // which is the only seam there is: bartolo's Init owns root.PersistentPreRunE

@@ -20,10 +20,10 @@ func indexEntry(entries []commands.IndexEntry, path string) *commands.IndexEntry
 	return nil
 }
 
-func indexFlag(e *commands.IndexEntry, name string) *commands.IndexFlag {
-	for i := range e.Flags {
-		if e.Flags[i].Name == name {
-			return &e.Flags[i]
+func indexFlag(flags []commands.IndexFlag, name string) *commands.IndexFlag {
+	for i := range flags {
+		if flags[i].Name == name {
+			return &flags[i]
 		}
 	}
 	return nil
@@ -33,7 +33,8 @@ func indexFlag(e *commands.IndexEntry, name string) *commands.IndexFlag {
 // hand-built root would prove nothing about what `orq commands` prints.
 func TestCommandIndexCoversGeneratedAndCustomCommands(t *testing.T) {
 	root := buildRoot(t)
-	entries := commands.CommandIndex(root)
+	index := commands.CommandIndex(root)
+	entries := index.Commands
 
 	// Generated from openapi.yaml.
 	spans := indexEntry(entries, "orq traces list-spans")
@@ -43,11 +44,18 @@ func TestCommandIndexCoversGeneratedAndCustomCommands(t *testing.T) {
 	if spans.Use != "list-spans trace-id" || spans.Args != "trace-id" || !spans.Runnable || spans.Group != groupObservability {
 		t.Errorf("list-spans entry = %+v", spans)
 	}
-	if f := indexFlag(spans, "limit"); f == nil || f.Type != "int64" || f.Global {
-		t.Errorf("list-spans --limit = %+v, want a local int64 flag", f)
+	if f := indexFlag(spans.Flags, "limit"); f == nil || f.Type != "int64" {
+		t.Errorf("list-spans --limit = %+v, want an int64 flag", f)
 	}
-	if f := indexFlag(spans, "output-format"); f == nil || !f.Global || f.Shorthand != "o" {
-		t.Errorf("list-spans --output-format = %+v, want the global -o", f)
+	if f := indexFlag(spans.Flags, "help"); f == nil || f.Shorthand != "h" {
+		t.Errorf("list-spans --help = %+v, want -h listed although the command never ran", f)
+	}
+	// The root's persistent flags are listed once, not on every entry.
+	if f := indexFlag(spans.Flags, "output-format"); f != nil {
+		t.Errorf("list-spans repeats the global --output-format: %+v", f)
+	}
+	if f := indexFlag(index.GlobalFlags, "output-format"); f == nil || f.Shorthand != "o" {
+		t.Errorf("global_flags --output-format = %+v, want -o", f)
 	}
 
 	// Hand-written in cli/custom.
@@ -55,8 +63,8 @@ func TestCommandIndexCoversGeneratedAndCustomCommands(t *testing.T) {
 	if batch == nil {
 		t.Fatal("index has no `orq traces get-batch`")
 	}
-	if f := indexFlag(batch, "spans"); f == nil || f.Global {
-		t.Errorf("get-batch --spans = %+v, want a local flag", f)
+	if f := indexFlag(batch.Flags, "spans"); f == nil {
+		t.Error("get-batch has no --spans")
 	}
 	if self := indexEntry(entries, "orq commands"); self == nil || self.Group != groupUtilities {
 		t.Errorf("orq commands entry = %+v, want it listed under Utilities", self)
@@ -74,7 +82,7 @@ func TestCommandIndexLeavesOutHiddenCommands(t *testing.T) {
 	if err != nil || login == root || !login.Hidden {
 		t.Fatalf("expected `orq login` to be a hidden command (got %v, %v); pick another hidden one", login, err)
 	}
-	entries := commands.CommandIndex(root)
+	entries := commands.CommandIndex(root).Commands
 	for _, e := range entries {
 		if e.Path == "orq login" {
 			t.Errorf("hidden command listed: %+v", e)
@@ -106,13 +114,13 @@ func TestCommandIndexFromTheBinary(t *testing.T) {
 		} else if err != nil {
 			t.Fatalf("run orq %v: %v", args, err)
 		}
-		var entries []commands.IndexEntry
+		var index commands.Index
 		if code == 0 {
-			if err := json.Unmarshal(out, &entries); err != nil {
-				t.Fatalf("orq %v: not a JSON array: %v\n%s", args, err, out)
+			if err := json.Unmarshal(out, &index); err != nil {
+				t.Fatalf("orq %v: not a command index: %v\n%s", args, err, out)
 			}
 		}
-		return entries, stderr.String(), code
+		return index.Commands, stderr.String(), code
 	}
 	pathsOf := func(entries []commands.IndexEntry) []string {
 		var out []string

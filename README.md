@@ -298,14 +298,15 @@ orq doctor --fix           # chmod the credential paths the permissions check fl
 ## Command index
 
 ```sh
-orq commands -o json                 # every visible command, one object each
-orq commands traces -o json          # only the `orq traces` subtree
-orq --help -o json                   # the same index; `orq <cmd> --help -o json` gives that subtree
+orq commands -o json | jq '.commands[].path'   # every visible command
+orq commands traces -o json                     # only the `orq traces` subtree
+orq --help -o json                              # the same index; `orq <cmd> --help -o json` gives that subtree
 ```
 
-Each entry has `path`, `use`, `args` (the usage line after the name), `short`,
-`aliases`, `group` (its help section), `runnable`, `deprecated`, and `flags`
-(`name`, `shorthand`, `type`, `default`, `usage`, `required`, `global`).
+The result has `global_flags`, the flags every command accepts, and `commands`.
+Each command has `path`, `use`, `args` (the usage line after the name), `short`,
+`aliases`, `group` (its help section), `runnable`, `deprecated`, and `flags`, its
+own flags (`name`, `shorthand`, `type`, `default`, `usage`).
 Every key is always present. Hidden commands are left out. Only an `-o` typed on
 the command line turns `--help` into the index; `ORQ_OUTPUT_FORMAT` and
 `orq default-format` leave help as text.
