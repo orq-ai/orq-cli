@@ -219,10 +219,10 @@ func TestResolveConnectCaps(t *testing.T) {
 		explicit, wantsErr bool
 	}{
 		{name: "nothing said", want: connectCapabilities},
-		{name: "only exclusions", exclude: []string{capOtel}, want: []string{capGateway, capSkills, capMCP}, explicit: true},
-		{name: "ticket example", include: []string{capGateway, capMCP}, exclude: []string{capOtel}, want: []string{capGateway, capMCP}, explicit: true},
+		{name: "only exclusions", exclude: []string{capCapture}, want: []string{capGateway, capSkills, capMCP}, explicit: true},
+		{name: "ticket example", include: []string{capGateway, capMCP}, exclude: []string{capCapture}, want: []string{capGateway, capMCP}, explicit: true},
 		{name: "positional and flag", positional: []string{capSkills}, include: []string{capMCP}, want: []string{capSkills, capMCP}, explicit: true},
-		{name: "both ways", include: []string{capOtel}, exclude: []string{capOtel}, wantsErr: true},
+		{name: "both ways", include: []string{capCapture}, exclude: []string{capCapture}, wantsErr: true},
 		{name: "positional excluded", positional: []string{capMCP}, exclude: []string{capMCP}, wantsErr: true},
 		{name: "everything excluded", exclude: connectCapabilities, wantsErr: true},
 	}

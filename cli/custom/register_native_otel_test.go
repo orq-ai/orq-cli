@@ -115,7 +115,7 @@ func TestConnectNativeOtelUsesResolvedServerWithoutPlugin(t *testing.T) {
 				t.Fatal("native OTel connect changed an existing hook or plugin install")
 			}
 			status := run("connect", "claude", "otel", "--status")
-			if !strings.Contains(status, "otel") {
+			if !strings.Contains(status, "capture") {
 				t.Fatalf("status omitted native telemetry: %s", status)
 			}
 			run("disconnect", "claude", "otel", "--yes")

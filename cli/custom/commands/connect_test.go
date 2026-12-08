@@ -31,7 +31,8 @@ func TestPartitionConnectArgs(t *testing.T) {
 	}{
 		"empty":        {args: nil},
 		"agents only":  {args: []string{"claude", "kimi"}, agents: []string{"claude", "kimi"}},
-		"caps only":    {args: []string{"gateway", "otel"}, caps: []string{"gateway", "otel"}},
+		"caps only":    {args: []string{"gateway", "capture"}, caps: []string{"gateway", "capture"}},
+		"otel alias":   {args: []string{"otel", "capture"}, caps: []string{"capture"}},
 		"mixed":        {args: []string{"claude", "gateway"}, agents: []string{"claude"}, caps: []string{"gateway"}},
 		"tracing gone": {args: []string{"tracing"}, wantErr: true},
 		"case folded":  {args: []string{"Claude", "GATEWAY"}, agents: []string{"claude"}, caps: []string{"gateway"}},
@@ -1919,7 +1920,7 @@ func TestSetupRejectsTheOldTracingSpelling(t *testing.T) {
 		t.Error("tracing still parses as a capability")
 	}
 	caps, err := validateCapabilities([]string{"otel"})
-	if err != nil || len(caps) != 1 || caps[0] != capOtel {
+	if err != nil || len(caps) != 1 || caps[0] != capCapture {
 		t.Errorf("validateCapabilities(otel) = %v, %v", caps, err)
 	}
 }
@@ -2709,7 +2710,7 @@ func TestSetupConnectsOtelAndReportsItOnTheFinalScreen(t *testing.T) {
 	settings := otelMachine(t)
 	SetUserEnvAPIKey("sk-live")
 	t.Cleanup(ResetUserEnvAPIKey)
-	opts := &setupOptions{caps: []string{capOtel}, finalScreen: true}
+	opts := &setupOptions{caps: []string{capCapture}, finalScreen: true}
 	var progress strings.Builder
 	results := connectSetupCapabilities(&reporter{w: &progress}, opts, []string{"claude"}, nil)
 	if len(results) != 1 || results[0].Agent != "claude" || results[0].Otel != settings {
@@ -2720,7 +2721,7 @@ func TestSetupConnectsOtelAndReportsItOnTheFinalScreen(t *testing.T) {
 	}
 	var screen strings.Builder
 	printFinalScreen(&reporter{w: &screen}, results, nil, true, opts)
-	if !strings.Contains(screen.String(), capOtel) || !strings.Contains(screen.String(), tilde(settings)) {
+	if !strings.Contains(screen.String(), capCapture) || !strings.Contains(screen.String(), tilde(settings)) {
 		t.Fatalf("setup's final screen omitted tracing: %s", screen.String())
 	}
 }
@@ -2728,7 +2729,7 @@ func TestSetupConnectsOtelAndReportsItOnTheFinalScreen(t *testing.T) {
 func TestSetupSkipsOtelWithoutCredential(t *testing.T) {
 	settings := otelMachine(t)
 	ResetUserEnvAPIKey()
-	opts := &setupOptions{caps: []string{capOtel}, finalScreen: true}
+	opts := &setupOptions{caps: []string{capCapture}, finalScreen: true}
 	var progress strings.Builder
 	results := connectSetupCapabilities(&reporter{w: &progress}, opts, []string{"claude"}, nil)
 	if len(results) != 0 {
@@ -2984,7 +2985,7 @@ func TestOtelWantsKey(t *testing.T) {
 			if agents == nil {
 				agents = []string{"claude"}
 			}
-			if got := otelWantsKey(&tc.opts, agents, []string{capOtel}); got != tc.want {
+			if got := otelWantsKey(&tc.opts, agents, []string{capCapture}); got != tc.want {
 				t.Errorf("otelWantsKey = %v, want %v", got, tc.want)
 			}
 		})
@@ -3001,7 +3002,7 @@ func TestConnectOtelDeclinedOfferWritesNothing(t *testing.T) {
 	asked := false
 	opts := &setupOptions{confirmFn: func(string, bool) bool { asked = true; return false }}
 	var out strings.Builder
-	if err := connectSelected(NewConnectCommand(), &reporter{w: &out}, opts, []string{"claude"}, []string{capOtel}, false); err != nil {
+	if err := connectSelected(NewConnectCommand(), &reporter{w: &out}, opts, []string{"claude"}, []string{capCapture}, false); err != nil {
 		t.Fatalf("declined otel offer: %v\n%s", err, out.String())
 	}
 	if !asked {
@@ -3051,7 +3052,7 @@ func testConnectOtelMints(t *testing.T, envKey string) {
 
 	opts := &setupOptions{noProject: true, chooseFn: func(string, []string) int { return int(keyCreate) }}
 	var out strings.Builder
-	if err := connectSelected(NewConnectCommand(), &reporter{w: &out}, opts, []string{"claude"}, []string{capOtel}, false); err != nil {
+	if err := connectSelected(NewConnectCommand(), &reporter{w: &out}, opts, []string{"claude"}, []string{capCapture}, false); err != nil {
 		t.Fatalf("connect otel: %v\n%s", err, out.String())
 	}
 	_, env := claudeSettings(t, filepath.Join(home, ".claude", "settings.json"))
@@ -3113,7 +3114,7 @@ func TestConnectOtelJSONKeepsResultFieldsAndDoesNotExposeKey(t *testing.T) {
 	decode := func(out string) otelResult {
 		t.Helper()
 		var payload struct {
-			Otel []otelResult `json:"otel"`
+			Otel []otelResult `json:"capture"`
 		}
 		if err := json.Unmarshal([]byte(jsonPayload(t, out)), &payload); err != nil {
 			t.Fatalf("invalid connect JSON: %v\n%s", err, out)
@@ -3122,7 +3123,7 @@ func TestConnectOtelJSONKeepsResultFieldsAndDoesNotExposeKey(t *testing.T) {
 			t.Fatalf("got %d OTel results, want 1:\n%s", len(payload.Otel), out)
 		}
 		var shape struct {
-			Otel []map[string]json.RawMessage `json:"otel"`
+			Otel []map[string]json.RawMessage `json:"capture"`
 		}
 		if err := json.Unmarshal([]byte(jsonPayload(t, out)), &shape); err != nil {
 			t.Fatalf("invalid result shape: %v", err)
@@ -3291,7 +3292,7 @@ func TestStatusOtelReportsNativeSettingsAsWired(t *testing.T) {
 			t.Fatalf("status: %v", err)
 		}
 	})
-	if !strings.Contains(out, capOtel) || !strings.Contains(out, tilde(settings)) || strings.Contains(out, "nothing wired") || strings.Contains(out, "!") {
+	if !strings.Contains(out, capCapture) || !strings.Contains(out, tilde(settings)) || strings.Contains(out, "nothing wired") || strings.Contains(out, "!") {
 		t.Errorf("status did not report clean native telemetry wiring:\n%s", out)
 	}
 }
@@ -3648,7 +3649,7 @@ func TestOtelRegistrySpecsAreComplete(t *testing.T) {
 // non-TTY run prints after the human lines.
 func jsonPayload(t *testing.T, out string) string {
 	t.Helper()
-	i := strings.Index(out, "{\n  \"coding_agents\"")
+	i := strings.Index(out, "{\n  \"")
 	if i < 0 {
 		t.Fatalf("no json payload in the output:\n%s", out)
 	}
@@ -3792,7 +3793,7 @@ func TestConnectOtelUnattendedNeverMints(t *testing.T) {
 			opts := tc.opts
 			opts.confirmFn = func(q string, _ bool) bool { t.Fatalf("an unattended run asked %q", q); return false }
 			var out strings.Builder
-			if err := connectSelected(NewConnectCommand(), &reporter{w: &out}, &opts, []string{"claude"}, []string{capOtel}, false); err != nil {
+			if err := connectSelected(NewConnectCommand(), &reporter{w: &out}, &opts, []string{"claude"}, []string{capCapture}, false); err != nil {
 				t.Fatalf("connect otel: %v\n%s", err, out.String())
 			}
 			if *mints != 0 {
@@ -3832,7 +3833,7 @@ func TestConnectOtelLoginTokenOptIn(t *testing.T) {
 			opts := tc.opts
 			opts.noProject = true
 			var out strings.Builder
-			if err := connectSelected(NewConnectCommand(), &reporter{w: &out}, &opts, []string{"claude"}, []string{capOtel}, false); err != nil {
+			if err := connectSelected(NewConnectCommand(), &reporter{w: &out}, &opts, []string{"claude"}, []string{capCapture}, false); err != nil {
 				t.Fatalf("connect otel: %v\n%s", err, out.String())
 			}
 			_, env := claudeSettings(t, settings)
@@ -3886,7 +3887,7 @@ func TestConnectGatewayAndOtelLoginTokenFlag(t *testing.T) {
 	opts := setupOptions{noInput: true, noProject: true, useLoginToken: true,
 		chooseFn: func(string, []string) int { t.Fatal("the flag must not prompt"); return -1 }}
 	var out strings.Builder
-	if err := connectSelected(NewConnectCommand(), &reporter{w: &out}, &opts, []string{"claude", "kimi"}, []string{capGateway, capOtel}, false); err != nil {
+	if err := connectSelected(NewConnectCommand(), &reporter{w: &out}, &opts, []string{"claude", "kimi"}, []string{capGateway, capCapture}, false); err != nil {
 		t.Fatalf("connect: %v\n%s", err, out.String())
 	}
 	if _, env := claudeSettings(t, settings); env["OTEL_EXPORTER_OTLP_HEADERS"] != "Authorization=Bearer session-token-acme" {
@@ -3915,7 +3916,7 @@ func TestConnectGatewayAndOtelPromptLabelsAndChoices(t *testing.T) {
 				return int(tc.pick)
 			}}
 			var out strings.Builder
-			if err := connectSelected(NewConnectCommand(), &reporter{w: &out}, &opts, []string{"claude", "kimi"}, []string{capGateway, capOtel}, false); err != nil {
+			if err := connectSelected(NewConnectCommand(), &reporter{w: &out}, &opts, []string{"claude", "kimi"}, []string{capGateway, capCapture}, false); err != nil {
 				t.Fatalf("connect: %v\n%s", err, out.String())
 			}
 			if len(labels) != 3 || !strings.Contains(labels[1], "gateway") || !strings.Contains(labels[2], "gateway") {
@@ -3992,7 +3993,7 @@ func writeLoginTokenOtel(t *testing.T) string {
 	srv, _ := keyMintServer(t)
 	settings := sessionOtelHarness(t, srv)
 	var out strings.Builder
-	if err := connectSelected(NewConnectCommand(), &reporter{w: &out}, &setupOptions{noInput: true, noProject: true, useLoginToken: true}, []string{"claude"}, []string{capOtel}, false); err != nil {
+	if err := connectSelected(NewConnectCommand(), &reporter{w: &out}, &setupOptions{noInput: true, noProject: true, useLoginToken: true}, []string{"claude"}, []string{capCapture}, false); err != nil {
 		t.Fatalf("connect: %v\n%s", err, out.String())
 	}
 	return settings
@@ -4005,7 +4006,7 @@ func TestConnectOtelStatusWarnsOnLoginToken(t *testing.T) {
 	if !strings.Contains(out.String(), "login token") {
 		t.Errorf("status did not flag the login token:\n%s", out.String())
 	}
-	if got := wiredTargets([]string{"claude"}, []string{capOtel}, &setupOptions{}); len(got) != 1 || got[0].status != "warn" {
+	if got := wiredTargets([]string{"claude"}, []string{capCapture}, &setupOptions{}); len(got) != 1 || got[0].status != "warn" {
 		t.Errorf("wired row = %+v, want warn", got)
 	}
 }
@@ -4062,7 +4063,7 @@ func TestConnectAuthWithoutLoginTokenChoiceUsesConfirm(t *testing.T) {
 		chooseFn:  func(string, []string) int { t.Fatal("must not offer the login token"); return -1 },
 		confirmFn: func(string, bool) bool { confirmed++; return false }}
 	var out strings.Builder
-	if err := connectSelected(NewConnectCommand(), &reporter{w: &out}, &opts, []string{"claude"}, []string{capOtel}, false); err != nil {
+	if err := connectSelected(NewConnectCommand(), &reporter{w: &out}, &opts, []string{"claude"}, []string{capCapture}, false); err != nil {
 		t.Fatalf("connect: %v\n%s", err, out.String())
 	}
 	if confirmed != 1 {

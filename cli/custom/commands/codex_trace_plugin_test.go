@@ -218,7 +218,7 @@ func TestConnectCodexOtelStoresTheKeyForAUserInstalledPlugin(t *testing.T) {
 func TestSetupFinalScreenShowsTheCodexTrustHint(t *testing.T) {
 	codexOtelMachine(t)
 	useFakeCodexPlugins(t, &fakeCodexPlugins{})
-	opts := &setupOptions{caps: []string{capOtel}, finalScreen: true}
+	opts := &setupOptions{caps: []string{capCapture}, finalScreen: true}
 	var progress strings.Builder
 	results := connectSetupCapabilities(&reporter{w: &progress}, opts, []string{"codex"}, nil)
 	var screen strings.Builder
@@ -332,7 +332,7 @@ func TestCodexOtelStatusListsThePluginRowOnlyWhileInstalled(t *testing.T) {
 	if wired, err := codexTracePluginWired(config); !wired || err != nil {
 		t.Fatalf("wired after connect = %v, %v", wired, err)
 	}
-	targets := wiredTargets([]string{"codex"}, []string{capOtel}, &setupOptions{})
+	targets := wiredTargets([]string{"codex"}, []string{capCapture}, &setupOptions{})
 	if len(targets) != 1 || targets[0].path != launch.CodexTracePluginRef || targets[0].status != "pass" {
 		t.Fatalf("status rows = %+v", targets)
 	}
@@ -392,7 +392,7 @@ func TestCodexOtelStatusWarnsWhenTheStoredKeyHasNoActivePlugin(t *testing.T) {
 			}
 			change(fake)
 
-			targets := wiredTargets([]string{"codex"}, []string{capOtel}, &setupOptions{})
+			targets := wiredTargets([]string{"codex"}, []string{capCapture}, &setupOptions{})
 			if len(targets) != 1 || targets[0].path != launch.CodexTracePluginRef || targets[0].status != "warn" {
 				t.Fatalf("status rows = %+v, want one warn row", targets)
 			}

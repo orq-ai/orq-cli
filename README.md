@@ -108,8 +108,8 @@ Setup authenticates the machine; wiring agents is `orq connect`:
 orq setup                          # sign in, create the key, then offers to connect
 orq connect                        # wire every detected agent through the gateway
 orq connect codex kimi             # specific agents
-orq connect codex gateway          # one capability: gateway, otel, skills or mcp
-orq connect claude otel            # capture Claude Code sessions: native telemetry and the orq-trace plugin
+orq connect codex gateway          # one capability: gateway, capture, skills or mcp
+orq connect claude capture         # capture Claude Code sessions: native telemetry and the orq-trace plugin
 orq connect claude mcp skills --local   # this project only (mcp and skills have a project scope)
 orq connect --dry-run              # show the files that would change
 orq disconnect codex               # remove exactly what connect wrote
@@ -123,7 +123,7 @@ Supported coding agents: `codex`, `opencode`, `kimi`, `kilo`, `pi`, `omp`. `clau
 
 Connect handles four capabilities: `gateway`, `otel`, `skills` and `mcp`. Name none and it writes the ones the agent can take. `orq connect claude mcp` writes the orq MCP server's URL into the agent's own config and **nothing else** — no key, no header, no bearer variable — and the agent logs in to that server itself; the command prints its login step. `pi` has no MCP support at all and says so rather than reporting a wire.
 
-`orq connect claude otel` configures Claude Code's native OpenTelemetry metrics and logs in `~/.claude/settings.json` (or `$CLAUDE_CONFIG_DIR/settings.json`). It enables the OTLP exporters with `http/json` and derives the collector endpoint from the resolved server: `<server>/v2/otel`. The same `--server` > profile server > `ORQ_SERVER` > saved default precedence used by API commands applies. When a durable Orq key is available, its authorization header is stored in the user settings with restricted permissions; command output never prints it. A run without a key still configures the exporters and reports the missing authentication. Re-run connect after replacing the key or changing the server. If you edited the managed exporter settings by hand, disconnect first; reconnect refuses to overwrite those edits.
+`orq connect claude capture` (`otel` still works) configures Claude Code's native OpenTelemetry metrics and logs in `~/.claude/settings.json` (or `$CLAUDE_CONFIG_DIR/settings.json`). It enables the OTLP exporters with `http/json` and derives the collector endpoint from the resolved server: `<server>/v2/otel`. The same `--server` > profile server > `ORQ_SERVER` > saved default precedence used by API commands applies. When a durable Orq key is available, its authorization header is stored in the user settings with restricted permissions; command output never prints it. A run without a key still configures the exporters and reports the missing authentication. Re-run connect after replacing the key or changing the server. If you edited the managed exporter settings by hand, disconnect first; reconnect refuses to overwrite those edits.
 
 If the collector endpoint or authorization header was edited, disconnect disables native export and keeps the recovery record beside the settings file. Follow its instructions to resolve the changed fields before retrying; it never prints credentials.
 
@@ -549,7 +549,6 @@ With default routing and capture the plugin records the session's events and the
 | `--gateway` | claude only: route model calls through the orq AI Router, onto workspace billing — the default |
 | `--no-gateway` | claude only: keep model calls on your own Anthropic login |
 | `--capture <mode>` | claude only: `workspace` captures the session in your workspace — the default; `off` does not capture it |
-| `--otel`, `--no-otel` | claude only: same as `--capture workspace` and `--capture off` |
 | `-p, --prompt <text>` | One-shot prompt, mapped to the agent's own syntax |
 | `--dry-run` | Print the resolved command and env (key redacted) without launching |
 
