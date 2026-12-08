@@ -137,9 +137,11 @@ func NewSearchCommand(api SearchAPI) *cobra.Command {
 			"",
 			"The query is a case-insensitive substring of the display name, key or description, the same for every type. With no query, every entity of the selected types is listed. With no --type, all ten types are searched.",
 			"",
-			fmt.Sprintf("The list endpoints do not all search those fields, so each type's list is read and matched here. A scan stops after %d items of a type; a type cut short that way is named in `incomplete`, and matches further down its list were not seen. Narrow it with --type, or use the type's own list command.", searchScanBudget),
+			fmt.Sprintf("The list endpoints do not all search those fields, so each type's list is read and matched here. A scan stops after %d items of a type. If --limit is not filled by then, the type is named in `incomplete`, and matches further down its list were not seen; narrow it with --type, or use the type's own list command.", searchScanBudget),
 			"",
 			"--limit applies per type. A type with more matches than that is named in `truncated`; narrow the query or raise --limit. When several types are searched and one cannot be read (for example a key without access to it), the others are still returned and the failure is listed in `errors`. With --strict the command then exits 1 after printing what it found, as it does when a type is incomplete.",
+			"",
+			"Deployments and memory stores do not return their project, so their matches always have an empty project.",
 			"",
 			"Types, each also accepted by its command group name: " + strings.Join(searchTypeUsage(), ", ") + ".",
 		}, "\n"),
@@ -349,6 +351,11 @@ func searchOneType(api SearchAPI, t searchType, query string, limit int) ([]sear
 			return rows, searchComplete, nil
 		}
 		if scanned >= searchScanBudget {
+			// The caller already has every row it asked for; only whether
+			// more exist is unknown.
+			if len(rows) == limit {
+				return rows, searchTruncated, nil
+			}
 			return rows, searchIncomplete, nil
 		}
 		// Stopping here instead would return the first page as if it were the
@@ -378,9 +385,10 @@ func newSearchRow(t searchType, item map[string]any) searchRow {
 		Description: str("description"),
 		Path:        str("path"),
 	}
-	// A project's project_id is its own id, not a parent.
+	// A project's project_id is its own id, not a parent. Prompts and knowledge
+	// bases name their project domain_id.
 	if t.name != "project" {
-		row.ProjectID = str("project_id")
+		row.ProjectID = str("project_id", "domain_id")
 	}
 	return row
 }
@@ -426,9 +434,9 @@ func printSearchResult(result searchResult, query string) {
 		if key == r.name() {
 			key = ""
 		}
-		table = append(table, tableRow{cells: []string{r.Type, r.name(), key, paint(ansiDim, r.ID)}})
+		table = append(table, tableRow{cells: []string{r.Type, r.name(), key, paint(ansiDim, r.ProjectID), paint(ansiDim, r.ID)}})
 	}
-	printTable(out, []string{"TYPE", "NAME", "KEY", "ID"}, table)
+	printTable(out, []string{"TYPE", "NAME", "KEY", "PROJECT", "ID"}, table)
 	if len(result.Truncated) > 0 {
 		fmt.Fprintln(out, paint(ansiDim, "\nMore matches exist for: "+strings.Join(result.Truncated, ", ")+". Narrow the query or raise --limit."))
 	}

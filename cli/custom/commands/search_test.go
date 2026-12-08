@@ -152,6 +152,13 @@ func TestSearchStopsAtTheScanBudgetAndReportsIt(t *testing.T) {
 	if _, state, _ := searchOneType(SearchAPI{"agent": fake.list}, mustSearchType(t, "agent"), "no such agent", 50); state != searchComplete {
 		t.Errorf("state = %v for a list of exactly the budget, want complete", state)
 	}
+
+	// With --limit already filled, the budget only hides whether more exist.
+	fake = &fakeList{items: agents(searchScanBudget + 500), idField: "_id"}
+	rows, state, _ = searchOneType(SearchAPI{"agent": fake.list}, mustSearchType(t, "agent"), "agent 000", 1)
+	if len(rows) != 1 || state != searchTruncated {
+		t.Errorf("rows = %d state = %v, want 1 and truncated", len(rows), state)
+	}
 }
 
 func TestStrictReportsPartialResults(t *testing.T) {
@@ -267,15 +274,16 @@ func TestSearchRowReadsEachEndpointsFieldNames(t *testing.T) {
 			searchRow{Type: "skill", ID: "s1", DisplayName: "N"}},
 		{"project", map[string]any{"project_id": "p1", "name": "Default", "key": "default"},
 			searchRow{Type: "project", ID: "p1", Key: "default", DisplayName: "Default"}},
-		// description is null on a prompt that has none.
-		{"prompt", map[string]any{"_id": "pr1", "display_name": "N", "description": nil},
-			searchRow{Type: "prompt", ID: "pr1", DisplayName: "N"}},
+		// description is null on a prompt that has none; prompts and knowledge
+		// bases name their project domain_id.
+		{"prompt", map[string]any{"_id": "pr1", "display_name": "N", "description": nil, "domain_id": "p1"},
+			searchRow{Type: "prompt", ID: "pr1", DisplayName: "N", ProjectID: "p1"}},
 		{"dataset", map[string]any{"_id": "ds1", "display_name": "N", "project_id": "p1"},
 			searchRow{Type: "dataset", ID: "ds1", DisplayName: "N", ProjectID: "p1"}},
 		{"evaluator", map[string]any{"_id": "ev1", "key": "k", "project_id": "p1"},
 			searchRow{Type: "evaluator", ID: "ev1", Key: "k", ProjectID: "p1"}},
-		{"knowledge", map[string]any{"_id": "kb1", "key": "k", "path": "Default"},
-			searchRow{Type: "knowledge", ID: "kb1", Key: "k", Path: "Default"}},
+		{"knowledge", map[string]any{"_id": "kb1", "key": "k", "path": "Default", "domain_id": "p1"},
+			searchRow{Type: "knowledge", ID: "kb1", Key: "k", Path: "Default", ProjectID: "p1"}},
 		{"memory_store", map[string]any{"_id": "ms1", "key": "k"},
 			searchRow{Type: "memory_store", ID: "ms1", Key: "k"}},
 	} {
