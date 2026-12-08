@@ -2479,6 +2479,10 @@
           "type": "string"
         },
         {
+          "name": "capture",
+          "type": "bool"
+        },
+        {
           "name": "dry-run",
           "type": "bool"
         },
@@ -2496,6 +2500,10 @@
         },
         {
           "name": "mcp",
+          "type": "bool"
+        },
+        {
+          "name": "no-capture",
           "type": "bool"
         },
         {
