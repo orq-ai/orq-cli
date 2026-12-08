@@ -52,6 +52,19 @@ func resolveClaude(ctx *AgentContext) (*LaunchPlan, error) {
 		plan.Env["ORQ_ACTIVE_PROFILE"] = ctx.Creds.Profile
 	}
 
+	// Claude Code picks its system prompt by model, not by base URL. Read from
+	// the claude 2.1.333 bundle and captured on 2.1.337: Opus 4.8 and later, the
+	// 5.5 family and every non-Claude model get a lean prompt with one line on
+	// risky actions and a short git note, older Claude models the full prompt
+	// with "Executing actions with care" and the Bash Git Safety Protocol. 0
+	// forces the full prompt on every model, over Anthropic's server-side
+	// switches too; 1 forces the lean one. Set for every model, since the
+	// safety rules apply whatever the model. Like ENABLE_TOOL_SEARCH, an
+	// exported non-empty value wins over this default, and settings.json env
+	// over both.
+	// orq connect claude does not set it.
+	plan.Env["CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT"] = firstNonEmpty(ctx.Getenv("CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT"), "0")
+
 	fail := func(err error) (*LaunchPlan, error) {
 		if plan.Cleanup != nil {
 			plan.Cleanup()

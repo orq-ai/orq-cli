@@ -225,6 +225,39 @@ func TestClaudeNoGatewayLeavesToolSearchUnset(t *testing.T) {
 	}
 }
 
+// Every launch forces the full system prompt, routed or not, unless the user
+// exported their own choice.
+func TestClaudeForcesFullSystemPrompt(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		env   map[string]string
+		flags GatewayFlags
+		want  string
+	}{
+		{"gateway", nil, routerFlags(GatewayFlags{}), "0"},
+		{"subscription", nil, routerFlags(GatewayFlags{Subscription: true}), "0"},
+		{"no gateway", nil, GatewayFlags{}, "0"},
+		{"provider switch", map[string]string{"CLAUDE_CODE_USE_BEDROCK": "1"}, routerFlags(GatewayFlags{}), "0"},
+		{"exported lean", map[string]string{"CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT": "1"}, routerFlags(GatewayFlags{}), "1"},
+		{"exported lean, no gateway", map[string]string{"CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT": "true"}, GatewayFlags{}, "true"},
+		{"other model", nil, routerFlags(GatewayFlags{Model: "openai/gpt-5"}), "0"},
+		{"exported other model", map[string]string{"ANTHROPIC_MODEL": "google/gemini-3-pro"}, routerFlags(GatewayFlags{}), "0"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			plan, err := resolveClaude(claudeCtx(tc.env, tc.flags))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if plan.Cleanup != nil {
+				defer plan.Cleanup()
+			}
+			if got := plan.Env["CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT"]; got != tc.want {
+				t.Errorf("CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 // --base-url only has a target when claude is pointed at the gateway. Applying
 // it silently to a direct session would be worse, so it is reported.
 func TestClaudeWarnsBaseURLWithoutRouter(t *testing.T) {

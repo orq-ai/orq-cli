@@ -576,6 +576,7 @@ Sandboxed execution is not available in this version.
 | `ANTHROPIC_MODEL` | passes through to claude. With `--no-gateway`, a `provider/model_id` gateway ref triggers a warning because Anthropic will reject it |
 | `ANTHROPIC_DEFAULT_OPUS_MODEL` / `_SONNET_` / `_HAIKU_` | optional. `orq launch claude` sets none of them: Claude Code resolves the `/model` tiers to current model ids itself. Export one with a bare id such as `claude-opus-5-5` to point a tier at a different model; a `provider/model_id` ref works only with gateway routing |
 | `ENABLE_TOOL_SEARCH` | tool search with gateway routing, `true` by default. Set `false` to turn it off, or `auto` / `auto:N` to let claude decide |
+| `CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT` | Claude Code's full system prompt, with its safety and git rules, for every model, `0` by default on every claude launch. Set `1` for the short prompt on every model. Same order as the other variables here: a value in the `env` block of Claude's `settings.json` wins, then a non-empty value you exported, then the launch default. `orq connect claude` does not set it |
 | `ORQ_CODEX_BASE_URL` / `CODEX_MODEL` | codex overrides |
 | `ORQ_OPENCODE_BASE_URL` / `OPENCODE_MODEL` / `OPENCODE_MODELS` | opencode + kilo overrides |
 | `ORQ_KIMI_BASE_URL` / `KIMI_MODEL` / `KIMI_MODELS` | kimi overrides |
