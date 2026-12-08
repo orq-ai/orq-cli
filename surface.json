@@ -9808,6 +9808,24 @@
       ]
     },
     {
+      "path": "orq search",
+      "use": "search [query]",
+      "flags": [
+        {
+          "name": "limit",
+          "type": "int"
+        },
+        {
+          "name": "strict",
+          "type": "bool"
+        },
+        {
+          "name": "type",
+          "type": "stringSlice"
+        }
+      ]
+    },
+    {
       "path": "orq server",
       "use": "server"
     },

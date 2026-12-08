@@ -133,7 +133,7 @@ func commandPath(cmd *cobra.Command) string {
 // Register wires custom commands and session-aware auth onto the provided root
 // command. Must be called after generated.Register so that the
 // bartolo `auth` parent command exists for our subcommands to attach onto.
-func Register(root *cobra.Command, traceAPI commands.TraceAPI) {
+func Register(root *cobra.Command, api commands.GeneratedAPI) {
 	if root == nil {
 		root = bartolocli.Root
 	}
@@ -148,7 +148,7 @@ func Register(root *cobra.Command, traceAPI commands.TraceAPI) {
 	installHumanFormatter()
 	installAPIKeyUsageNotice()
 	installStaleTokenRetry()
-	registerCommands(root, traceAPI)
+	registerCommands(root, api)
 	// Help presentation: runs last so it sees the complete tree.
 	applyCommandGroups(root)
 	annotateGlobalFlagEnvVars(root)
@@ -842,7 +842,7 @@ func bridgeProjectFlag(cmd *cobra.Command, session *auth.Session) error {
 	return cmd.Flags().Set("project-id", id)
 }
 
-func registerCommands(root *cobra.Command, traceAPI commands.TraceAPI) {
+func registerCommands(root *cobra.Command, api commands.GeneratedAPI) {
 	restoreAnonymousAuth(root)
 	renamePreviewModelsList(root)
 	renameSpanAnnotationCommands(root)
@@ -854,10 +854,11 @@ func registerCommands(root *cobra.Command, traceAPI commands.TraceAPI) {
 	root.AddCommand(commands.NewWorkspaceCommand())
 	root.AddCommand(commands.NewStatusCommand())
 	root.AddCommand(commands.NewSwitchCommand())
+	root.AddCommand(commands.NewSearchCommand(api.Search))
 	attachProjectsUse(root)
 	widenServerUse(root)
 	commands.HumanizeBuiltins(root)
-	attachTracesThread(root, traceAPI)
+	attachTracesThread(root, api.Trace)
 	applyDefaultTimeWindow(root)
 	applySessionDefaults(root)
 	passThroughFileResponses(root)

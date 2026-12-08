@@ -87,7 +87,7 @@ func dump() ([]byte, error) {
 	})
 	custom.RegisterHelpGroups(bartolocli.Root)
 	generated.Register(bartolocli.Root)
-	custom.Register(bartolocli.Root, commands.TraceAPI{})
+	custom.Register(bartolocli.Root, commands.GeneratedAPI{})
 
 	// Reported here because this is the tool a regeneration forces you to run:
 	// a new openapi.yaml tag becomes a top-level command with no topic, and
