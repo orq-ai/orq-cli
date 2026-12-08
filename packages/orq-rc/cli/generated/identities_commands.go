@@ -239,7 +239,7 @@ func registeridentitiesCommands(root *cobra.Command) {
 		_ = cmd.RegisterFlagCompletionFunc("sort-by", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 			return []string{"IDENTITY_SORT_FIELD_DISPLAY_NAME", "IDENTITY_SORT_FIELD_UPDATED"}, cobra.ShellCompDirectiveNoFileComp
 		})
-		cmd.Flags().Bool("include-budget", false, "When true, embed each identity's identity-scoped budget (config and limits only, no live usage) on the returned records. Adds one budget lookup for the page; omit to skip it.")
+		cmd.Flags().Bool("include-budget", false, "When true, embed the budget that applies to each identity (its own budget or the Identities budget profile; config and limits only, no live usage) on the returned records. Adds up to two budget lookups for the page; omit to skip them.")
 
 		bartolocli.SetCustomFlags(cmd)
 
@@ -283,7 +283,7 @@ func registeridentitiesCommands(root *cobra.Command) {
 		parent.AddCommand(cmd)
 
 		cmd.Flags().Bool("include-metrics", false, "Include aggregate usage metrics on the returned identity.")
-		cmd.Flags().Bool("include-budget", false, "When true, embed the identity-scoped budget (config and limits only, no live usage) on the returned record.")
+		cmd.Flags().Bool("include-budget", false, "When true, embed the budget that applies to the identity (its own budget or the Identities budget profile; config and limits only, no live usage) on the returned record.")
 
 		bartolocli.SetCustomFlags(cmd)
 

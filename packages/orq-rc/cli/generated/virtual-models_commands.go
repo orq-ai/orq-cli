@@ -122,7 +122,7 @@ func registervirtualModelsCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "delete virtual-model-id",
 			Short:   "Delete a virtual model",
-			Long:    bartolocli.Markdown("Delete a virtual model\n\n## Arguments\n\n- `virtual-model-id`"),
+			Long:    bartolocli.Markdown("Deletes a virtual model. Its workspace alias stops resolving; the target model is not changed.\n\n## Arguments\n\n- `virtual-model-id`"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -166,7 +166,7 @@ func registervirtualModelsCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "get virtual-model-id",
 			Short:   "Get a virtual model",
-			Long:    bartolocli.Markdown("Get a virtual model\n\n## Arguments\n\n- `virtual-model-id`"),
+			Long:    bartolocli.Markdown("Returns one virtual model by its ID, including its slug, display name and target model.\n\n## Arguments\n\n- `virtual-model-id`"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -206,7 +206,7 @@ func registervirtualModelsCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "list",
 			Short:   "List virtual models",
-			Long:    bartolocli.Markdown(""),
+			Long:    bartolocli.Markdown("Lists the workspace virtual models with cursor pagination and an optional search filter."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
