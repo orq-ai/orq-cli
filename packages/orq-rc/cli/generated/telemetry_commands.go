@@ -58,6 +58,7 @@ func registertelemetryCommands(root *cobra.Command) {
 		})
 		cmd.Flags().String("project-id", "", "Restricts discovered runtime metrics to records attributed to this exact project. Projectless workspace metrics are excluded.")
 		cmd.Flags().Bool("workspace-wide", false, "Discovers runtime metrics across the complete workspace, including project-attributed and projectless records. Workspace-admin only.")
+		cmd.Flags().Bool("system-wide", false, "Staff-only. Discovers telemetry capabilities across all workspaces and exposes the workspace_id dimension.")
 
 		bartolocli.SetCustomFlags(cmd)
 
@@ -79,7 +80,7 @@ func registertelemetryCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "list-facet-values",
 			Short:   "List telemetry facet values",
-			Long:    bartolocli.Markdown("Lists caller-scoped values for one source, metric, and field while applying sibling structured filters. Reporting metrics use metric-aware rollups; raw trace metrics preserve trace facet semantics.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `field` (string)\n- `filter_operator` (string)\n- `filters` (array)\n- `from` (string)\n- `limit` (integer)\n- `metric` (string)\n- `source` (string)\n- `to` (string)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`). Timestamp fields (`format: date-time`) also accept a bare date or a relative value such as `24h`, `7d` or `now-24h`."),
+			Long:    bartolocli.Markdown("Lists caller-scoped values for one source, metric, and field while applying sibling structured filters. Reporting metrics use metric-aware rollups; raw trace metrics preserve trace facet semantics.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `field` (string)\n- `filter_operator` (string)\n- `filters` (array)\n- `from` (string)\n- `limit` (integer)\n- `metric` (string)\n- `source` (string)\n- `system_wide` (boolean)\n- ... and 1 more fields\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`). Timestamp fields (`format: date-time`) also accept a bare date or a relative value such as `24h`, `7d` or `now-24h`."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -136,6 +137,12 @@ func registertelemetryCommands(root *cobra.Command) {
 								"TELEMETRY_SOURCE_METRICS",
 								"TELEMETRY_SOURCE_LOGS",
 							},
+						},
+						{
+							Name:        "system_wide",
+							FlagName:    "system-wide",
+							Type:        "bool",
+							Description: "Staff-only. Lists facet values across all workspaces without a single-tenant workspace filter.",
 						},
 						{
 							Name:        "to",
@@ -216,6 +223,12 @@ func registertelemetryCommands(root *cobra.Command) {
 					},
 				},
 				{
+					Name:        "system_wide",
+					FlagName:    "system-wide",
+					Type:        "bool",
+					Description: "Staff-only. Lists facet values across all workspaces without a single-tenant workspace filter.",
+				},
+				{
 					Name:        "to",
 					FlagName:    "to",
 					Type:        "datetime",
@@ -244,7 +257,7 @@ func registertelemetryCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "query",
 			Short:   "Query telemetry",
-			Long:    bartolocli.Markdown("Canonical neutral query envelope for traces, metrics, and logs. Select a source, compute list, and time range; optionally group, filter, bucket, sort, limit, and include totals.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `compute` (array)\n- `filter_operator` (string)\n- `filters` (array)\n- `from` (string)\n- `grain` (string)\n- `group_by` (array)\n- `include_totals` (boolean)\n- `interval_seconds` (integer)\n- ... and 10 more fields\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`). Timestamp fields (`format: date-time`) also accept a bare date or a relative value such as `24h`, `7d` or `now-24h`."),
+			Long:    bartolocli.Markdown("Canonical neutral query envelope for traces, metrics, and logs. Select a source, compute list, and time range; optionally group, filter, bucket, sort, limit, and include totals.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `compute` (array)\n- `cumulative` (boolean)\n- `filter_operator` (string)\n- `filters` (array)\n- `from` (string)\n- `grain` (string)\n- `group_by` (array)\n- `include_totals` (boolean)\n- ... and 12 more fields\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`). Timestamp fields (`format: date-time`) also accept a bare date or a relative value such as `24h`, `7d` or `now-24h`."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -260,6 +273,12 @@ func registertelemetryCommands(root *cobra.Command) {
 							FlagName:    "compute",
 							Type:        "json",
 							Description: "",
+						},
+						{
+							Name:        "cumulative",
+							FlagName:    "cumulative",
+							Type:        "bool",
+							Description: "When true on a timeseries query, returns running cumulative values within [from, to) instead of per-bucket values.",
 						},
 						{
 							Name:        "filter_operator",
@@ -365,6 +384,12 @@ func registertelemetryCommands(root *cobra.Command) {
 							},
 						},
 						{
+							Name:        "system_wide",
+							FlagName:    "system-wide",
+							Type:        "bool",
+							Description: "Staff-only. Queries telemetry across all workspaces without a single-tenant workspace filter.",
+						},
+						{
 							Name:        "time_zone",
 							FlagName:    "time-zone",
 							Type:        "string",
@@ -406,6 +431,12 @@ func registertelemetryCommands(root *cobra.Command) {
 					FlagName:    "compute",
 					Type:        "json",
 					Description: "",
+				},
+				{
+					Name:        "cumulative",
+					FlagName:    "cumulative",
+					Type:        "bool",
+					Description: "When true on a timeseries query, returns running cumulative values within [from, to) instead of per-bucket values.",
 				},
 				{
 					Name:        "filter_operator",
@@ -509,6 +540,12 @@ func registertelemetryCommands(root *cobra.Command) {
 						"TELEMETRY_SOURCE_METRICS",
 						"TELEMETRY_SOURCE_LOGS",
 					},
+				},
+				{
+					Name:        "system_wide",
+					FlagName:    "system-wide",
+					Type:        "bool",
+					Description: "Staff-only. Queries telemetry across all workspaces without a single-tenant workspace filter.",
 				},
 				{
 					Name:        "time_zone",

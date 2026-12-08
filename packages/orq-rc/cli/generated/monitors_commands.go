@@ -31,7 +31,7 @@ func registermonitorsCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "create",
 			Short:   "Create a monitor",
-			Long:    bartolocli.Markdown("Creates a monitor (custom observability dashboard) in the workspace. Set `project_id` to scope the monitor to a project; omit it to create a workspace-wide monitor, which requires admin access.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `default_range` (string)\n- `description` (string)\n- `display_name` (string, required)\n- `preset_key` (string)\n- `project_id` (string)\n- `widgets` (array)\n\nRequired fields: `display_name`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
+			Long:    bartolocli.Markdown("Creates a monitor (custom observability dashboard) in the workspace. Set `project_id` to scope the monitor to a project; omit it to create a workspace-wide monitor (admin-only); set `system_wide: true` to create a cross-workspace system monitor (staff-only).\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `default_range` (string)\n- `description` (string)\n- `display_name` (string, required)\n- `preset_key` (string)\n- `project_id` (string)\n- `system_wide` (boolean)\n- `widgets` (array)\n\nRequired fields: `display_name`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -86,6 +86,12 @@ func registermonitorsCommands(root *cobra.Command) {
 							FlagName:    "project-id",
 							Type:        "string",
 							Description: "Project that should own the monitor. Omit to create a\n workspace-wide monitor (requires admin access).",
+						},
+						{
+							Name:        "system_wide",
+							FlagName:    "system-wide",
+							Type:        "bool",
+							Description: "Staff-only. Creates a system-wide monitor spanning all workspaces. Cannot be combined with project_id.",
 						},
 						{
 							Name:        "widgets",
@@ -162,6 +168,12 @@ func registermonitorsCommands(root *cobra.Command) {
 					FlagName:    "project-id",
 					Type:        "string",
 					Description: "Project that should own the monitor. Omit to create a\n workspace-wide monitor (requires admin access).",
+				},
+				{
+					Name:        "system_wide",
+					FlagName:    "system-wide",
+					Type:        "bool",
+					Description: "Staff-only. Creates a system-wide monitor spanning all workspaces. Cannot be combined with project_id.",
 				},
 				{
 					Name:        "widgets",
@@ -276,7 +288,7 @@ func registermonitorsCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "list",
 			Short:   "List monitors",
-			Long:    bartolocli.Markdown("Returns the monitors visible to the caller, newest first. A human filtering by project sees that project's monitors plus workspace-wide monitors. A project-scoped API key sees only monitors in its strict project scope. Use `starting_after` or `ending_before` to page."),
+			Long:    bartolocli.Markdown("Returns the monitors visible to the caller, newest first. A human filtering by project sees that project's monitors plus workspace-wide monitors. A project-scoped API key sees only monitors in its strict project scope. Staff callers may pass `system_wide: true` to list system-wide monitors. Use `starting_after` or `ending_before` to page."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -305,6 +317,7 @@ func registermonitorsCommands(root *cobra.Command) {
 		cmd.Flags().String("project-id", "", "Restrict results to one project. Human callers also see workspace-wide monitors; a project-scoped API key sees only its strict project scope.")
 		cmd.Flags().String("search", "", "Case-insensitive substring match on display name and description.")
 		cmd.Flags().Bool("workspace-wide", false, "Restrict results by scope. Set true for workspace-wide monitors only, false for project-scoped monitors only; omit to return both.")
+		cmd.Flags().Bool("system-wide", false, "Staff-only. Set true to list system-wide monitors only; omit or set false to list workspace monitors.")
 
 		bartolocli.SetCustomFlags(cmd)
 

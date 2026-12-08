@@ -9267,6 +9267,10 @@ func OpenapiMonitorList(params *viper.Viper) (*gentleman.Response, map[string]in
 	if bartolocli.FlagPassed(params, "workspace-wide") || paramWorkspaceWide != false {
 		req = req.AddQuery("workspace_wide", fmt.Sprintf("%v", paramWorkspaceWide))
 	}
+	paramSystemWide := params.GetBool("system-wide")
+	if bartolocli.FlagPassed(params, "system-wide") || paramSystemWide != false {
+		req = req.AddQuery("system_wide", fmt.Sprintf("%v", paramSystemWide))
+	}
 
 	bartolocli.HandleBefore(handlerPath, params, req)
 
@@ -19825,6 +19829,10 @@ func OpenapiTelemetryListCapabilities(params *viper.Viper) (*gentleman.Response,
 	paramWorkspaceWide := params.GetBool("workspace-wide")
 	if bartolocli.FlagPassed(params, "workspace-wide") || paramWorkspaceWide != false {
 		req = req.AddQuery("workspace_wide", fmt.Sprintf("%v", paramWorkspaceWide))
+	}
+	paramSystemWide := params.GetBool("system-wide")
+	if bartolocli.FlagPassed(params, "system-wide") || paramSystemWide != false {
+		req = req.AddQuery("system_wide", fmt.Sprintf("%v", paramSystemWide))
 	}
 
 	bartolocli.HandleBefore(handlerPath, params, req)
