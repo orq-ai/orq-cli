@@ -225,8 +225,8 @@ func TestClaudeNoGatewayLeavesToolSearchUnset(t *testing.T) {
 	}
 }
 
-// A launch on a Claude model forces the full system prompt, routed or not,
-// unless the user exported their own choice. Other models are left alone.
+// Every launch forces the full system prompt, routed or not, unless the user
+// exported their own choice.
 func TestClaudeForcesFullSystemPrompt(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -240,13 +240,8 @@ func TestClaudeForcesFullSystemPrompt(t *testing.T) {
 		{"provider switch", map[string]string{"CLAUDE_CODE_USE_BEDROCK": "1"}, routerFlags(GatewayFlags{}), "0"},
 		{"exported lean", map[string]string{"CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT": "1"}, routerFlags(GatewayFlags{}), "1"},
 		{"exported lean, no gateway", map[string]string{"CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT": "true"}, GatewayFlags{}, "true"},
-		{"anthropic ref", nil, routerFlags(GatewayFlags{Model: "anthropic/claude-sonnet-4-6"}), "0"},
-		{"bedrock id", nil, GatewayFlags{Model: "us.anthropic.claude-opus-5-5-v1:0"}, "0"},
-		{"alias", nil, GatewayFlags{Model: "Opus[1m]"}, "0"},
-		{"exported claude model", map[string]string{"ANTHROPIC_MODEL": "claude-haiku-5-5"}, GatewayFlags{}, "0"},
-		{"other model", nil, routerFlags(GatewayFlags{Model: "openai/gpt-5"}), ""},
-		{"exported other model", map[string]string{"ANTHROPIC_MODEL": "google/gemini-3-pro"}, routerFlags(GatewayFlags{}), ""},
-		{"flag beats exported model", map[string]string{"ANTHROPIC_MODEL": "claude-opus-5-5"}, routerFlags(GatewayFlags{Model: "openai/gpt-5"}), ""},
+		{"other model", nil, routerFlags(GatewayFlags{Model: "openai/gpt-5"}), "0"},
+		{"exported other model", map[string]string{"ANTHROPIC_MODEL": "google/gemini-3-pro"}, routerFlags(GatewayFlags{}), "0"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			plan, err := resolveClaude(claudeCtx(tc.env, tc.flags))
@@ -256,9 +251,8 @@ func TestClaudeForcesFullSystemPrompt(t *testing.T) {
 			if plan.Cleanup != nil {
 				defer plan.Cleanup()
 			}
-			got, set := plan.Env["CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT"]
-			if got != tc.want || set != (tc.want != "") {
-				t.Errorf("CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT = %q (set %v), want %q", got, set, tc.want)
+			if got := plan.Env["CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT"]; got != tc.want {
+				t.Errorf("CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT = %q, want %q", got, tc.want)
 			}
 		})
 	}
