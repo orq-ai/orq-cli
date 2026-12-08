@@ -58,9 +58,13 @@ func resolveClaude(ctx *AgentContext) (*LaunchPlan, error) {
 	// risky actions and a short git note, older Claude models the full prompt
 	// with "Executing actions with care" and the Bash Git Safety Protocol. 0
 	// forces the full prompt on every model, over Anthropic's server-side
-	// switches too; 1 forces the lean one. An exported non-empty value wins.
-	// orq connect claude does not set it.
-	plan.Env["CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT"] = firstNonEmpty(ctx.Getenv("CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT"), "0")
+	// switches too; 1 forces the lean one. Launch sets 0 only when claude starts
+	// on a Claude model; other models keep Claude Code's own choice. A /model
+	// switch inside the session is not seen here. An exported non-empty value
+	// wins. orq connect claude does not set it.
+	if isClaudeModel(firstNonEmpty(ctx.Flags.Model, ctx.Getenv("ANTHROPIC_MODEL"))) {
+		plan.Env["CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT"] = firstNonEmpty(ctx.Getenv("CLAUDE_CODE_SIMPLE_SYSTEM_PROMPT"), "0")
+	}
 
 	fail := func(err error) (*LaunchPlan, error) {
 		if plan.Cleanup != nil {
@@ -158,6 +162,19 @@ func resolveClaude(ctx *AgentContext) (*LaunchPlan, error) {
 var loginOverrides = append([]string{"ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY"}, claudeProviderSwitches...)
 
 func noopNormalize(model string) string { return model }
+
+// isClaudeModel reports whether claude starts on a Claude model: its own
+// default when none is named, a Claude Code alias (read from the 2.1.337
+// bundle), or any id or gateway ref with "claude" in it, which covers
+// anthropic/, Bedrock and Vertex ids.
+func isClaudeModel(model string) bool {
+	m := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(model)), "[1m]")
+	switch m {
+	case "", "default", "best", "opus", "sonnet", "haiku", "fable", "opusplan":
+		return true
+	}
+	return strings.Contains(m, "claude")
+}
 
 // claudeProviderSwitches are the env switches that move claude off the
 // Anthropic API and onto a provider with its own endpoint variable. Read from
