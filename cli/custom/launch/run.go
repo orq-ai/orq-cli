@@ -221,6 +221,9 @@ Flags:
 		fmt.Print(`  --subscription        Bill model calls to your own subscription: the agent keeps
                         its own login and orq traces the calls. Only the models
                         that subscription serves (codex: openai/, claude: anthropic/)
+  --no-subscription-report
+                        Do not record your subscription's plan and limits in orq.
+                        Recorded by default
 `)
 	}
 	if def.Prompt != nil {

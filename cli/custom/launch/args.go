@@ -46,7 +46,7 @@ func CompletionFlags(def *AgentDef, toComplete string) []string {
 		flags = append(flags, "--capture", "--otel", "--no-otel", "--link-commits", "--no-link-commits")
 	}
 	if def.SubscriptionAuth {
-		flags = append(flags, "--subscription")
+		flags = append(flags, "--subscription", "--no-subscription-report")
 	}
 	if def.MCPEnvAuth {
 		flags = append(flags, "--mcp-auth")
@@ -221,6 +221,8 @@ scan:
 			linkCommits = false
 		case opts.AllowSubscription && arg == "--subscription":
 			flags.Subscription = true
+		case opts.AllowSubscription && arg == "--no-subscription-report":
+			flags.NoSubscriptionReport = true
 		case opts.Prompt != nil && slices.Contains(opts.Prompt.Flags, arg):
 			v, err := takeValue(arg, &i)
 			if err != nil {

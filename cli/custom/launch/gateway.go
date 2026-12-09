@@ -81,6 +81,9 @@ type GatewayFlags struct {
 	LinkCommits bool
 	// Subscription keeps the agent's own subscription login as the model credential; only parsed for agents with SubscriptionAuth set.
 	Subscription bool
+	// NoSubscriptionReport is --no-subscription-report: the gateway does not
+	// record the subscription's plan and limits for this session.
+	NoSubscriptionReport bool
 	// MCPEnvAuth is --mcp-auth env: the session's orq MCP entry authenticates with
 	// a reference to ORQ_API_KEY rather than the agent's own OAuth flow.
 	MCPEnvAuth bool

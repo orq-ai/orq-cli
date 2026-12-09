@@ -16,6 +16,10 @@ const (
 	gitRemoteHeader      = "x-git-remote"
 	metadataHeaderPrefix = "X-ORQ-METADATA-"
 
+	// The gateway skips recording a coding subscription's plan and limits for
+	// requests that carry this header set to off.
+	subscriptionReportHeader = "X-ORQ-SUBSCRIPTION-REPORT"
+
 	claudeHeadersEnv = "ANTHROPIC_CUSTOM_HEADERS"
 	geminiHeadersEnv = "GEMINI_CLI_CUSTOM_HEADERS"
 )
@@ -199,6 +203,15 @@ func threadHeaders(flags GatewayFlags) []RequestHeader {
 		headers = append(headers, RequestHeader{Name: threadIDHeader, Value: flags.ThreadID})
 	}
 	return append(headers, flags.Metadata...)
+}
+
+// subscriptionReportHeaders turns subscription recording off for a launch with
+// --no-subscription-report.
+func subscriptionReportHeaders(flags GatewayFlags) []RequestHeader {
+	if !flags.NoSubscriptionReport {
+		return nil
+	}
+	return []RequestHeader{{Name: subscriptionReportHeader, Value: "off"}}
 }
 
 // generatedGeminiThreadID returns a new thread id when the caller set none, and
