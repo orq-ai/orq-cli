@@ -1291,6 +1291,13 @@ func OpenBrowser(url string) bool {
 	return true
 }
 
+// ReportCodingSubscription records the coding subscription plan the caller's
+// agent is signed in with. The route needs a credential with workspace
+// permissions, which a gateway key from orq setup does not hold.
+func (c *Client) ReportCodingSubscription(bearer string, report any) error {
+	return c.jsonRequest(http.MethodPost, c.URLs.APIBaseURL+"/v2/me/coding-subscriptions", bearer, report, nil)
+}
+
 // KeyWorkspace returns the workspace slug the bearer belongs to. The mismatch
 // guard in setup can only compare a workspace it recorded locally, which is
 // blank for keys minted before that field existed and for --api-key runs; this
