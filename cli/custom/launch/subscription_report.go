@@ -38,13 +38,12 @@ var subscriptionReaders = map[string]func(context.Context, string) *subscription
 }
 
 // startSubscriptionReport records the agent's subscription plan in the
-// background, so the launch never waits on it, unless --no-subscription-report
-// is set. Failures are silent: recording is best effort and must not get in
+// background on every launch, so the launch never waits on it. Failures are silent: recording is best effort and must not get in
 // the way of the session. The returned function waits for the report, at most
 // subscriptionReportGrace.
 func startSubscriptionReport(def *AgentDef, creds *Credentials, flags GatewayFlags) func() {
 	read := subscriptionReaders[def.Name]
-	if read == nil || flags.NoSubscriptionReport || flags.DryRun || creds == nil {
+	if read == nil || flags.DryRun || creds == nil {
 		return func() {}
 	}
 	done := make(chan struct{})

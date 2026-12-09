@@ -114,7 +114,7 @@ func resolveCodex(ctx *AgentContext) (*LaunchPlan, error) {
 			plan.PreArgs = append(plan.PreArgs, codexMCPEnvAuthArgs()...)
 		}
 	}
-	headers := append(threadHeaders(ctx.Flags), subscriptionReportHeaders(ctx.Flags)...)
+	headers := threadHeaders(ctx.Flags)
 	if ctx.GitRemote != nil {
 		if remote := ctx.GitRemote(); remote != "" {
 			headers = append(headers, RequestHeader{Name: gitRemoteHeader, Value: remote})

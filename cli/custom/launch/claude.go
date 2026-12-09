@@ -232,7 +232,7 @@ func routeThroughGateway(ctx *AgentContext, plan *LaunchPlan) bool {
 	// ANTHROPIC_BASE_URL. One left in the shell is the user's own arrangement,
 	// so it stays in force, but gateway routing then routes nothing and says so.
 	providerSwitches := claudeProviderSwitchesSet(getenv)
-	headers := append(threadHeaders(ctx.Flags), subscriptionReportHeaders(ctx.Flags)...)
+	headers := threadHeaders(ctx.Flags)
 	if ctx.GitRemote != nil {
 		if remote := ctx.GitRemote(); remote != "" {
 			headers = append(headers, RequestHeader{Name: gitRemoteHeader, Value: remote})
