@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -19,6 +20,7 @@ import (
 
 	bartolocli "github.com/orq-ai/bartolo/cli"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
 )
 
@@ -4130,5 +4132,71 @@ func TestOfferLaunchKeyRemembersDeclinePerDirectory(t *testing.T) {
 	offer()
 	if asked != 2 {
 		t.Fatalf("a decline in one directory silenced another (asked %d)", asked)
+	}
+}
+
+// The old otel flags still parse, as hidden aliases of the capture pair.
+func TestOtelFlagsAreAliasesOfCapture(t *testing.T) {
+	parse := func(args ...string) ([]string, error) {
+		f := pflag.NewFlagSet("connect", pflag.ContinueOnError)
+		sel := addCapabilityFlags(f)
+		if err := f.Parse(args); err != nil {
+			t.Fatal(err)
+		}
+		caps, _, err := resolveConnectCaps(nil, sel)
+		return caps, err
+	}
+	caps, err := parse("--no-otel")
+	if err != nil || slices.Contains(caps, capCapture) || len(caps) == 0 {
+		t.Errorf("--no-otel: caps = %v, err = %v, want capture left out", caps, err)
+	}
+	caps, err = parse("--otel")
+	if err != nil || !slices.Equal(caps, []string{capCapture}) {
+		t.Errorf("--otel: caps = %v, err = %v, want only capture", caps, err)
+	}
+	if _, err := parse("--otel", "--no-capture"); err == nil || !strings.Contains(err.Error(), "both asked for and left out") {
+		t.Errorf("--otel --no-capture: err = %v, want the conflict error", err)
+	}
+	for _, name := range []string{"otel", "no-otel"} {
+		if fl := NewConnectCommand().Flags().Lookup(name); fl == nil || !fl.Hidden {
+			t.Errorf("--%s missing or not hidden on orq connect", name)
+		}
+	}
+}
+
+// For one release, `orq connect -o json` reports capture under both names.
+func TestConnectJSONReportsCaptureUnderTheOldKeyToo(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Chdir(t.TempDir())
+	if err := os.MkdirAll(filepath.Join(home, ".kimi-code"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	credsHarness(t)
+	ensureFormatter(t)
+	resetSetupMemos(t)
+	var out strings.Builder
+	prev := bartolocli.Stdout
+	bartolocli.Stdout = &out
+	t.Cleanup(func() { bartolocli.Stdout = prev })
+
+	cmd := NewConnectCommand()
+	cmd.SetArgs([]string{"kimi", "capture"})
+	_ = cmd.Execute()
+	var payload map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(jsonPayload(t, out.String())), &payload); err != nil {
+		t.Fatalf("payload is not JSON: %v\n%s", err, out.String())
+	}
+	if payload["capture"] == nil || string(payload["capture"]) != string(payload["otel"]) {
+		t.Errorf("capture = %s, otel = %s, want the same results under both", payload["capture"], payload["otel"])
+	}
+}
+
+func TestDisconnectJSONListsTheOldCaptureName(t *testing.T) {
+	if got := withOtelAlias([]string{"gateway", "capture"}); !slices.Equal(got, []string{"gateway", "capture", "otel"}) {
+		t.Errorf("withOtelAlias = %v", got)
+	}
+	if got := withOtelAlias([]string{"gateway"}); !slices.Equal(got, []string{"gateway"}) {
+		t.Errorf("withOtelAlias without capture = %v", got)
 	}
 }

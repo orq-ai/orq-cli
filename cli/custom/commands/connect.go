@@ -799,6 +799,8 @@ func connectSelected(cmd *cobra.Command, rep *reporter, opts *setupOptions, agen
 		}
 		if hasCap(caps, capCapture) {
 			payload[capCapture] = otelResults
+			// The old key, kept for one release so scripts reading .otel keep working.
+			payload[capOtelAlias] = otelResults
 		}
 		if err := emit(payload); err != nil {
 			return err
@@ -808,6 +810,15 @@ func connectSelected(cmd *cobra.Command, rep *reporter, opts *setupOptions, agen
 		return errAgentFailed
 	}
 	return finalizeErr
+}
+
+// withOtelAlias adds the old capability name after capture, kept for one
+// release so scripts matching "otel" in `orq disconnect -o json` keep working.
+func withOtelAlias(removed []string) []string {
+	if slices.Contains(removed, capCapture) {
+		return append(removed, capOtelAlias)
+	}
+	return removed
 }
 
 // mcpResult is one agent's MCP outcome for `-o json`. It is not folded into
@@ -1062,7 +1073,7 @@ func anyOtelAgent(agents []string) bool {
 
 // otelKeyRemedy is the fix for a missing otel key, as a clause.
 func otelKeyRemedy(agent string) string {
-	return "export ORQ_API_KEY=<durable key> and rerun 'orq connect " + agent + " otel', or run 'orq setup' to create one"
+	return "export ORQ_API_KEY=<durable key> and rerun 'orq connect " + agent + " capture', or run 'orq setup' to create one"
 }
 
 // credential is the durable API key connect wires into agent configs, and
@@ -1870,7 +1881,7 @@ func removeWiring(rep *reporter, agents, caps []string, opts *setupOptions, path
 				}
 			}
 		}
-		r.Removed = removedFrom
+		r.Removed = withOtelAlias(removedFrom)
 		rows = append(rows, r)
 	}
 	if hasCap(caps, capSkills) {
@@ -1976,7 +1987,7 @@ func checkScopeFlags(rep *reporter, opts *setupOptions, caps []string) error {
 			return bartolocli.NewUsageError(loginTokenProfileError())
 		}
 		if !hasCap(caps, capCapture) {
-			return bartolocli.NewUsageError(errors.New("--use-login-token applies to otel only; add otel to the capabilities"))
+			return bartolocli.NewUsageError(errors.New("--use-login-token applies to capture only; add capture to the capabilities"))
 		}
 		if session, _ := auth.ReadSession(); session == nil {
 			return bartolocli.NewUsageError(errors.New("--use-login-token needs a login: run 'orq auth login'"))
