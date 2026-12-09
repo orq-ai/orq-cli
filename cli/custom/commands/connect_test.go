@@ -4193,10 +4193,33 @@ func TestConnectJSONReportsCaptureUnderTheOldKeyToo(t *testing.T) {
 }
 
 func TestDisconnectJSONListsTheOldCaptureName(t *testing.T) {
-	if got := withOtelAlias([]string{"gateway", "capture"}); !slices.Equal(got, []string{"gateway", "capture", "otel"}) {
-		t.Errorf("withOtelAlias = %v", got)
+	otelMachine(t)
+	useFakeClaudePlugins(t, &fakeClaudePlugins{})
+	ensureFormatter(t)
+	if out, err := connectClaudeOtel(t); err != nil {
+		t.Fatalf("connect: %v\n%s", err, out)
 	}
-	if got := withOtelAlias([]string{"gateway"}); !slices.Equal(got, []string{"gateway"}) {
-		t.Errorf("withOtelAlias without capture = %v", got)
+
+	var out strings.Builder
+	prev := bartolocli.Stdout
+	bartolocli.Stdout = &out
+	t.Cleanup(func() { bartolocli.Stdout = prev })
+	cmd := NewDisconnectCommand()
+	cmd.SetArgs([]string{"claude", "capture", "--yes"})
+	if err := cmd.Execute(); err != nil {
+		t.Fatalf("disconnect: %v", err)
+	}
+
+	var payload struct {
+		CodingAgents []struct {
+			Agent   string   `json:"agent"`
+			Removed []string `json:"removed"`
+		} `json:"coding_agents"`
+	}
+	if err := json.Unmarshal([]byte(jsonPayload(t, out.String())), &payload); err != nil {
+		t.Fatalf("payload is not JSON: %v\n%s", err, out.String())
+	}
+	if len(payload.CodingAgents) != 1 || !slices.Equal(payload.CodingAgents[0].Removed, []string{capCapture, capOtelAlias}) {
+		t.Errorf("coding_agents = %+v, want claude with removed [capture otel]", payload.CodingAgents)
 	}
 }
