@@ -487,7 +487,7 @@ func writeClaudeNativeOtel(path string, values map[string]string) error {
 			}
 		}
 	} else if key := claudeOtelOwnershipChangedKey(ownership, env); key != "" {
-		return fmt.Errorf("%s was changed after Orq connected; run 'orq disconnect claude otel' before reconnecting", key)
+		return fmt.Errorf("%s was changed after Orq connected; run 'orq disconnect claude capture' before reconnecting", key)
 	}
 	if ownership.Written == nil {
 		ownership.Written = map[string]*string{}
@@ -599,7 +599,7 @@ func claudeNativeOtelState(path, endpoint string) (bool, error) {
 		return false, fmt.Errorf("%s: %w", claudeOtelOwnershipPath(path), err)
 	}
 	if key := claudeOtelOwnershipChangedKey(ownership, env); key != "" {
-		return false, fmt.Errorf("Claude OTel setting %s has changed; run 'orq disconnect claude otel' before reconnecting", key)
+		return false, fmt.Errorf("Claude OTel setting %s has changed; run 'orq disconnect claude capture' before reconnecting", key)
 	}
 	if conflict := claudeOtelConflict(cfg, env); conflict != nil {
 		return false, conflict
@@ -695,7 +695,7 @@ func removeClaudeNativeOtel(path string) (bool, error) {
 		if headerDrift {
 			keys = append(keys, headerKey)
 		}
-		return changed, fmt.Errorf("Claude native OTel settings %s changed after Orq connected; exporters are disabled and ownership is retained. Restore the changed settings to the recorded 'written' values in %s, then run 'orq disconnect claude otel' again", strings.Join(keys, ", "), claudeOtelOwnershipPath(path))
+		return changed, fmt.Errorf("Claude native OTel settings %s changed after Orq connected; exporters are disabled and ownership is retained. Restore the changed settings to the recorded 'written' values in %s, then run 'orq disconnect claude capture' again", strings.Join(keys, ", "), claudeOtelOwnershipPath(path))
 	}
 	changed := false
 	for key, want := range ownership.Written {

@@ -76,7 +76,6 @@ func kiloAgent() AgentDef {
 const openCodeCaptureHelp = `  --capture <mode>      workspace (default): capture the session as an orq thread,
                         loading the orq-trace-opencode plugin for this session only
                         (OpenCode 2.3.1 or later). off: the plugin sends nothing
-  --otel, --no-otel     Same as --capture workspace and --capture off
 `
 
 func openCodeFamilyAgent(family openCodeFamily) AgentDef {
@@ -253,7 +252,7 @@ func wireOpenCodeSession(ctx *AgentContext, plan *LaunchPlan) (string, error) {
 	return pluginDir, nil
 }
 
-// openCodeSessionConnected reports the entry `orq connect opencode otel` owns
+// openCodeSessionConnected reports the entry `orq connect opencode capture` owns
 // in the global opencode.json: its sidecar claims the entry and the entry is
 // still listed. OpenCode would load a launch copy as a second plugin, so every
 // fact would be sent twice.

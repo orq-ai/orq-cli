@@ -2031,7 +2031,7 @@ func resolveCapabilities(rep *reporter, opts *setupOptions, agents []string) ([]
 func capabilityLabels() map[string]string {
 	return map[string]string{
 		capGateway: fmt.Sprintf("%-9s route the agent's model calls through orq", capGateway),
-		capOtel:    fmt.Sprintf("%-9s capture the agent's sessions as orq threads", capOtel),
+		capCapture: fmt.Sprintf("%-9s capture the agent's sessions as orq threads", capCapture),
 		capSkills:  fmt.Sprintf("%-9s install the orq skills so the agent knows how to use orq", capSkills),
 		capMCP:     fmt.Sprintf("%-9s give the agent orq's MCP tools (the agent logs in itself)", capMCP),
 	}
@@ -2453,9 +2453,9 @@ func printFinalScreen(rep *reporter, agents []agentResult, links map[string]stri
 		}
 		switch {
 		case a.OtelError != "":
-			rows = append(rows, capRow{paint(ansiRed, "✗"), capOtel, a.OtelError})
+			rows = append(rows, capRow{paint(ansiRed, "✗"), capCapture, a.OtelError})
 		case a.Otel != "":
-			rows = append(rows, capRow{paint(ansiOK, "✓"), capOtel, tilde(a.Otel)})
+			rows = append(rows, capRow{paint(ansiOK, "✓"), capCapture, tilde(a.Otel)})
 		}
 		spec, _ := lookupAgent(a.Agent)
 		switch {

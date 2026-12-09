@@ -288,7 +288,7 @@ func TestSetupShowsTheTracePluginAndOffersGitLinking(t *testing.T) {
 	}
 	t.Chdir(repo)
 	var asked []string
-	opts := &setupOptions{caps: []string{capOtel}, finalScreen: true, confirmFn: func(message string, def bool) bool {
+	opts := &setupOptions{caps: []string{capCapture}, finalScreen: true, confirmFn: func(message string, def bool) bool {
 		asked = append(asked, message)
 		return true
 	}}
@@ -318,7 +318,7 @@ func TestSetupYesLinksCommitsWithoutAsking(t *testing.T) {
 	repo := gitRepo(t)
 	t.Chdir(repo)
 	asked := false
-	opts := &setupOptions{caps: []string{capOtel}, finalScreen: true, yes: true, confirmFn: func(string, bool) bool {
+	opts := &setupOptions{caps: []string{capCapture}, finalScreen: true, yes: true, confirmFn: func(string, bool) bool {
 		asked = true
 		return true
 	}}
@@ -337,7 +337,7 @@ func TestSetupNoInputNamesGitLinkingWithoutAsking(t *testing.T) {
 	fake := &fakeClaudePlugins{}
 	useFakeClaudePlugins(t, fake)
 	t.Chdir(gitRepo(t))
-	opts := &setupOptions{caps: []string{capOtel}, finalScreen: true, noInput: true, confirmFn: func(string, bool) bool {
+	opts := &setupOptions{caps: []string{capCapture}, finalScreen: true, noInput: true, confirmFn: func(string, bool) bool {
 		t.Fatal("setup --no-input asked about git hooks")
 		return false
 	}}

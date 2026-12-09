@@ -21,15 +21,16 @@ import (
 
 const (
 	capGateway = "gateway"
-	// capOtel is named after the flag that declines it on `orq launch`
-	// (--no-otel), not after the word "tracing" an earlier revision parsed: two
-	// spellings for one capability is the drift this constant exists to avoid.
-	capOtel   = "otel"
-	capSkills = "skills"
-	capMCP    = "mcp"
+	// capCapture matches `orq launch --capture`, so connect, setup and launch
+	// use one word for session capture. capOtelAlias is the old name, still
+	// accepted as a positional and as --otel/--no-otel so scripts keep working.
+	capCapture   = "capture"
+	capOtelAlias = "otel"
+	capSkills    = "skills"
+	capMCP       = "mcp"
 )
 
-var connectCapabilities = []string{capGateway, capOtel, capSkills, capMCP}
+var connectCapabilities = []string{capGateway, capCapture, capSkills, capMCP}
 
 // partitionConnectArgs splits positional args into agent IDs and capability
 // names. The registry owns the agent namespace, so the two sets cannot collide.
@@ -45,6 +46,9 @@ func partitionConnectArgs(args []string) (agents, caps []string, err error) {
 	seen := map[string]bool{}
 	for _, a := range args {
 		a = strings.ToLower(strings.TrimSpace(a))
+		if a == capOtelAlias {
+			a = capCapture
+		}
 		if a == "" || seen[a] {
 			continue
 		}
@@ -100,7 +104,7 @@ func agentReceives(spec agentSpec, caps []string) bool {
 	return (hasCap(caps, capGateway) && spec.writeProvider != nil) ||
 		(hasCap(caps, capSkills) && skills.Receives(spec.ID)) ||
 		(hasCap(caps, capMCP) && spec.writeMCP != nil) ||
-		(hasCap(caps, capOtel) && spec.receivesOtel())
+		(hasCap(caps, capCapture) && spec.receivesOtel())
 }
 
 // agentReceivesByDefault is agentReceives for a run that did not name the
@@ -204,9 +208,9 @@ func credentialFreeCaps(caps []string) []string {
 	return out
 }
 
-// capOtel joins them: the settings write is local file I/O and remains useful
+// capCapture joins them: the settings write is local file I/O and remains useful
 // offline even when no durable credential is available.
-func credentialFreeCap(c string) bool { return c == capSkills || c == capMCP || c == capOtel }
+func credentialFreeCap(c string) bool { return c == capSkills || c == capMCP || c == capCapture }
 
 // capsNeedCredential reports whether any requested capability talks to orq.
 // Skills are embedded in this binary and unpack onto the local filesystem, so
@@ -274,7 +278,7 @@ func nothingWired(named bool, agents []string) string {
 func reportUnwirableAgents(rep *reporter, agents, caps []string) []string {
 	wantGateway := hasCap(caps, capGateway)
 	wantMCP := hasCap(caps, capMCP)
-	wantOtel := hasCap(caps, capOtel)
+	wantOtel := hasCap(caps, capCapture)
 	if !wantGateway && !wantMCP && !wantOtel {
 		return agents
 	}
@@ -332,7 +336,7 @@ Capabilities:
             session can reach your workspace's tools. The entry is a URL and
             nothing else: the agent logs in to the server itself, over OAuth, so
             this needs no credential either.
-  otel      Captures coding sessions as orq threads. For Claude Code it configures
+  capture   Captures coding sessions as orq threads ('otel' still works). For Claude Code it configures
             the native metrics and logs exporters and installs the orq-trace
             plugin; for Codex it installs the orq-trace-codex plugin and stores its
             API key under CODEX_HOME; for OpenCode it lists the orq-trace-opencode
@@ -348,11 +352,11 @@ orq platform. The ` + "`skills`" + ` capability here installs files into your ag
 directories.
 
 Each capability also has a flag pair, so one command can choose everything
-without the menu an interactive run shows: ` + "`--gateway`" + ` adds one, ` + "`--no-otel`" + ` leaves
+without the menu an interactive run shows: ` + "`--gateway`" + ` adds one, ` + "`--no-capture`" + ` leaves
 one out. Named capabilities are the whole set; with none named, every
 capability is, minus the ` + "`--no-`" + ` ones:
 
-  orq connect claude --gateway --subscription --no-otel --mcp
+  orq connect claude --gateway --subscription --no-capture --mcp
 
 Claude's gateway is never part of the default set. It writes the routing
 ` + "`orq launch claude`" + ` sets per session into ~/.claude/settings.json, which every
@@ -379,7 +383,7 @@ Agents: ` + strings.Join(agentIDs(), ", ") + `.`),
 	f := cmd.Flags()
 	f.StringVar(&opts.apiKey, "api-key", "", "Use this API key for this run instead of the saved one")
 	f.BoolVarP(&opts.yes, "yes", "y", false, "Answer yes to every confirmation instead of being asked")
-	f.BoolVar(&opts.useLoginToken, "use-login-token", false, "otel: with no durable API key, write the login token instead (traces stop when it expires, in about an hour)")
+	f.BoolVar(&opts.useLoginToken, "use-login-token", false, "capture: with no durable API key, write the login token instead (traces stop when it expires, in about an hour)")
 	f.BoolVar(&dryRun, "dry-run", false, "Show the files that would change, write nothing")
 	f.BoolVar(&status, "status", false, "Show what is wired on this machine, change nothing")
 	f.BoolVar(&opts.subscription, "subscription", false, subscriptionFlagHelp)
@@ -459,7 +463,7 @@ func runConnectStatus(opts *setupOptions, args []string) error {
 	if hasCap(caps, capGateway) {
 		reportGatewayWarnings(rep, wired, agents)
 	}
-	if hasCap(caps, capOtel) {
+	if hasCap(caps, capCapture) {
 		reportOtelWarnings(rep, agents)
 	}
 	isWired := map[string]bool{}
@@ -522,9 +526,9 @@ func reportOtelWarnings(rep *reporter, agents []string) {
 		on, err := spec.otelPresent(path)
 		switch {
 		case err != nil:
-			rep.warn("%-8s %-9s %v", id, capOtel, err)
+			rep.warn("%-8s %-9s %v", id, capCapture, err)
 		case on && otelLoginToken(path):
-			rep.warn("%-8s %-9s %s", id, capOtel, loginTokenConfigured)
+			rep.warn("%-8s %-9s %s", id, capCapture, loginTokenConfigured)
 		}
 	}
 }
@@ -726,7 +730,7 @@ func connectSelected(cmd *cobra.Command, rep *reporter, opts *setupOptions, agen
 			case !hasCap(caps, capGateway):
 				// The otel leg names the missing header itself; only a fault needs saying.
 				if !declined && !useLogin {
-					rep.warn("could not get an API key for %s: %v", capOtel, err)
+					rep.warn("could not get an API key for %s: %v", capCapture, err)
 				}
 			case useLogin:
 				rep.info("gateway skipped: it needs a durable API key — run 'orq setup' when ready, or pass --api-key")
@@ -760,7 +764,7 @@ func connectSelected(cmd *cobra.Command, rep *reporter, opts *setupOptions, agen
 	}
 	var otelResults []otelResult
 	otelFailed := false
-	if hasCap(caps, capOtel) {
+	if hasCap(caps, capCapture) {
 		otelResults, otelFailed = connectOtel(rep, opts, agents)
 		if !dryRun && wantsHumanView(cmd) {
 			offerGitLinking(rep, opts, otelResults)
@@ -793,8 +797,10 @@ func connectSelected(cmd *cobra.Command, rep *reporter, opts *setupOptions, agen
 		if hasCap(caps, capMCP) {
 			payload[capMCP] = mcpResults
 		}
-		if hasCap(caps, capOtel) {
-			payload[capOtel] = otelResults
+		if hasCap(caps, capCapture) {
+			payload[capCapture] = otelResults
+			// The old key, kept for one release so scripts reading .otel keep working.
+			payload[capOtelAlias] = otelResults
 		}
 		if err := emit(payload); err != nil {
 			return err
@@ -804,6 +810,15 @@ func connectSelected(cmd *cobra.Command, rep *reporter, opts *setupOptions, agen
 		return errAgentFailed
 	}
 	return finalizeErr
+}
+
+// withOtelAlias adds the old capability name after capture, kept for one
+// release so scripts matching "otel" in `orq disconnect -o json` keep working.
+func withOtelAlias(removed []string) []string {
+	if slices.Contains(removed, capCapture) {
+		return append(removed, capOtelAlias)
+	}
+	return removed
 }
 
 // mcpResult is one agent's MCP outcome for `-o json`. It is not folded into
@@ -936,7 +951,7 @@ func connectOtel(rep *reporter, opts *setupOptions, agents []string) (results []
 	if credErr == nil && cred.key == "" && opts.useLoginToken {
 		cred, credErr = sessionCredential()
 	} else if credErr == nil && cred.key != "" && opts.useLoginToken {
-		rep.info("%-8s using the durable API key (%s); --use-login-token is ignored", capOtel, cred.source)
+		rep.info("%-8s using the durable API key (%s); --use-login-token is ignored", capCapture, cred.source)
 	}
 	for _, id := range agents {
 		spec, ok := lookupAgent(id)
@@ -944,7 +959,7 @@ func connectOtel(rep *reporter, opts *setupOptions, agents []string) (results []
 			continue
 		}
 		if !spec.receivesOtel() {
-			rep.info("%-8s %-9s native OTel settings are not supported for this agent", id, capOtel)
+			rep.info("%-8s %-9s native OTel settings are not supported for this agent", id, capCapture)
 			results = append(results, otelResult{Agent: id, Skipped: "native OTel settings are not supported for this agent"})
 			continue
 		}
@@ -953,7 +968,7 @@ func connectOtel(rep *reporter, opts *setupOptions, agents []string) (results []
 			if err == nil {
 				err = errors.New("OTel settings path resolved empty")
 			}
-			rep.fail("%-8s %-9s %v", id, capOtel, err)
+			rep.fail("%-8s %-9s %v", id, capCapture, err)
 			results = append(results, otelResult{Agent: id, Error: err.Error()})
 			failed = true
 			continue
@@ -962,14 +977,14 @@ func connectOtel(rep *reporter, opts *setupOptions, agents []string) (results []
 		// auth mismatch is repairable; unreadable JSON is not safe to overwrite.
 		if spec.nativeOtel() {
 			if _, err := readJSONConfig(path); err != nil {
-				rep.fail("%-8s %-9s %v", id, capOtel, err)
+				rep.fail("%-8s %-9s %v", id, capCapture, err)
 				results = append(results, otelResult{Agent: id, Error: err.Error()})
 				failed = true
 				continue
 			}
 		}
 		if credErr != nil {
-			rep.fail("%-8s %-9s %v", id, capOtel, credErr)
+			rep.fail("%-8s %-9s %v", id, capCapture, credErr)
 			results = append(results, otelResult{Agent: id, Error: credErr.Error()})
 			failed = true
 			continue
@@ -977,7 +992,7 @@ func connectOtel(rep *reporter, opts *setupOptions, agents []string) (results []
 		// An exporter without an Authorization header only collects rejections,
 		// so no key means nothing is written.
 		if cred.key == "" {
-			rep.warn("%-8s %-9s skipped: no durable Orq API key — %s", id, capOtel, otelKeyRemedy(id))
+			rep.warn("%-8s %-9s skipped: no durable Orq API key — %s", id, capCapture, otelKeyRemedy(id))
 			results = append(results, otelResult{Agent: id, Skipped: "no durable Orq API key"})
 			continue
 		}
@@ -993,20 +1008,20 @@ func connectOtel(rep *reporter, opts *setupOptions, agents []string) (results []
 				err = setOtelLoginToken(path, cred.source == sessionTokenSource)
 			}
 			if err != nil {
-				rep.fail("%-8s %-9s %v", id, capOtel, err)
+				rep.fail("%-8s %-9s %v", id, capCapture, err)
 				results = append(results, otelResult{Agent: id, Error: err.Error()})
 				failed = true
 				continue
 			}
 			if !opts.finalScreen {
 				if already {
-					rep.ok("%-8s %-9s %s  (already configured)", id, capOtel, tilde(path))
+					rep.ok("%-8s %-9s %s  (already configured)", id, capCapture, tilde(path))
 				} else {
-					rep.ok("%-8s %-9s %s", id, capOtel, tilde(path))
+					rep.ok("%-8s %-9s %s", id, capCapture, tilde(path))
 				}
 			}
 			if cred.source == sessionTokenSource {
-				rep.warn("%-8s %-9s uses your login token: traces stop when it expires, in about an hour — %s", id, capOtel, otelKeyRemedy(id))
+				rep.warn("%-8s %-9s uses your login token: traces stop when it expires, in about an hour — %s", id, capCapture, otelKeyRemedy(id))
 			}
 			sh := detectShell(viper.GetString("config-directory"))
 			result = otelResult{
@@ -1019,15 +1034,15 @@ func connectOtel(rep *reporter, opts *setupOptions, agents []string) (results []
 			result.PluginSkipped, result.PluginError = plugin.Skipped, plugin.Error
 			switch {
 			case plugin.Error != "":
-				rep.fail("%-8s %-9s %s plugin: %s", id, capOtel, spec.tracePluginName, plugin.Error)
+				rep.fail("%-8s %-9s %s plugin: %s", id, capCapture, spec.tracePluginName, plugin.Error)
 				failed = true
 			case plugin.Skipped != "":
-				rep.warn("%-8s %-9s %s plugin skipped: %s; sessions run outside 'orq launch %s' are not captured", id, capOtel, spec.tracePluginName, plugin.Skipped, id)
+				rep.warn("%-8s %-9s %s plugin skipped: %s; sessions run outside 'orq launch %s' are not captured", id, capCapture, spec.tracePluginName, plugin.Skipped, id)
 			case !opts.finalScreen:
-				rep.ok("%-8s %-9s %s plugin %s", id, capOtel, spec.tracePluginName, tracePluginDetail(plugin))
+				rep.ok("%-8s %-9s %s plugin %s", id, capCapture, spec.tracePluginName, tracePluginDetail(plugin))
 			}
 			if plugin.Error == "" && plugin.Skipped == "" && spec.tracePluginHint != "" {
-				rep.info("%-8s %-9s %s", id, capOtel, spec.tracePluginHint)
+				rep.info("%-8s %-9s %s", id, capCapture, spec.tracePluginHint)
 			}
 		}
 		results = append(results, result)
@@ -1040,7 +1055,7 @@ func connectOtel(rep *reporter, opts *setupOptions, agents []string) (results []
 // enough: OTLP ingest checks no permission domain, only that the key is valid.
 // Unattended runs never mint: otel then skips its agents and names the fix.
 func otelWantsKey(opts *setupOptions, agents, caps []string) bool {
-	if !hasCap(caps, capOtel) || opts.noInput || opts.yes || opts.useLoginToken || !anyOtelAgent(agents) {
+	if !hasCap(caps, capCapture) || opts.noInput || opts.yes || opts.useLoginToken || !anyOtelAgent(agents) {
 		return false
 	}
 	cred, err := durableCredential(opts)
@@ -1058,7 +1073,7 @@ func anyOtelAgent(agents []string) bool {
 
 // otelKeyRemedy is the fix for a missing otel key, as a clause.
 func otelKeyRemedy(agent string) string {
-	return "export ORQ_API_KEY=<durable key> and rerun 'orq connect " + agent + " otel', or run 'orq setup' to create one"
+	return "export ORQ_API_KEY=<durable key> and rerun 'orq connect " + agent + " capture', or run 'orq setup' to create one"
 }
 
 // credential is the durable API key connect wires into agent configs, and
@@ -1211,10 +1226,10 @@ func dryRunConnect(rep *reporter, opts *setupOptions, agents, caps []string) err
 				}
 			}
 		}
-		if hasCap(caps, capOtel) {
+		if hasCap(caps, capCapture) {
 			switch {
 			case !spec.receivesOtel():
-				rep.info("%-8s otel      native OTel settings are not supported for this agent", id)
+				rep.info("%-8s capture   native OTel settings are not supported for this agent", id)
 			default:
 				path, err := spec.otelConfig(true)
 				switch {
@@ -1222,13 +1237,13 @@ func dryRunConnect(rep *reporter, opts *setupOptions, agents, caps []string) err
 					// The real run fails on this rather than installing, so a
 					// preview that left the row out would promise a step that
 					// is not going to happen.
-					rep.warn("%-8s otel      %v", id, err)
+					rep.warn("%-8s capture   %v", id, err)
 				case path == "":
-					rep.warn("%-8s otel      no config path for this agent", id)
+					rep.warn("%-8s capture   no config path for this agent", id)
 				case !spec.nativeOtel() && spec.tracePluginDryRun != "":
-					rep.info("%-8s otel      %s  (%s)", id, tilde(path), spec.tracePluginDryRun)
+					rep.info("%-8s capture   %s  (%s)", id, tilde(path), spec.tracePluginDryRun)
 				case !spec.nativeOtel():
-					rep.info("%-8s otel      %s  (%s)", id, tilde(path), fmt.Sprintf("installs %s from %s and stores its API key", spec.tracePluginName, launch.TraceMarketplaceRepo))
+					rep.info("%-8s capture   %s  (%s)", id, tilde(path), fmt.Sprintf("installs %s from %s and stores its API key", spec.tracePluginName, launch.TraceMarketplaceRepo))
 				default:
 					what := "writes Claude native OTel exporter settings"
 					if spec.otelPresent != nil {
@@ -1245,9 +1260,9 @@ func dryRunConnect(rep *reporter, opts *setupOptions, agents, caps []string) err
 							}
 						}
 					}
-					rep.info("%-8s otel      %s  (%s)", id, tilde(path), what)
+					rep.info("%-8s capture   %s  (%s)", id, tilde(path), what)
 					if spec.connectTracePlugin != nil {
-						rep.info("%-8s otel      installs the %s plugin (claude plugin install %s --marketplace %s) and sets its API key", id, spec.tracePluginName, spec.tracePluginName, launch.TraceMarketplaceRepo)
+						rep.info("%-8s capture   installs the %s plugin (claude plugin install %s --marketplace %s) and sets its API key", id, spec.tracePluginName, spec.tracePluginName, launch.TraceMarketplaceRepo)
 					}
 				}
 			}
@@ -1287,7 +1302,7 @@ func resolveConnectAuth(cmd *cobra.Command, rep *reporter, opts *setupOptions) (
 		}
 		session, _ := auth.ReadSession()
 		offerLogin := session != nil && !opts.noLoginToken && !profileInForce() &&
-			hasCap(opts.caps, capOtel) && anyOtelAgent(opts.agents)
+			hasCap(opts.caps, capCapture) && anyOtelAgent(opts.agents)
 		switch {
 		case offerLogin:
 			// otel alone can take the login token; the gateway still skips.
@@ -1465,7 +1480,7 @@ func runDisconnect(cmd *cobra.Command, opts *setupOptions, args []string, dryRun
 
 	rows, skillsRemoved, failed := removeWiring(rep, agents, caps, opts, previewed)
 	reportCredentialSurvives(rep)
-	if hasCap(caps, capOtel) && wantsHumanView(cmd) {
+	if hasCap(caps, capCapture) && wantsHumanView(cmd) {
 		offerGitUnlinking(rep, opts, !namedAgents)
 	}
 
@@ -1585,7 +1600,7 @@ func wiredTargets(agents, caps []string, opts *setupOptions) []wiredTarget {
 		if hasCap(caps, capMCP) {
 			out = append(out, wiredMCPTargets(id, spec, opts)...)
 		}
-		if hasCap(caps, capOtel) && spec.otelConfig != nil {
+		if hasCap(caps, capCapture) && spec.otelConfig != nil {
 			path, err := spec.otelConfig(true)
 			if err == nil && path != "" {
 				if spec.otelPresent != nil {
@@ -1594,21 +1609,21 @@ func wiredTargets(agents, caps []string, opts *setupOptions) []wiredTarget {
 						// Listed, so a disconnect reaches the read and reports it.
 						// Left out, an unreadable config exits the run clean over a
 						// possibly active exporter.
-						out = append(out, wiredTarget{agent: id, capability: capOtel, path: path, status: "warn"})
+						out = append(out, wiredTarget{agent: id, capability: capCapture, path: path, status: "warn"})
 					case on:
 						status := "pass"
 						if otelLoginToken(path) {
 							status = "warn"
 						}
-						out = append(out, wiredTarget{agent: id, capability: capOtel, path: path, status: status})
+						out = append(out, wiredTarget{agent: id, capability: capCapture, path: path, status: status})
 					}
 				}
 				if spec.tracePluginWired != nil {
 					switch wired, err := spec.tracePluginWired(path); {
 					case err != nil:
-						out = append(out, wiredTarget{agent: id, capability: capOtel, path: spec.tracePluginRef, status: "warn"})
+						out = append(out, wiredTarget{agent: id, capability: capCapture, path: spec.tracePluginRef, status: "warn"})
 					case wired:
-						out = append(out, wiredTarget{agent: id, capability: capOtel, path: spec.tracePluginRef, status: "pass"})
+						out = append(out, wiredTarget{agent: id, capability: capCapture, path: spec.tracePluginRef, status: "pass"})
 					}
 				}
 			}
@@ -1848,25 +1863,25 @@ func removeWiring(rep *reporter, agents, caps []string, opts *setupOptions, path
 		if hasCap(caps, capMCP) {
 			remove(capMCP, spec.mcpConfig, spec.removeMCP)
 		}
-		if hasCap(caps, capOtel) {
-			remove(capOtel, spec.otelConfig, spec.removeOtel)
+		if hasCap(caps, capCapture) {
+			remove(capCapture, spec.otelConfig, spec.removeOtel)
 			if spec.removeTracePlugin != nil && spec.otelConfig != nil {
-				for _, path := range scopedPaths(capOtel, spec.otelConfig, opts) {
+				for _, path := range scopedPaths(capCapture, spec.otelConfig, opts) {
 					switch removed, err := spec.removeTracePlugin(path); {
 					case err != nil:
-						rep.fail("%-8s %-9s %s plugin: %v", id, capOtel, spec.tracePluginName, err)
+						rep.fail("%-8s %-9s %s plugin: %v", id, capCapture, spec.tracePluginName, err)
 						r.Error = err.Error()
 						failed = true
 					case removed:
 						rep.ok("orq removed the %s plugin from %s", spec.tracePluginName, id)
-						if !slices.Contains(removedFrom, capOtel) {
-							removedFrom = append(removedFrom, capOtel)
+						if !slices.Contains(removedFrom, capCapture) {
+							removedFrom = append(removedFrom, capCapture)
 						}
 					}
 				}
 			}
 		}
-		r.Removed = removedFrom
+		r.Removed = withOtelAlias(removedFrom)
 		rows = append(rows, r)
 	}
 	if hasCap(caps, capSkills) {
@@ -1971,8 +1986,8 @@ func checkScopeFlags(rep *reporter, opts *setupOptions, caps []string) error {
 		if profileInForce() {
 			return bartolocli.NewUsageError(loginTokenProfileError())
 		}
-		if !hasCap(caps, capOtel) {
-			return bartolocli.NewUsageError(errors.New("--use-login-token applies to otel only; add otel to the capabilities"))
+		if !hasCap(caps, capCapture) {
+			return bartolocli.NewUsageError(errors.New("--use-login-token applies to capture only; add capture to the capabilities"))
 		}
 		if session, _ := auth.ReadSession(); session == nil {
 			return bartolocli.NewUsageError(errors.New("--use-login-token needs a login: run 'orq auth login'"))
@@ -2198,7 +2213,7 @@ func connectSetupCapabilities(rep *reporter, opts *setupOptions, agents []string
 		mcpResults, _ := connectMCP(rep, opts, agents)
 		results = applyMCPResults(results, mcpResults)
 	}
-	if hasCap(opts.caps, capOtel) {
+	if hasCap(opts.caps, capCapture) {
 		otelResults, _ := connectOtel(rep, opts, agents)
 		results = applyOtelResults(results, otelResults)
 		offerGitLinking(rep, opts, otelResults)

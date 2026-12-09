@@ -14,7 +14,7 @@ import (
 // non-interactive command can say everything the menu asks, which is what an
 // agent driving the CLI needs:
 //
-//	orq connect claude --gateway --subscription --no-otel --mcp
+//	orq connect claude --gateway --subscription --no-capture --mcp
 type capabilitySelection struct {
 	include map[string]*bool
 	exclude map[string]*bool
@@ -24,7 +24,7 @@ func addCapabilityFlags(f *pflag.FlagSet) *capabilitySelection {
 	sel := &capabilitySelection{include: map[string]*bool{}, exclude: map[string]*bool{}}
 	help := map[string]string{
 		capGateway: "route model calls through the orq AI Gateway",
-		capOtel:    "capture coding sessions as orq threads",
+		capCapture: "capture coding sessions as orq threads",
 		capSkills:  "install the orq skills",
 		capMCP:     "register the orq MCP server",
 	}
@@ -32,6 +32,11 @@ func addCapabilityFlags(f *pflag.FlagSet) *capabilitySelection {
 		sel.include[c] = f.Bool(c, false, "Connect "+c+": "+help[c])
 		sel.exclude[c] = f.Bool("no-"+c, false, "Leave "+c+" out of this run")
 	}
+	// The old names keep working for scripts, out of help.
+	f.BoolVar(sel.include[capCapture], capOtelAlias, false, "Same as --"+capCapture)
+	f.BoolVar(sel.exclude[capCapture], "no-"+capOtelAlias, false, "Same as --no-"+capCapture)
+	_ = f.MarkHidden(capOtelAlias)
+	_ = f.MarkHidden("no-" + capOtelAlias)
 	return sel
 }
 

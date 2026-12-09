@@ -17,10 +17,9 @@ const DefaultCodexModel = "openai/gpt-5.6-terra"
 var codexNormalize = MakeNormalizeModel([]string{"orq"})
 
 const codexCaptureHelp = `  --capture <mode>      workspace (default): capture the session as an orq thread
-                        through the orq-trace-codex plugin, which 'orq connect codex otel'
+                        through the orq-trace-codex plugin, which 'orq connect codex capture'
                         installs and you trust once in Codex's /hooks.
                         off: orq-trace-codex sends nothing for this session
-  --otel, --no-otel     Same as --capture workspace and --capture off
 `
 
 func codexAgent() AgentDef {
@@ -162,7 +161,7 @@ func wireCodexTrace(ctx *AgentContext, plan *LaunchPlan) {
 	}
 	switch codexTraceStatus(ctx, CodexHomeDir(ctx.Getenv)) {
 	case codexTraceMissing:
-		plan.Warnings = append(plan.Warnings, "Run `orq connect codex otel` to capture Codex sessions as orq threads.")
+		plan.Warnings = append(plan.Warnings, "Run `orq connect codex capture` to capture Codex sessions as orq threads.")
 	case codexTraceUntrusted:
 		plan.Warnings = append(plan.Warnings, "Trust orq-trace-codex once in Codex: type /hooks and approve it.")
 	}

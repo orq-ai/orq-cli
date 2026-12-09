@@ -162,8 +162,7 @@ Flags:
                         only and turning on Claude Code's metrics and logs export.
                         off: no plugin and no Claude Code telemetry; gateway
                         routing is unaffected. To capture the sessions you start
-                        yourself, outside orq launch, run 'orq connect otel'
-  --otel, --no-otel     Same as --capture workspace and --capture off
+                        yourself, outside orq launch, run 'orq connect capture'
   --gateway             Send model traffic through the orq.ai AI Router (default).
                         Usage bills to the orq workspace, not your subscription
   --no-gateway          Keep your own Anthropic login for model calls

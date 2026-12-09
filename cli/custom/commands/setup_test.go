@@ -540,7 +540,7 @@ func TestCredentialFreeSetupPersistsTypedServerBeforeReturning(t *testing.T) {
 	t.Cleanup(func() { auth.SetServer("", "default") })
 
 	cmd := &cobra.Command{Use: "orq", Version: "test"}
-	err := runSetup(cmd, &setupOptions{caps: []string{capOtel}, yes: true})
+	err := runSetup(cmd, &setupOptions{caps: []string{capCapture}, yes: true})
 	if err != nil {
 		t.Fatalf("credential-free setup: %v", err)
 	}
@@ -584,7 +584,7 @@ func TestCredentialFreeConnectFinalizesOnlyAfterSuccessfulWrite(t *testing.T) {
 			called := false
 			opts := &setupOptions{yes: true, onConnectSuccess: func(*reporter) error { called = true; return nil }}
 			cmd := &cobra.Command{Use: "connect"}
-			args := []string{"claude", capOtel}
+			args := []string{"claude", capCapture}
 			err := runConnect(cmd, opts, args, tc.dryRun)
 			if tc.badCfg && err == nil {
 				t.Fatal("connect with invalid settings succeeded")
@@ -608,7 +608,7 @@ func TestCredentialFreeConnectReportsWiringWhenServerSaveFails(t *testing.T) {
 	opts := &setupOptions{yes: true, onConnectSuccess: func(*reporter) error { return wantErr }}
 	var gotErr error
 	out := captureStdout(t, func() {
-		gotErr = runConnect(&cobra.Command{Use: "setup"}, opts, []string{"claude", capOtel}, false)
+		gotErr = runConnect(&cobra.Command{Use: "setup"}, opts, []string{"claude", capCapture}, false)
 	})
 	if !errors.Is(gotErr, wantErr) {
 		t.Fatalf("connect error = %v, want persistence error", gotErr)
@@ -616,7 +616,7 @@ func TestCredentialFreeConnectReportsWiringWhenServerSaveFails(t *testing.T) {
 	if _, err := os.Stat(settings); err != nil {
 		t.Fatalf("successful wiring was lost: %v", err)
 	}
-	if !strings.Contains(out, "otel") || !strings.Contains(out, "settings.json") {
+	if !strings.Contains(out, "capture") || !strings.Contains(out, "settings.json") {
 		t.Fatalf("result omitted the wiring left on disk after server save failed: %s", out)
 	}
 }
@@ -3320,7 +3320,7 @@ func TestSetupDefaultCapabilitiesIncludeSkills(t *testing.T) {
 	if !hasCap(caps, capGateway) {
 		t.Errorf("defaults = %v, want gateway included", caps)
 	}
-	if !hasCap(caps, capOtel) {
+	if !hasCap(caps, capCapture) {
 		t.Errorf("defaults = %v, want otel included", caps)
 	}
 }
@@ -3360,12 +3360,12 @@ func TestSetupExplicitCapabilitiesWinOverDefaults(t *testing.T) {
 // An explicit capability reaches the connect legs as given: nothing between
 // the flag and the wiring filters it any more.
 func TestSetupExplicitOtelSurvives(t *testing.T) {
-	opts := &setupOptions{noInput: true, caps: []string{capOtel}}
+	opts := &setupOptions{noInput: true, caps: []string{capCapture}}
 	caps, err := resolveCapabilities(newReporter(true), opts, nil)
 	if err != nil {
 		t.Fatalf("resolveCapabilities: %v", err)
 	}
-	if len(caps) != 1 || caps[0] != capOtel {
+	if len(caps) != 1 || caps[0] != capCapture {
 		t.Errorf("caps = %v, want the explicit [otel] untouched", caps)
 	}
 }

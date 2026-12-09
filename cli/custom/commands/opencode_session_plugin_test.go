@@ -245,7 +245,7 @@ func TestOpenCodeOtelStatusWarnsWhenAPartIsMissing(t *testing.T) {
 	if wired, err := openCodeSessionPluginWired(config); !wired || err != nil {
 		t.Fatalf("wired after connect = %v, %v", wired, err)
 	}
-	targets := wiredTargets([]string{"opencode"}, []string{capOtel}, &setupOptions{})
+	targets := wiredTargets([]string{"opencode"}, []string{capCapture}, &setupOptions{})
 	if len(targets) != 1 || targets[0].path != "orq-trace-opencode" || targets[0].status != "pass" {
 		t.Fatalf("status rows = %+v", targets)
 	}
@@ -254,7 +254,7 @@ func TestOpenCodeOtelStatusWarnsWhenAPartIsMissing(t *testing.T) {
 	if err := os.Remove(filepath.Join(dir, "index.js")); err != nil {
 		t.Fatal(err)
 	}
-	targets = wiredTargets([]string{"opencode"}, []string{capOtel}, &setupOptions{})
+	targets = wiredTargets([]string{"opencode"}, []string{capCapture}, &setupOptions{})
 	if len(targets) != 1 || targets[0].status != "warn" {
 		t.Fatalf("status rows with the directory broken = %+v", targets)
 	}

@@ -267,7 +267,7 @@ func TestCodexLaunchWarnsWhenTracePluginDisabled(t *testing.T) {
 	disabled := `{"installed":[{"pluginId":"orq-trace-codex@orq-marketplace","enabled":false}]}`
 	probe := codexTraceProbe("codex-cli 0.173.0", disabled)
 	plan := resolveCodexTraced(t, codexCtx(codexHomeWith(t, ""), GatewayFlags{Trace: true, Model: "openai/gpt-5.4"}, probe))
-	if len(plan.Warnings) != 1 || !strings.Contains(plan.Warnings[0], "orq connect codex otel") {
+	if len(plan.Warnings) != 1 || !strings.Contains(plan.Warnings[0], "orq connect codex capture") {
 		t.Fatalf("want the missing warning for a disabled plugin, got %v", plan.Warnings)
 	}
 }
