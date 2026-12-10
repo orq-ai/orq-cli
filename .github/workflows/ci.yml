@@ -67,8 +67,8 @@ jobs:
         run: |
           set -euo pipefail
           ./scripts/vendor-skills.sh "$(jq -r .ref cli/custom/skills/assets/SOURCE.json)"
-          git diff --exit-code -- cli/custom/skills/assets cli/custom/launch/assets/orq-trace cli/custom/launch/assets/orq-trace-opencode
-          untracked="$(git ls-files --others --exclude-standard -- cli/custom/skills/assets cli/custom/launch/assets/orq-trace cli/custom/launch/assets/orq-trace-opencode)"
+          git diff --exit-code -- cli/custom/skills/assets cli/custom/launch/assets/orq-trace cli/custom/launch/assets/orq-trace-opencode cli/custom/launch/assets/orq-trace-pi
+          untracked="$(git ls-files --others --exclude-standard -- cli/custom/skills/assets cli/custom/launch/assets/orq-trace cli/custom/launch/assets/orq-trace-opencode cli/custom/launch/assets/orq-trace-pi)"
           if [ -n "$untracked" ]; then
             printf 'vendored files missing from the commit:\n%s\n' "$untracked" >&2
             exit 1

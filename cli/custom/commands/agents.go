@@ -248,6 +248,15 @@ func agentRegistry() []agentSpec {
 			writeProvider:   writePiProviderJSON,
 			removeProvider:  func(p string) (bool, error) { return removeJSONKeys(p, "providers", launch.PiProvider) },
 			providerPresent: jsonProviderPresentAt("providers", launch.PiProvider),
+			otelConfig:      piPath("models.json"),
+
+			connectTracePlugin: connectPiSessionPlugin,
+			removeTracePlugin:  removePiSessionPlugin,
+			tracePluginWired:   piSessionPluginWired,
+			tracePluginName:    piSessionPluginName,
+			tracePluginRef:     piSessionPluginName,
+			tracePluginHint:    "The extension reads ORQ_API_KEY from the environment, like the orq provider.",
+			tracePluginDryRun:  "copies the " + piSessionPluginName + " extension into pi's extensions directory",
 		},
 		{
 			ID:     "omp",
