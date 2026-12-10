@@ -340,8 +340,8 @@ Capabilities:
             the native metrics and logs exporters and installs the orq-trace
             plugin; for Codex it installs the orq-trace-codex plugin and stores its
             API key under CODEX_HOME; for OpenCode it lists the orq-trace-opencode
-            plugin in opencode.json; for Pi it copies the orq-trace-pi extension
-            into pi's extensions directory. All four need a durable credential;
+            plugin in opencode.json; for Pi it installs the orq-trace-pi extension
+            with 'pi install'. All four need a durable credential;
             without one, nothing is written. Inside a git repository it also offers
             'orq threads git setup', which links commits to the captured threads.
 
