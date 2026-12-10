@@ -51,7 +51,7 @@ curl -fsSL https://raw.githubusercontent.com/orq-ai/orq-cli/main/openapi.yaml -o
 | `--no-color` | Disable colour (`NO_COLOR` is honoured too) |
 | `--no-input` | Never prompt; fail instead of asking |
 | `--verbose` | Verbose log output. Writes the whole profile config to stderr; **on 8.6.9 the keys in it are masked (`**HIDDEN**`), on 5.1.0 they were plaintext.** Still not for shared output |
-| `-v, --version` | Print the version. Takes no `-o` |
+| `-v, --version` | Print the version. From 12.20.1, `-o json` prints the same object as `orq version -o json` |
 
 Each flag has an env-var twin, and `orq --help` prints it next to the flag:
 `ORQ_OUTPUT_FORMAT`, `ORQ_JMESPATH`, `ORQ_RAW`, `ORQ_COLUMNS`, `ORQ_PROFILE`,
@@ -60,7 +60,8 @@ Each flag has an env-var twin, and `orq --help` prints it next to the flag:
 took effect on `projects list`); the others are as `--help` lists them. Do not
 lean on the environment where an explicit `-o json` is available.
 
-**Enums are checked client-side now.** `-o bogus` fails at exit 1 with
+**Enums are checked client-side now.** `-o bogus` fails before any request (a bad invocation, see
+[Exit codes](../SKILL.md#exit-codes)) with
 `Error: --output-format: "bogus" is not one of [json, yaml, toon, table]`; on
 5.1.0 it silently fell back to JSON.
 
@@ -180,7 +181,7 @@ you are not logged in` when a valid key is exported. They exit **1** on 8.6.9
 | `orq auth setup` | Interactive auth configuration |
 | `orq auth sessions` | List saved logins, one per host |
 | `orq auth profile add <name> [<api-key>]` | Save an API-key profile (`--api-key-file <f>`, `-` reads stdin; a positional key is visible via `ps`). Replaces `auth add-profile apikey` |
-| `orq auth profile list \| current \| use \| clear` | Manage profiles. Replaces `auth list-profiles`; the old names print the `auth` help at exit 0. With none configured, `auth profile list -o json` returns `{"message": "No profiles configured. Use orq auth setup to add one.", "profiles": []}`; `--profile` precedence was not exercised. |
+| `orq auth profile list \| current \| use \| clear` | Manage profiles. Replaces `auth list-profiles`; the old names are unknown commands on 12.17.2 (see [Exit codes](../SKILL.md#exit-codes)). With none configured, `auth profile list -o json` returns `{"message": "No profiles configured. Use orq auth setup to add one.", "profiles": []}`; `--profile` precedence was not exercised. |
 | `orq workspace list` | List workspaces for the active identity |
 | `orq workspace use <key>` | Switch the active workspace (persisted in the session) |
 | `orq projects use [project]` | Switch the active project; with no argument on a terminal a picker, otherwise prints the active one |
@@ -192,7 +193,9 @@ you are not logged in` when a valid key is exported. They exit **1** on 8.6.9
 | `orq setup` | Authenticate, mint a gateway key, and wire detected coding agents |
 | `orq connect [agent…] [capability…]` | Wire agents. `--status` and `--dry-run` change nothing |
 | `orq disconnect` | Remove what `connect` wrote |
-| `orq launch <agent>` | Run one coding agent through the AI Router; propagates the agent's exit status. `--help` lists `claude`, `codex`, `copilot`, `gemini`, `kilo`, `kimi`, `opencode`, `pi` |
+| `orq launch <agent>` | Run one coding agent through the AI Router; propagates the agent's exit status. `--help` lists `claude`, `codex`, `copilot`, `gemini`, `kilo`, `kimi`, `opencode`, `pi`. After orq-cli#183, `claude`, `codex` and `opencode` take `--capture workspace\|off` and `--no-link-commits` |
+| `orq threads git setup \| remove \| status \| notes` | After orq-cli#183: manage the per-repository git hooks that link commits and merges to coding threads (`setup --dry-run`, `setup --push-notes`, `--repo <path>`). See [coding-agents.md](coding-agents.md) |
+| `orq hook <git-hook>` | Run by those git hooks; not for direct use |
 | `orq orqi` | Run orqi, the orq.ai assistant, installing it on first use *(read from `--help`, not run)* |
 | `orq request <method> <path>` | Raw API call using configured auth and server. `DELETE` needs `--force` off a TTY |
 | `orq server list \| current \| set \| use \| clear` | Inspect or persist server defaults |
@@ -261,8 +264,8 @@ never print it.
 
 > **Probed against 8.6.9 (API 4.14.20), 2026-09-21.** Observed with only `ORQ_API_KEY` set, under an empty `HOME`.
 
-`doctor` runs without credentials and always exits 0, so it is safe to run first
-— and its exit code tells you nothing. Two limits to know before trusting it:
+`doctor` runs without credentials, so it is safe to run first, but its exit code
+does not prove a credential works (codes: [Exit codes](../SKILL.md#exit-codes)). Two limits to know before trusting it:
 
 - **`auth.status` says what is configured, not what works.** With `ORQ_API_KEY`
   exported it reads `authenticated` with `source: env:ORQ_API_KEY`, an empty
@@ -366,8 +369,10 @@ unified-annotation model (annotation review workflows); its subcommands were
 listed from `--help` and not called on either version.
 
 Note `orq evals all` (not `list`) is the evaluator listing command, and
-`orq traces create` / `orq traces delete` add and remove **span annotations**,
-not traces.
+`orq traces annotate` / `orq traces remove-annotation` add and remove **span
+annotations**. `orq traces create` / `orq traces delete` are deprecated aliases
+of them (verified on 12.17.2: their `--help` says `Deprecated: use orq traces
+annotate` / `remove-annotation`); use the new names.
 
 **Annotation definitions: project, not workspace.** A span annotation
 references a Human Review definition by `key`. The UI marks a definition
