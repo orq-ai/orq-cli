@@ -266,6 +266,11 @@ jobs:
           go-version-file: go.mod
       - name: go test
         run: go test ./cli/custom/skills/
+      - name: browser launch keeps the whole device URL
+        # Independent of the step above. cmd.exe cut the login URL at & (RES-2066);
+        # these run the real launch path and the old cmd one on Windows.
+        if: ${{ !cancelled() }}
+        run: go test ./cli/custom/auth/ -run 'OpenBrowser|CmdLaunch|BrowserLaunchers' -v
       - name: install.ps1 integration tests under Windows PowerShell 5.1
         # Independent of the go test step: a skills failure must not hide an installer regression.
         if: ${{ !cancelled() }}
