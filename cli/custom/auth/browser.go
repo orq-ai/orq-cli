@@ -1,10 +1,8 @@
 package auth
 
 import (
-	"errors"
 	"net/url"
 	"os"
-	"os/exec"
 	"runtime"
 	"strings"
 )
@@ -24,29 +22,9 @@ func OpenBrowser(rawURL string) bool {
 	return openURL(rawURL) == nil
 }
 
-// openURL launches rawURL without checking its scheme.
-//
-// Windows goes through ShellExecute (shellOpen, browser_windows.go): no child
-// process and no command line to parse. It used to run `cmd /c start "" <url>`,
-// and cmd ends a command at &, so the device page opened without
-// &user_code=... and reported the code missing (RES-2066).
-func openURL(rawURL string) error {
-	if runtime.GOOS == "windows" {
-		return shellOpen(rawURL)
-	}
-	for _, argv := range browserLaunchers(runtime.GOOS, isWSL(), rawURL) {
-		cmd := exec.Command(argv[0], argv[1:]...)
-		if err := cmd.Start(); err != nil {
-			continue
-		}
-		_ = cmd.Process.Release()
-		return nil
-	}
-	return errors.New("no browser launcher could be started")
-}
-
 // browserLaunchers lists the commands to try, in order, to open url outside
-// native Windows. Each takes url as one argument that no shell parses again.
+// native Windows (see browser_windows.go). Each takes url as one argument that
+// no shell parses again.
 //
 // WSL reports linux but has the Windows browser. It tries the Windows
 // rundll32.exe through interop, first on PATH and then at the default

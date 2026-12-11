@@ -15,13 +15,20 @@ import (
 // approval page needs the part after &.
 const deviceURL = "https://my.orq.ai/device/approve?client_name=orq-cli&user_code=ABCD-EFGH"
 
-// standInNames are the names the test binary answers to as a launcher. The
-// test binary itself is named auth.test, so a normal test run never matches.
+// standInNames are the names the test binary answers to as a launcher.
 var standInNames = map[string]bool{"rundll32": true, "open": true, "xdg-open": true, "recorder": true, "orqtest-handler": true}
 
+// standInEnv is set by installStandInLauncher. A stand-in needs it and one of
+// standInNames, so neither a leaked variable nor a test binary built under a
+// launcher's name can skip the tests and exit 0.
+const standInEnv = "ORQ_AUTH_TEST_STAND_IN"
+
 // runAsStandInLauncher records this process's arguments to argv.json beside
-// the executable when it runs under a stand-in name, and reports whether it did.
+// the executable when it runs as a stand-in, and reports whether it did.
 func runAsStandInLauncher() bool {
+	if os.Getenv(standInEnv) != "1" {
+		return false
+	}
 	exe, err := os.Executable()
 	if err != nil || !standInNames[strings.TrimSuffix(strings.ToLower(filepath.Base(exe)), ".exe")] {
 		return false
@@ -50,6 +57,7 @@ func installStandInLauncher(t *testing.T, name string, onPath bool) string {
 	if err := os.WriteFile(filepath.Join(dir, name), data, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv(standInEnv, "1")
 	if onPath {
 		t.Setenv("PATH", dir)
 	}
@@ -106,9 +114,11 @@ func TestOpenBrowserDeliversTheWholeURL(t *testing.T) {
 	}
 }
 
-// The bug as it shipped (RES-2066, RES-2072): `cmd /c start "" <url>` cuts the
-// URL at &. start is a cmd builtin and cannot be swapped out, so this runs the
-// stand-in in its place. cmd parses the line the same way either way.
+// Documents the root cause rather than guarding this package's code, which no
+// longer goes near cmd: the old `cmd /c start "" <url>` lost everything after
+// the first & (RES-2066, RES-2072). start is a cmd builtin and cannot be
+// swapped out, so the stand-in takes its place; cmd splits the line the same
+// way either way.
 func TestCmdLaunchCutsURLAtAmpersand(t *testing.T) {
 	if runtime.GOOS != "windows" {
 		t.Skip("reproduces cmd.exe parsing")
