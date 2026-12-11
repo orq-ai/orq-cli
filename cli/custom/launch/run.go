@@ -202,8 +202,8 @@ Flags:
                         the thread id up to 256 printable ASCII characters, no , { }
 `)
 		if def.Traceable {
-			fmt.Print(`                        Both reach gateway calls only: the session trace from --otel
-                        keeps Claude Code's own session id
+			fmt.Print(`                        Both reach gateway calls only: the session trace from
+                        --capture keeps Claude Code's own session id
 `)
 		}
 		if def.Name == "gemini" {
