@@ -12,11 +12,10 @@ import (
 // exercised deliberately: credstore tests drive the stubbed runSecretTool, and
 // the session-secret tests override activeStore with a fake.
 //
-// It also lets the test binary stand in for a browser launcher: copied onto
-// PATH under a launcher's name, it records the arguments it was started with.
+// It also lets the test binary stand in for a browser launcher: copied under
+// a launcher's name, it records the arguments it was started with.
 func TestMain(m *testing.M) {
-	if out := os.Getenv(standInLauncherOutEnv); out != "" {
-		recordLauncherArgs(out)
+	if runAsStandInLauncher() {
 		os.Exit(0)
 	}
 	activeStore = func() SecretStore { return nil }

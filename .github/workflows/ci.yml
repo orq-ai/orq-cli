@@ -247,8 +247,10 @@ jobs:
     # copies instead of symlinks, and the .orq-owned marker that stands in for
     # resolving one. None of it is compiled by the Linux job, so before this
     # existed the first Windows user was the first execution.
-    # Only the skills package runs here: it is the part with an OS-specific
-    # implementation, and the rest of the CLI is covered by the stable job.
+    # Only the skills package and the auth browser-launch tests run here: they
+    # are the parts with an OS-specific implementation, and the rest of the CLI
+    # is covered by the stable job. (The job keeps its name because branch
+    # protection may require it by that name.)
     # cli/custom/launch belongs here too, for the same reason: the plugin it
     # installs runs its hooks as `node <plugin root>/hooks/x.js`, and a plugin
     # root holding a space needs that path quoted, which is a Windows-only
@@ -268,9 +270,9 @@ jobs:
         run: go test ./cli/custom/skills/
       - name: browser launch keeps the whole device URL
         # Independent of the step above. cmd.exe cut the login URL at & (RES-2066);
-        # these run the real launch path and the old cmd one on Windows.
+        # these run the real ShellExecute launch and the old cmd one on Windows.
         if: ${{ !cancelled() }}
-        run: go test ./cli/custom/auth/ -run 'OpenBrowser|CmdLaunch|BrowserLaunchers' -v
+        run: go test ./cli/custom/auth/ -run 'OpenBrowser|ShellOpen|CmdLaunch|BrowserLaunchers' -v
       - name: install.ps1 integration tests under Windows PowerShell 5.1
         # Independent of the go test step: a skills failure must not hide an installer regression.
         if: ${{ !cancelled() }}
