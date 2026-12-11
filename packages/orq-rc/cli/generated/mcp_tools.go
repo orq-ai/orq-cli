@@ -6058,7 +6058,7 @@ func mcpTools() []mcpserver.ToolDef {
 			return decoded, err
 		}),
 		mcpserver.APITool(mcpserver.ToolDef{
-			Name:        "traces_create",
+			Name:        "traces_annotate",
 			Title:       "Annotate a span",
 			Description: "Annotate a span\n\nAttach one or more annotations to a specific span. A standard annotation references a human review by key and supplies a value. A correction references an existing evaluator output by parent_annotation_id and supplies the corrected value, validated against that evaluator's output schema.",
 			Group:       "traces",
@@ -6074,26 +6074,6 @@ func mcpTools() []mcpserver.ToolDef {
 			},
 		}, func(req *mcpserver.APIRequest) (any, error) {
 			_, decoded, err := OpenapiCreateAnnotation(req.Arg("path", "trace_id"), req.Arg("path", "span_id"), req.Params, req.Body)
-			return decoded, err
-		}),
-		mcpserver.APITool(mcpserver.ToolDef{
-			Name:        "traces_delete",
-			Title:       "Remove an annotation from a span",
-			Description: "Remove an annotation from a span\n\nRemove one or more annotations from a specific span by their evaluator keys, or remove corrections by the eval ids of their parent annotations.",
-			Group:       "traces",
-			InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"keys":{"description":"Unique keys of the reviews to remove","items":{"type":"string"},"maxItems":10,"type":"array"},"metadata":{"properties":{"identity_id":{"type":"string"}},"type":"object"},"parent_annotation_ids":{"description":"Eval ids whose corrections should be removed","items":{"type":"string"},"maxItems":10,"type":"array"},"span_id":{"description":"Unique identifier of the span","type":"string"},"trace_id":{"description":"Unique identifier of the trace","type":"string"}},"required":["span_id","trace_id"],"type":"object"}`),
-			ReadOnly:    false,
-			Destructive: true,
-			Idempotent:  true,
-			Routes: []mcpserver.ArgRoute{
-				{Prop: "keys", WireName: "keys", In: "body"},
-				{Prop: "metadata", WireName: "metadata", In: "body"},
-				{Prop: "parent_annotation_ids", WireName: "parent_annotation_ids", In: "body"},
-				{Prop: "span_id", WireName: "span_id", In: "path", Required: true},
-				{Prop: "trace_id", WireName: "trace_id", In: "path", Required: true},
-			},
-		}, func(req *mcpserver.APIRequest) (any, error) {
-			_, decoded, err := OpenapiDeleteAnnotation(req.Arg("path", "trace_id"), req.Arg("path", "span_id"), req.Params, req.Body)
 			return decoded, err
 		}),
 		mcpserver.APITool(mcpserver.ToolDef{
@@ -6291,6 +6271,26 @@ func mcpTools() []mcpserver.ToolDef {
 			},
 		}, func(req *mcpserver.APIRequest) (any, error) {
 			_, decoded, err := OpenapiTracesQueryOql(req.Params, req.Body)
+			return decoded, err
+		}),
+		mcpserver.APITool(mcpserver.ToolDef{
+			Name:        "traces_remove_annotation",
+			Title:       "Remove an annotation from a span",
+			Description: "Remove an annotation from a span\n\nRemove one or more annotations from a specific span by their evaluator keys, or remove corrections by the eval ids of their parent annotations.",
+			Group:       "traces",
+			InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"keys":{"description":"Unique keys of the reviews to remove","items":{"type":"string"},"maxItems":10,"type":"array"},"metadata":{"properties":{"identity_id":{"type":"string"}},"type":"object"},"parent_annotation_ids":{"description":"Eval ids whose corrections should be removed","items":{"type":"string"},"maxItems":10,"type":"array"},"span_id":{"description":"Unique identifier of the span","type":"string"},"trace_id":{"description":"Unique identifier of the trace","type":"string"}},"required":["span_id","trace_id"],"type":"object"}`),
+			ReadOnly:    false,
+			Destructive: true,
+			Idempotent:  true,
+			Routes: []mcpserver.ArgRoute{
+				{Prop: "keys", WireName: "keys", In: "body"},
+				{Prop: "metadata", WireName: "metadata", In: "body"},
+				{Prop: "parent_annotation_ids", WireName: "parent_annotation_ids", In: "body"},
+				{Prop: "span_id", WireName: "span_id", In: "path", Required: true},
+				{Prop: "trace_id", WireName: "trace_id", In: "path", Required: true},
+			},
+		}, func(req *mcpserver.APIRequest) (any, error) {
+			_, decoded, err := OpenapiDeleteAnnotation(req.Arg("path", "trace_id"), req.Arg("path", "span_id"), req.Params, req.Body)
 			return decoded, err
 		}),
 		mcpserver.APITool(mcpserver.ToolDef{
