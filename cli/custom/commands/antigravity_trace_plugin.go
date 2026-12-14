@@ -53,7 +53,7 @@ func antigravityOwned(dir string) bool {
 // plugin into the directory `agy plugin install` uses, with the key and
 // endpoint in its own orq.json. A copy without the sidecar is the user's and
 // stays untouched.
-func connectAntigravityTracePlugin(dir, key, endpoint string, _ bool) tracePluginOutcome {
+func connectAntigravityTracePlugin(dir, key, endpoint string, loginToken bool) tracePluginOutcome {
 	if dir == "" {
 		return tracePluginOutcome{Error: "no plugin directory for Antigravity"}
 	}
@@ -68,9 +68,14 @@ func connectAntigravityTracePlugin(dir, key, endpoint string, _ bool) tracePlugi
 	if exists && !antigravityOwned(dir) {
 		return tracePluginOutcome{State: tracePluginUsers}
 	}
-	outcome := tracePluginOutcome{State: tracePluginInstalled}
+	noKey := key == "" || loginToken
+	outcome := tracePluginOutcome{State: tracePluginInstalled, NoKey: noKey}
+	var kept []byte
 	if exists {
 		outcome.State = tracePluginAlready
+		if noKey {
+			kept, _ = os.ReadFile(filepath.Join(dir, antigravitySettingsFile))
+		}
 		if err := os.RemoveAll(dir); err != nil {
 			return tracePluginOutcome{Error: err.Error()}
 		}
@@ -78,12 +83,17 @@ func connectAntigravityTracePlugin(dir, key, endpoint string, _ bool) tracePlugi
 	if err := os.CopyFS(dir, launch.AntigravityTracePlugin()); err != nil {
 		return tracePluginOutcome{Error: err.Error()}
 	}
-	raw, err := json.MarshalIndent(map[string]string{"apiKey": key, "endpoint": endpoint}, "", "  ")
-	if err != nil {
-		return tracePluginOutcome{Error: err.Error()}
+	raw := kept
+	if !noKey {
+		var err error
+		if raw, err = json.MarshalIndent(map[string]string{"apiKey": key, "endpoint": endpoint}, "", "  "); err != nil {
+			return tracePluginOutcome{Error: err.Error()}
+		}
 	}
-	if err := auth.WriteSecretFile(filepath.Join(dir, antigravitySettingsFile), raw); err != nil {
-		return tracePluginOutcome{Error: err.Error()}
+	if len(raw) > 0 {
+		if err := auth.WriteSecretFile(filepath.Join(dir, antigravitySettingsFile), raw); err != nil {
+			return tracePluginOutcome{Error: err.Error()}
+		}
 	}
 	if err := os.WriteFile(filepath.Join(dir, antigravityOwnedMarker), nil, 0o644); err != nil {
 		return tracePluginOutcome{Error: err.Error()}
