@@ -1752,7 +1752,7 @@ components:
           default: false
           description: "Whether this tool is marked as requiring approval. An Agent runs its tools without waiting for a human decision on `POST /v3/router/responses`. See https://docs.orq.ai/ai-studio/ai-engineering/build-agents#tool-approval"
       title: "Function Tool"
-      description: "Calls custom function tools defined in the agent configuration. Must reference a pre-created function tool by key or id."
+      description: "Calls a custom function tool. Reference an existing function tool by `key` or `id`."
     JsonSchemaToolInput:
       type: "object"
       properties:
@@ -2594,7 +2594,7 @@ components:
           properties:
             _id:
               type: "string"
-              default: "reasoning_01m9j87cqbv88m6j37vc5rm6kk"
+              default: "reasoning_01m9s1cgbd5pdrsrj8n9898wjc"
               description: "Unique identifier for the part. Format: reasoning_{ulid} (e.g., reasoning_01hxyz...)"
               example: "reasoning_01hxyz123abc"
             kind:
@@ -4785,10 +4785,10 @@ components:
           description: "Visible to the listed projects only."
         allow_version_pin:
           type: "boolean"
-          description: "Consuming projects may pin a specific version instead of tracking\n the latest version."
+          description: "Allows projects to pin a version where supported. This setting has no effect on MCP gateways."
         allow_fork:
           type: "boolean"
-          description: "Projects may duplicate this entity into a detached project-owned\n copy."
+          description: "Allows projects to create a detached copy where supported. This setting has no effect on MCP gateways."
         auto_grant_new_projects:
           type: "boolean"
           description: "New projects created after this sharing config is applied should\n receive access automatically."
@@ -6594,7 +6594,7 @@ components:
         model:
           type: "string"
     ChunkingConfiguration:
-      description: "The chunking configuration settings for the datasource. Defaults to the system's standard chunking configuration if not specified."
+      description: "Omitting this configuration selects the legacy `default` strategy. It splits each page into chunks of up to 500 characters with a 50-character overlap."
       oneOf:
         - type: "object"
           properties:
@@ -9064,6 +9064,7 @@ components:
             - "array"
             - "null"
         source:
+          description: "The recorded key source is 'workspace' for workspace keys or 'router' for legacy Router keys. Omitted when no source was recorded."
           type: "string"
         status:
           enum:
@@ -9244,7 +9245,7 @@ components:
           description: "Per-domain access level (none, read or write) for restricted keys."
           type: "object"
         active:
-          description: "Legacy toggle mirrored onto status: false disables, true re-enables."
+          description: "Deprecated. Use status instead. If both fields are sent, status takes precedence. Otherwise, false disables the key and true re-enables it."
           type: "boolean"
         constraints:
           $ref: "#/components/schemas/Constraints"
@@ -10350,14 +10351,18 @@ components:
           format: "date-time"
         key_limit:
           type: "integer"
+          description: "Maximum keys per attribute family. Defaults to 50. Accepts 1 to 1000."
           format: "int32"
         value_limit:
           type: "integer"
+          description: "Maximum top values per key. Defaults to 10. Accepts 1 to 20."
           format: "int32"
         query:
           type: "string"
+          description: "Case-insensitive text search in the log body. Maximum 512 characters."
         filter_operator:
           type: "string"
+          description: "Combine filters with `and` or `or`. Defaults to `and`."
         filters:
           type: "array"
           items:
@@ -10397,8 +10402,10 @@ components:
           format: "date-time"
         query:
           type: "string"
+          description: "Case-insensitive text search in the log body. Maximum 512 characters."
         filter_operator:
           type: "string"
+          description: "Combine filters with `and` or `or`. Defaults to `and`."
         filters:
           type: "array"
           items:
@@ -10432,7 +10439,7 @@ components:
       properties:
         oql:
           type: "string"
-          description: "OQL query string, e.g.\n `fetch logs | filter severity_number > 10 | filter body contains \"error\"`."
+          description: "[OQL](https://docs.orq.ai/ai-studio/observability/oql) pipeline of up to 4096 characters, such as `fetch logs | filter severity_number > 10 | filter body contains \"error\"`."
         limit:
           type: "integer"
           description: "Maximum rows to return; a `| limit N` pipeline command takes precedence."
@@ -10465,10 +10472,10 @@ components:
           format: "date-time"
         query:
           type: "string"
-          description: "Free-text query matched against the body field (case-insensitive)."
+          description: "Case-insensitive text search in the log body. Maximum 512 characters."
         filter_operator:
           type: "string"
-          description: "How to combine multiple filters: \"and\" (default) or \"or\", mirroring\n the traces filter_operator."
+          description: "Combine filters with `and` or `or`. Defaults to `and`."
         filters:
           type: "array"
           items:
@@ -10523,8 +10530,10 @@ components:
           format: "date-time"
         query:
           type: "string"
+          description: "Case-insensitive text search in the log body. Maximum 512 characters."
         filter_operator:
           type: "string"
+          description: "Combine filters with `and` or `or`. Defaults to `and`."
         filters:
           type: "array"
           items:
@@ -10539,7 +10548,7 @@ components:
           format: "int32"
         oql:
           type: "string"
-          description: "Optional OQL pipeline. It cannot be combined with query or filters."
+          description: "Optional [OQL](https://docs.orq.ai/ai-studio/observability/oql) pipeline of up to 4096 characters. Cannot be combined with `query` or `filters`."
     GetLogContextResponse:
       required:
         - "anchor"
@@ -12443,7 +12452,7 @@ components:
       properties:
         annotation_id:
           type: "string"
-          description: "ID of the annotation definition. Each row gets one annotation cell per task\n column."
+          description: "ID of the annotation definition. In [Annotations](https://docs.orq.ai/ai-studio/observability/annotations#create-annotations), select **Edit** on the saved definition and copy the `id` query parameter from the URL. Each row gets one annotation cell per task column."
         display_name:
           type: "string"
           description: "Column name. Defaults to `annotation_id`."
@@ -15155,6 +15164,7 @@ components:
           $ref: "#/components/schemas/AgentDeploymentLimits"
         metadata:
           type: "object"
+          additionalProperties: true
         status:
           $ref: "#/components/schemas/AgentDeploymentStatus"
         key:
@@ -15194,6 +15204,7 @@ components:
           $ref: "#/components/schemas/AgentDeploymentLimits"
         metadata:
           type: "object"
+          additionalProperties: true
     UpdateAgentDeploymentResponse:
       type: "object"
       properties:
@@ -15285,6 +15296,7 @@ components:
           type:
             - "object"
             - "null"
+          additionalProperties: true
         created_by_id:
           type: "string"
         updated_by_id:
@@ -15314,12 +15326,14 @@ components:
           type:
             - "object"
             - "null"
+          additionalProperties: true
         memory_entity_id:
           type: "string"
         metadata:
           type:
             - "object"
             - "null"
+          additionalProperties: true
     AgentDeploymentBudget:
       type: "object"
       properties:
@@ -16820,9 +16834,8 @@ components:
       type: "object"
       properties:
         budget:
-          allOf:
-            - $ref: "#/components/schemas/BudgetRestResponse"
-          description: "Budget after reset; category-wide resets advance its internal counter generation."
+          $ref: "#/components/schemas/BudgetRestResponse"
+          description: "Budget after reset."
     Budget:
       required:
         - "budget_id"
@@ -16847,6 +16860,7 @@ components:
           $ref: "#/components/schemas/RateLimit"
         is_active:
           type: "boolean"
+          description: "Whether the budget is active. An omitted `isActive` in a REST response means false. Creating a budget without `is_active` sets it to true."
         expires_at:
           type: "string"
           format: "date-time"
@@ -16998,7 +17012,7 @@ components:
       properties:
         factory_id:
           type: "string"
-      description: "Per-factory cap. Matches requests from the factory's work units."
+      description: "Caps requests from the factory's work units. Available to workspaces with access to the Factories preview. The Node.js SDK includes this scope starting with the 4.20 prerelease."
     CategoryBudgetScope:
       type: "object"
       properties:
@@ -17034,6 +17048,7 @@ components:
           $ref: "#/components/schemas/RateLimitRestResponse"
         isActive:
           type: "boolean"
+          description: "Whether the budget is active. An omitted `isActive` in a REST response means false. Creating a budget without `is_active` sets it to true."
           default: false
         expiresAt:
           type: "string"
@@ -17156,7 +17171,7 @@ components:
       properties:
         factoryId:
           type: "string"
-      description: "Per-factory cap. Matches requests from the factory's work units."
+      description: "Caps requests from the factory's work units. Available to workspaces with access to the Factories preview. The Node.js SDK includes this scope starting with the 4.20 prerelease."
     ListEnvironmentsResponse:
       required:
         - "object"
@@ -18325,7 +18340,7 @@ components:
           description: "Prefix used instead of the server key when namespacing this server's tool names. Must be unique within the gateway."
         enabled:
           type: "boolean"
-          description: "Whether this link contributes tools to the gateway."
+          description: "Whether this link contributes tools to the gateway. Defaults to false, so omitting it leaves the link disabled."
         tool_exposure:
           allOf:
             - $ref: "#/components/schemas/McpToolExposure"
@@ -19860,10 +19875,12 @@ components:
           type: "string"
           description: "Title shown in the widget header."
         queries:
+          maxItems: 1
+          minItems: 1
           type: "array"
           items:
             $ref: "#/components/schemas/MonitorWidgetQuery"
-          description: "The one query feeding the widget. It maps onto QueryTelemetry; the\n viewer's time range, time zone, and the query mode derived from the\n widget type are supplied at render time."
+          description: "Supply exactly one query. The widget builds the [Query telemetry](https://docs.orq.ai/reference/telemetry/query-telemetry) request at render time using the viewer's time range, time zone, and the query mode for the widget type."
         display:
           description: "Display options such as visualization style and unit. `null` when none are saved."
           anyOf:
@@ -19925,7 +19942,7 @@ components:
       type: "object"
       properties:
         source:
-          description: "Source queried through QueryTelemetry."
+          description: "Data source for the [Query telemetry](https://docs.orq.ai/reference/telemetry/query-telemetry) request."
           $ref: "#/components/schemas/MonitorTelemetrySource"
         metric:
           type: "string"
@@ -20081,7 +20098,7 @@ components:
           description: "Optional. Workspace-scoped callers may set this to create a project-scoped notifier, or omit it for a workspace-wide notifier. Project-scoped API keys create in the API key's project."
         display_name:
           type: "string"
-          description: "Required. Human-readable notifier name."
+          description: "Required. A nonblank notifier name of up to 255 bytes."
         metadata:
           type: "object"
           description: "Optional. Custom JSON metadata stored with the notifier."
@@ -20092,16 +20109,16 @@ components:
           type: "array"
           items:
             type: "string"
-          description: "Required when `type` is `NOTIFIER_TYPE_EMAIL`. Omit for other notifier types."
+          description: "Provide at least one valid email address for `NOTIFIER_TYPE_EMAIL`. Duplicate addresses are removed. Omit for other notifier types."
         incoming_webhook_url:
           type: "string"
-          description: "Required when `type` is `NOTIFIER_TYPE_SLACK_WEBHOOK`. Omit for other notifier types."
+          description: "Provide an HTTPS URL with a host for `NOTIFIER_TYPE_SLACK_WEBHOOK`. Omit for other notifier types."
         webhook_url:
           type: "string"
-          description: "Required when `type` is `NOTIFIER_TYPE_WEBHOOK`. Omit for other notifier types."
+          description: "Provide an HTTPS URL with a host for `NOTIFIER_TYPE_WEBHOOK`. Omit for other notifier types."
         headers:
           type: "object"
-          description: "Optional generic webhook headers. Each value may be a string or `{ \"secret\": true, \"value\": \"...\" }`."
+          description: "Optional generic webhook headers. Use nonblank names. Each value must be a string or an object with a boolean `secret` and a nonempty string `value`, such as `{ \"secret\": true, \"value\": \"...\" }`."
       description: "Create notifier request. `display_name` and `type` are always required. The destination field required by `type` is captured in `oneOf`."
       oneOf:
         - title: "Email notifier create request"
@@ -20119,7 +20136,7 @@ components:
               type: "array"
               items:
                 type: "string"
-              description: "Required when `type` is `NOTIFIER_TYPE_EMAIL`. Omit for other notifier types."
+              description: "Provide at least one valid email address for `NOTIFIER_TYPE_EMAIL`. Duplicate addresses are removed. Omit for other notifier types."
         - title: "Slack webhook notifier create request"
           type: "object"
           description: "`incoming_webhook_url` is required when `type` is `NOTIFIER_TYPE_SLACK_WEBHOOK`."
@@ -20133,7 +20150,7 @@ components:
                 - "NOTIFIER_TYPE_SLACK_WEBHOOK"
             incoming_webhook_url:
               type: "string"
-              description: "Required when `type` is `NOTIFIER_TYPE_SLACK_WEBHOOK`. Omit for other notifier types."
+              description: "Provide an HTTPS URL with a host for `NOTIFIER_TYPE_SLACK_WEBHOOK`. Omit for other notifier types."
         - title: "Generic webhook notifier create request"
           type: "object"
           description: "`webhook_url` is required when `type` is `NOTIFIER_TYPE_WEBHOOK`; `headers` is optional."
@@ -20147,7 +20164,7 @@ components:
                 - "NOTIFIER_TYPE_WEBHOOK"
             webhook_url:
               type: "string"
-              description: "Required when `type` is `NOTIFIER_TYPE_WEBHOOK`. Omit for other notifier types."
+              description: "Provide an HTTPS URL with a host for `NOTIFIER_TYPE_WEBHOOK`. Omit for other notifier types."
     CreateNotifierResponse:
       required:
         - "notifier"
@@ -25548,9 +25565,9 @@ components:
           description: "Load balancer configuration for the request."
           example:
             models:
-              - model: "openai/gpt-4o"
+              - model: "openai/gpt-5.4"
                 weight: 0.7
-              - model: "anthropic/claude-3-5-sonnet"
+              - model: "anthropic/claude-sonnet-4-6"
                 weight: 0.3
             type: "weight_based"
           oneOf:
@@ -25874,40 +25891,7 @@ components:
           type: "string"
         orq:
           deprecated: true
-          description: "Leverage Orq's intelligent routing capabilities to enhance your AI application with enterprise-grade reliability and observability. Orq provides automatic request management including retries on failures, model fallbacks for high availability, identity-level analytics tracking, conversation threading, and dynamic prompt templating with variable substitution."
-          example:
-            cache:
-              ttl: 3600
-              type: "exact_match"
-            fallbacks:
-              - model: "openai/gpt-5"
-              - model: "anthropic/claude-4-opus"
-            identity:
-              display_name: "Jane Doe"
-              email: "jane.doe@example.com"
-              id: "identity_01ARZ3NDEKTSV4RRFFQ69G5FAV"
-            inputs:
-              customer_name: "John Smith"
-              issue_type: "billing"
-            knowledge_bases:
-              - knowledge_id: "knowledge_01ARZ3NDEKTSV4RRFFQ69G5FAV"
-                top_k: 5
-            retry:
-              count: 3
-              on_codes:
-                - 429
-                - 500
-                - 502
-            security:
-              mask:
-                - "input"
-                - "system"
-            thread:
-              id: "thread_01ARZ3NDEKTSV4RRFFQ69G5FAV"
-              tags:
-                - "customer-support"
-            timeout:
-              call_timeout: 30000
+          description: "Deprecated. Legacy container for per-request gateway settings. Set cache, retry, fallbacks, load_balancer and timeout at the top level. See [Retries and fallbacks](https://docs.orq.ai/ai-gateway/features/retries)."
           properties:
             cache:
               description: "Cache configuration for the request."
@@ -26400,9 +26384,9 @@ components:
               description: "Load balancer configuration for the request."
               example:
                 models:
-                  - model: "openai/gpt-4o"
+                  - model: "openai/gpt-5.4"
                     weight: 0.7
-                  - model: "anthropic/claude-3-5-sonnet"
+                  - model: "anthropic/claude-sonnet-4-6"
                     weight: 0.3
                 type: "weight_based"
               oneOf:
@@ -27900,7 +27884,7 @@ components:
         orq:
           $ref: "#/components/schemas/PublicCompletionsOrqParams"
           deprecated: true
-          description: "Leverage Orq's intelligent routing capabilities to enhance your AI application with enterprise-grade reliability and observability. Orq provides automatic request management including retries on failures, model fallbacks for high availability, identity-level analytics tracking, conversation threading, and dynamic prompt templating with variable substitution."
+          description: "Deprecated. Legacy container for gateway settings. Set retries, fallbacks, caching, load balancing and timeouts at the top level."
         plugins:
           description: "Request-scoped transforms applied to the text exchanged with the model. Currently supports `pii_redaction`, which replaces PII with placeholders before the provider sees it and restores the original values in the response."
           items:
@@ -28680,7 +28664,7 @@ components:
                 type: "object"
               type: "array"
           deprecated: true
-          description: "@deprecated Use top-level `variables` field instead. Values to replace in the prompt messages using {{variableName}} syntax."
+          description: "Deprecated. Supply the rendered text in the prompt field."
           examples:
             - customer_name: "John Smith"
               issue_type: "billing"
@@ -30756,10 +30740,13 @@ components:
             - "array"
             - "null"
         image:
-          contentMediaType: "application/octet-stream"
-          description: "The image(s) to edit. Must be a supported image file or an array of images.  Each image should be a png, webp, or jpg file less than 50MB. You can provide up to 16 images."
-          format: "binary"
-          type: "string"
+          description: "Send one multipart field named image per file. Each file can be up to 20 MiB."
+          items:
+            contentMediaType: "application/octet-stream"
+            format: "binary"
+            type: "string"
+          minItems: 1
+          type: "array"
         load_balancer:
           description: "Load balancer configuration for the request."
           oneOf:
@@ -30769,7 +30756,7 @@ components:
                     properties:
                       model:
                         description: "Model identifier for load balancing"
-                        example: "openai/gpt-5.6-sol"
+                        example: "openai/gpt-image-2.6-flare"
                         type: "string"
                       weight:
                         default: 0.5
@@ -30879,7 +30866,7 @@ components:
                 properties:
                   model:
                     description: "Fallback model identifier"
-                    example: "openai/gpt-5.4-mini"
+                    example: "openai/gpt-image-2.6-sunburst"
                     type: "string"
                 required:
                   - "model"
@@ -30929,9 +30916,9 @@ components:
               description: "Load balancer configuration for the request."
               example:
                 models:
-                  - model: "openai/gpt-4o"
+                  - model: "openai/gpt-image-2.6-flare"
                     weight: 0.7
-                  - model: "anthropic/claude-3-5-sonnet"
+                  - model: "openai/gpt-image-2.6-sunburst"
                     weight: 0.3
                 type: "weight_based"
               oneOf:
@@ -30941,7 +30928,7 @@ components:
                         properties:
                           model:
                             description: "Model identifier for load balancing"
-                            example: "openai/gpt-5.6-sol"
+                            example: "openai/gpt-image-2.6-flare"
                             type: "string"
                           weight:
                             default: 0.5
@@ -31054,6 +31041,7 @@ components:
           type: "string"
       required:
         - "model"
+        - "image"
         - "prompt"
       type: "object"
     PublicImageEditCacheConfig:
@@ -31216,7 +31204,7 @@ components:
         model:
           description: "Model identifier for load balancing"
           examples:
-            - "openai/gpt-5.6-sol"
+            - "openai/gpt-image-2.6-flare"
           type: "string"
         weight:
           default: 0.5
@@ -31236,7 +31224,7 @@ components:
         model:
           description: "Fallback model identifier"
           examples:
-            - "openai/gpt-5.4-mini"
+            - "openai/gpt-image-2.6-sunburst"
           type: "string"
       required:
         - "model"
@@ -31410,7 +31398,7 @@ components:
                     properties:
                       model:
                         description: "Model identifier for load balancing"
-                        example: "openai/gpt-5.6-sol"
+                        example: "openai/gpt-image-2.6-flare"
                         type: "string"
                       weight:
                         default: 0.5
@@ -31534,7 +31522,7 @@ components:
                 properties:
                   model:
                     description: "Fallback model identifier"
-                    example: "openai/gpt-5.4-mini"
+                    example: "openai/gpt-image-2.6-sunburst"
                     type: "string"
                 required:
                   - "model"
@@ -31584,9 +31572,9 @@ components:
               description: "Load balancer configuration for the request."
               example:
                 models:
-                  - model: "openai/gpt-4o"
+                  - model: "openai/gpt-image-2.6-flare"
                     weight: 0.7
-                  - model: "anthropic/claude-3-5-sonnet"
+                  - model: "openai/gpt-image-2.6-sunburst"
                     weight: 0.3
                 type: "weight_based"
               oneOf:
@@ -31596,7 +31584,7 @@ components:
                         properties:
                           model:
                             description: "Model identifier for load balancing"
-                            example: "openai/gpt-5.6-sol"
+                            example: "openai/gpt-image-2.6-flare"
                             type: "string"
                           weight:
                             default: 0.5
@@ -31925,7 +31913,7 @@ components:
         model:
           description: "Model identifier for load balancing"
           examples:
-            - "openai/gpt-5.6-sol"
+            - "openai/gpt-image-2.6-flare"
           type: "string"
         weight:
           default: 0.5
@@ -31945,7 +31933,7 @@ components:
         model:
           description: "Fallback model identifier"
           examples:
-            - "openai/gpt-5.4-mini"
+            - "openai/gpt-image-2.6-sunburst"
           type: "string"
       required:
         - "model"
@@ -32132,7 +32120,7 @@ components:
                     properties:
                       model:
                         description: "Model identifier for load balancing"
-                        example: "openai/gpt-5.6-sol"
+                        example: "openai/gpt-image-2.6-flare"
                         type: "string"
                       weight:
                         default: 0.5
@@ -32242,7 +32230,7 @@ components:
                 properties:
                   model:
                     description: "Fallback model identifier"
-                    example: "openai/gpt-5.4-mini"
+                    example: "openai/gpt-image-2.6-sunburst"
                     type: "string"
                 required:
                   - "model"
@@ -32292,9 +32280,9 @@ components:
               description: "Load balancer configuration for the request."
               example:
                 models:
-                  - model: "openai/gpt-4o"
+                  - model: "openai/gpt-image-2.6-flare"
                     weight: 0.7
-                  - model: "anthropic/claude-3-5-sonnet"
+                  - model: "openai/gpt-image-2.6-sunburst"
                     weight: 0.3
                 type: "weight_based"
               oneOf:
@@ -32304,7 +32292,7 @@ components:
                         properties:
                           model:
                             description: "Model identifier for load balancing"
-                            example: "openai/gpt-5.6-sol"
+                            example: "openai/gpt-image-2.6-flare"
                             type: "string"
                           weight:
                             default: 0.5
@@ -32568,7 +32556,7 @@ components:
         model:
           description: "Model identifier for load balancing"
           examples:
-            - "openai/gpt-5.6-sol"
+            - "openai/gpt-image-2.6-flare"
           type: "string"
         weight:
           default: 0.5
@@ -32588,7 +32576,7 @@ components:
         model:
           description: "Fallback model identifier"
           examples:
-            - "openai/gpt-5.4-mini"
+            - "openai/gpt-image-2.6-sunburst"
           type: "string"
       required:
         - "model"
@@ -34395,7 +34383,6 @@ components:
                     properties:
                       model:
                         description: "Model identifier for load balancing"
-                        example: "openai/gpt-5.6-sol"
                         type: "string"
                       weight:
                         default: 0.5
@@ -34449,13 +34436,6 @@ components:
               $ref: "#/components/schemas/ResponseIdentity"
             load_balancer:
               description: "Load balancer configuration for the request."
-              example:
-                models:
-                  - model: "openai/gpt-4o"
-                    weight: 0.7
-                  - model: "anthropic/claude-3-5-sonnet"
-                    weight: 0.3
-                type: "weight_based"
               oneOf:
                 - properties:
                     models:
@@ -34463,7 +34443,6 @@ components:
                         properties:
                           model:
                             description: "Model identifier for load balancing"
-                            example: "openai/gpt-5.6-sol"
                             type: "string"
                           weight:
                             default: 0.5
@@ -34611,13 +34590,6 @@ components:
           $ref: "#/components/schemas/ResponseIdentity"
         load_balancer:
           description: "Load balancer configuration for the request."
-          example:
-            models:
-              - model: "openai/gpt-4o"
-                weight: 0.7
-              - model: "anthropic/claude-3-5-sonnet"
-                weight: 0.3
-            type: "weight_based"
           oneOf:
             - properties:
                 models:
@@ -34625,7 +34597,6 @@ components:
                     properties:
                       model:
                         description: "Model identifier for load balancing"
-                        example: "openai/gpt-5.6-sol"
                         type: "string"
                       weight:
                         default: 0.5
@@ -34752,7 +34723,6 @@ components:
                     properties:
                       model:
                         description: "Model identifier for load balancing"
-                        example: "openai/gpt-5.6-sol"
                         type: "string"
                       weight:
                         default: 0.5
@@ -34806,13 +34776,6 @@ components:
               $ref: "#/components/schemas/ResponseIdentity"
             load_balancer:
               description: "Load balancer configuration for the request."
-              example:
-                models:
-                  - model: "openai/gpt-4o"
-                    weight: 0.7
-                  - model: "anthropic/claude-3-5-sonnet"
-                    weight: 0.3
-                type: "weight_based"
               oneOf:
                 - properties:
                     models:
@@ -34820,7 +34783,6 @@ components:
                         properties:
                           model:
                             description: "Model identifier for load balancing"
-                            example: "openai/gpt-5.6-sol"
                             type: "string"
                           weight:
                             default: 0.5
@@ -34959,13 +34921,6 @@ components:
           $ref: "#/components/schemas/ResponseIdentity"
         load_balancer:
           description: "Load balancer configuration for the request."
-          example:
-            models:
-              - model: "openai/gpt-4o"
-                weight: 0.7
-              - model: "anthropic/claude-3-5-sonnet"
-                weight: 0.3
-            type: "weight_based"
           oneOf:
             - properties:
                 models:
@@ -34973,7 +34928,6 @@ components:
                     properties:
                       model:
                         description: "Model identifier for load balancing"
-                        example: "openai/gpt-5.6-sol"
                         type: "string"
                       weight:
                         default: 0.5
@@ -35166,7 +35120,6 @@ components:
                     properties:
                       model:
                         description: "Model identifier for load balancing"
-                        example: "openai/gpt-5.6-sol"
                         type: "string"
                       weight:
                         default: 0.5
@@ -35220,13 +35173,6 @@ components:
               $ref: "#/components/schemas/ResponseIdentity"
             load_balancer:
               description: "Load balancer configuration for the request."
-              example:
-                models:
-                  - model: "openai/gpt-4o"
-                    weight: 0.7
-                  - model: "anthropic/claude-3-5-sonnet"
-                    weight: 0.3
-                type: "weight_based"
               oneOf:
                 - properties:
                     models:
@@ -35234,7 +35180,6 @@ components:
                         properties:
                           model:
                             description: "Model identifier for load balancing"
-                            example: "openai/gpt-5.6-sol"
                             type: "string"
                           weight:
                             default: 0.5
@@ -35360,13 +35305,6 @@ components:
           $ref: "#/components/schemas/ResponseIdentity"
         load_balancer:
           description: "Load balancer configuration for the request."
-          example:
-            models:
-              - model: "openai/gpt-4o"
-                weight: 0.7
-              - model: "anthropic/claude-3-5-sonnet"
-                weight: 0.3
-            type: "weight_based"
           oneOf:
             - properties:
                 models:
@@ -35374,7 +35312,6 @@ components:
                     properties:
                       model:
                         description: "Model identifier for load balancing"
-                        example: "openai/gpt-5.6-sol"
                         type: "string"
                       weight:
                         default: 0.5
@@ -39978,6 +39915,10 @@ paths:
                                     - "object"
                                     - "null"
                                   properties:
+                                    breakpoint:
+                                      type: "string"
+                                      enum:
+                                        - "system"
                                     type:
                                       type: "string"
                                       enum:
@@ -40481,6 +40422,10 @@ paths:
                                     - "object"
                                     - "null"
                                   properties:
+                                    breakpoint:
+                                      type: "string"
+                                      enum:
+                                        - "system"
                                     type:
                                       type: "string"
                                       enum:
@@ -40883,6 +40828,10 @@ paths:
                                       - "object"
                                       - "null"
                                     properties:
+                                      breakpoint:
+                                        type: "string"
+                                        enum:
+                                          - "system"
                                       type:
                                         type: "string"
                                         enum:
@@ -41113,7 +41062,7 @@ paths:
                                 type: "string"
                                 format: "ulid"
                                 pattern: "^[0-9A-HJKMNP-TV-Z]{26}$"
-                                default: "01M9J87CPCTGXRKCF07XCBRRXS"
+                                default: "01M9S1CGAP7JFMQDNCPXVH1G6V"
                                 readOnly: true
                                 description: "The unique identifier of the playground knowledge base"
                               knowledge_id:
@@ -42507,6 +42456,10 @@ paths:
                           - "object"
                           - "null"
                         properties:
+                          breakpoint:
+                            type: "string"
+                            enum:
+                              - "system"
                           type:
                             type: "string"
                             enum:
@@ -50651,7 +50604,7 @@ paths:
                                       properties:
                                         id:
                                           type: "string"
-                                          default: "01M9J87CRM5YTVJ8Q9SZZP53AC"
+                                          default: "01M9S1CGCDFP84AXVXS2ZAPZ96"
                                         name:
                                           type: "string"
                                         description:
@@ -52304,7 +52257,7 @@ paths:
                                       properties:
                                         id:
                                           type: "string"
-                                          default: "01M9J87CS2T778D9Y9RY8KFAK1"
+                                          default: "01M9S1CGCRRZZ9KD2XBNENMQVC"
                                         name:
                                           type: "string"
                                         description:
@@ -53082,6 +53035,10 @@ paths:
                                     - "object"
                                     - "null"
                                   properties:
+                                    breakpoint:
+                                      type: "string"
+                                      enum:
+                                        - "system"
                                     type:
                                       type: "string"
                                       enum:
@@ -54952,6 +54909,10 @@ paths:
                               - "object"
                               - "null"
                             properties:
+                              breakpoint:
+                                type: "string"
+                                enum:
+                                  - "system"
                               type:
                                 type: "string"
                                 enum:
@@ -56112,6 +56073,10 @@ paths:
                               - "object"
                               - "null"
                             properties:
+                              breakpoint:
+                                type: "string"
+                                enum:
+                                  - "system"
                               type:
                                 type: "string"
                                 enum:
@@ -58004,6 +57969,10 @@ paths:
                               - "object"
                               - "null"
                             properties:
+                              breakpoint:
+                                type: "string"
+                                enum:
+                                  - "system"
                               type:
                                 type: "string"
                                 enum:
@@ -59219,6 +59188,10 @@ paths:
                                         - "object"
                                         - "null"
                                       properties:
+                                        breakpoint:
+                                          type: "string"
+                                          enum:
+                                            - "system"
                                         type:
                                           type: "string"
                                           enum:
@@ -60380,6 +60353,10 @@ paths:
                                   - "object"
                                   - "null"
                                 properties:
+                                  breakpoint:
+                                    type: "string"
+                                    enum:
+                                      - "system"
                                   type:
                                     type: "string"
                                     enum:
@@ -68634,7 +68611,7 @@ paths:
       x-code-samples:
         - lang: "curl"
           label: "Core - Create datasource"
-          source: "curl --request POST \\\n  --url 'https://my.orq.ai/v2/knowledge/01JEXAMPLEKNOWLEDGEBASE01/datasources' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"display_name\": \"Product guide\",\n    \"file_id\": \"file_01JEXAMPLE00000000000001\",\n    \"chunking_options\": {\n      \"chunking_configuration\": {\n        \"type\": \"advanced\",\n        \"chunk_max_characters\": 800,\n        \"chunk_overlap\": 100\n      }\n    }\n  }'\n"
+          source: "curl --request POST \\\n  --url 'https://my.orq.ai/v2/knowledge/01JEXAMPLEKNOWLEDGEBASE01/datasources' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"display_name\": \"Product guide\",\n    \"file_id\": \"file_01JEXAMPLE00000000000001\",\n    \"chunking_options\": {\n      \"chunking_configuration\": {\n        \"type\": \"token\",\n        \"chunk_size\": 800,\n        \"chunk_overlap\": 100\n      }\n    }\n  }'\n"
       security:
         - ApiKey: []
   /v2/knowledge/{knowledge_id}/datasources/preview-chunks:
@@ -68765,7 +68742,7 @@ paths:
       tags:
         - "Knowledge Bases"
       summary: "Update a datasource"
-      description: "Updates the display name of a datasource."
+      description: "Updates the display name and description of a datasource."
       operationId: "UpdateDatasource"
       parameters:
         - name: "knowledge_id"
@@ -73728,12 +73705,12 @@ paths:
           schema:
             description: "Only return keys bound to this project. When omitted, every key visible to the caller is returned."
             type: "string"
-        - description: "Only return keys of this source."
+        - description: "The 'workspace' filter includes workspace keys and keys with no recorded source. The 'router' filter selects legacy Router keys."
           explode: false
           in: "query"
           name: "source"
           schema:
-            description: "Only return keys of this source."
+            description: "The 'workspace' filter includes workspace keys and keys with no recorded source. The 'router' filter selects legacy Router keys."
             enum:
               - "workspace"
               - "router"
@@ -73857,13 +73834,13 @@ paths:
           source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_MANAGEMENT_KEY,\n});\n\nconst result = await client.apiKeys.create({\n  name: 'Production service key',\n  owner: {\n    type: 'service_account',\n  },\n  projectScope: {\n    mode: 'all',\n  },\n  permissionMode: 'all',\n});\n\n// Store the token immediately. It is only returned once.\nconsole.log(result.token);\n"
         - lang: "curl"
           label: "Core - Create restricted project key"
-          source: "curl --request POST \\\n  --url 'https://my.orq.ai/v2/api-keys' \\\n  --header \"Authorization: Bearer $ORQ_MANAGEMENT_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"name\": \"Support automation key\",\n    \"project_scope\": {\n      \"mode\": \"single\",\n      \"project_id\": \"proj_01HZXW2K7Y8Q9M0N1P2R3S4T5V\"\n    },\n    \"permission_mode\": \"restricted\",\n    \"access\": {\n      \"agent\": \"write\",\n      \"deployment\": \"read\"\n    }\n  }'\n"
+          source: "curl --request POST \\\n  --url 'https://my.orq.ai/v2/api-keys' \\\n  --header \"Authorization: Bearer $ORQ_MANAGEMENT_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"name\": \"Support automation key\",\n    \"project_scope\": {\n      \"mode\": \"single\",\n      \"project_id\": \"proj_01HZXW2K7Y8Q9M0N1P2R3S4T5V\"\n    },\n    \"permission_mode\": \"restricted\",\n    \"access\": {\n      \"agent\": \"write\",\n      \"knowledge\": \"read\"\n    }\n  }'\n"
         - lang: "python"
           label: "Python - Create restricted project key"
-          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_MANAGEMENT_KEY\"])\n\nresult = client.api_keys.create(\n    name=\"Support automation key\",\n    project_scope={\n        \"mode\": \"single\",\n        \"project_id\": \"proj_01HZXW2K7Y8Q9M0N1P2R3S4T5V\",\n    },\n    permission_mode=\"restricted\",\n    access={\n        \"agent\": \"write\",\n        \"deployment\": \"read\",\n    },\n)\n\nprint(result.id)\nprint(result.token)\n"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_MANAGEMENT_KEY\"])\n\nresult = client.api_keys.create(\n    name=\"Support automation key\",\n    project_scope={\n        \"mode\": \"single\",\n        \"project_id\": \"proj_01HZXW2K7Y8Q9M0N1P2R3S4T5V\",\n    },\n    permission_mode=\"restricted\",\n    access={\n        \"agent\": \"write\",\n        \"knowledge\": \"read\",\n    },\n)\n\nprint(result.id)\nprint(result.token)\n"
         - lang: "typescript"
           label: "Node.js - Create restricted project key"
-          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_MANAGEMENT_KEY,\n});\n\nconst result = await client.apiKeys.create({\n  name: 'Support automation key',\n  projectScope: {\n    mode: 'single',\n    projectId: 'proj_01HZXW2K7Y8Q9M0N1P2R3S4T5V',\n  },\n  permissionMode: 'restricted',\n  access: {\n    agent: 'write',\n    deployment: 'read',\n  },\n});\n\nconsole.log(result.id);\nconsole.log(result.token);\n"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_MANAGEMENT_KEY,\n});\n\nconst result = await client.apiKeys.create({\n  name: 'Support automation key',\n  projectScope: {\n    mode: 'single',\n    projectId: 'proj_01HZXW2K7Y8Q9M0N1P2R3S4T5V',\n  },\n  permissionMode: 'restricted',\n  access: {\n    agent: 'write',\n    knowledge: 'read',\n  },\n});\n\nconsole.log(result.id);\nconsole.log(result.token);\n"
       security:
         - ApiKey: []
   /v2/api-keys/capabilities:
@@ -74016,7 +73993,7 @@ paths:
                   description: "Per-domain access level (none, read or write) for restricted keys."
                   type: "object"
                 active:
-                  description: "Legacy toggle mirrored onto status: false disables, true re-enables."
+                  description: "Deprecated. Use status instead. If both fields are sent, status takes precedence. Otherwise, false disables the key and true re-enables it."
                   type: "boolean"
                 constraints:
                   $ref: "#/components/schemas/Constraints"
@@ -74561,7 +74538,7 @@ paths:
         - "created_at"
       x-code-samples:
         - lang: "typescript"
-          label: "Node.js"
+          label: "Node.js (@orq-ai/node 4.20 RC)"
           source: "import { Orq } from '@orq-ai/node';\n\nconst orq = new Orq({ apiKey: process.env.ORQ_API_KEY });\nconst result = await orq.insights.list({ limit: 20 });\n"
       security:
         - ApiKey: []
@@ -74597,8 +74574,8 @@ paths:
       x-cli-help-section: "Observability"
       x-code-samples:
         - lang: "typescript"
-          label: "Node.js"
-          source: "import { Orq } from '@orq-ai/node';\n\nconst orq = new Orq({ apiKey: process.env.ORQ_API_KEY });\nconst result = await orq.insights.create({ displayName: 'Support bot weekly', enabled: true, schedule: { cron: '0 6 * * 1' }, models: { chat: [{ id: 'openai/gpt-4.1-mini' }], embeddings: [{ id: 'openai/text-embedding-3-small' }], decisionModels: [{ id: 'openai/gpt-4.1-mini' }] } });\n"
+          label: "Node.js (@orq-ai/node 4.20 RC)"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst orq = new Orq({ apiKey: process.env.ORQ_API_KEY });\nconst result = await orq.insights.create({ displayName: 'Support bot weekly', enabled: true, schedule: { cron: '0 6 * * 1' }, models: { chat: [{ id: 'openai/gpt-5.4-mini' }], embeddings: [{ id: 'openai/text-embedding-3-small' }], decisionModels: [{ id: 'openai/gpt-5.4-mini' }] } });\n"
       security:
         - ApiKey: []
   /v2/traces/insights/{insight_id}:
@@ -74634,7 +74611,7 @@ paths:
       x-cli-help-section: "Observability"
       x-code-samples:
         - lang: "typescript"
-          label: "Node.js"
+          label: "Node.js (@orq-ai/node 4.20 RC)"
           source: "import { Orq } from '@orq-ai/node';\n\nconst orq = new Orq({ apiKey: process.env.ORQ_API_KEY });\nconst result = await orq.insights.get({ insightId: '01HZXW2K7Y8Q9M0N1P2R3S4T5V' });\n"
       security:
         - ApiKey: []
@@ -74671,7 +74648,7 @@ paths:
       x-cli-help-section: "Observability"
       x-code-samples:
         - lang: "typescript"
-          label: "Node.js"
+          label: "Node.js (@orq-ai/node 4.20 RC)"
           source: "import { Orq } from '@orq-ai/node';\n\nconst orq = new Orq({ apiKey: process.env.ORQ_API_KEY });\nconst result = await orq.insights.delete({ insightId: '01HZXW2K7Y8Q9M0N1P2R3S4T5V' });\n"
       security:
         - ApiKey: []
@@ -74718,7 +74695,7 @@ paths:
       x-cli-help-section: "Observability"
       x-code-samples:
         - lang: "typescript"
-          label: "Node.js"
+          label: "Node.js (@orq-ai/node 4.20 RC)"
           source: "import { Orq } from '@orq-ai/node';\n\nconst orq = new Orq({ apiKey: process.env.ORQ_API_KEY });\nconst result = await orq.insights.update({ insightId: '01HZXW2K7Y8Q9M0N1P2R3S4T5V', updateMask: 'enabled', insightConfig: { enabled: false } });\n"
       security:
         - ApiKey: []
@@ -74783,7 +74760,7 @@ paths:
         - "completed_at"
       x-code-samples:
         - lang: "typescript"
-          label: "Node.js"
+          label: "Node.js (@orq-ai/node 4.20 RC)"
           source: "import { Orq } from '@orq-ai/node';\n\nconst orq = new Orq({ apiKey: process.env.ORQ_API_KEY });\nconst result = await orq.insights.listRuns({ insightId: '01HZXW2K7Y8Q9M0N1P2R3S4T5V', limit: 20 });\n"
       security:
         - ApiKey: []
@@ -74825,7 +74802,7 @@ paths:
       x-cli-help-section: "Observability"
       x-code-samples:
         - lang: "typescript"
-          label: "Node.js"
+          label: "Node.js (@orq-ai/node 4.20 RC)"
           source: "import { Orq } from '@orq-ai/node';\n\nconst orq = new Orq({ apiKey: process.env.ORQ_API_KEY });\nconst result = await orq.insights.runAnalysis({ insightId: '01HZXW2K7Y8Q9M0N1P2R3S4T5V', runAnalysisRequest: {} });\n"
       security:
         - ApiKey: []
@@ -74867,7 +74844,7 @@ paths:
       x-cli-help-section: "Observability"
       x-code-samples:
         - lang: "typescript"
-          label: "Node.js"
+          label: "Node.js (@orq-ai/node 4.20 RC)"
           source: "import { Orq } from '@orq-ai/node';\n\nconst orq = new Orq({ apiKey: process.env.ORQ_API_KEY });\nconst result = await orq.insights.getRun({ insightId: '01HZXW2K7Y8Q9M0N1P2R3S4T5V', runId: '01HZXW3A1B2C3D4E5F6G7H8J9K' });\n"
       security:
         - ApiKey: []
@@ -74908,7 +74885,7 @@ paths:
       x-cli-help-section: "Observability"
       x-code-samples:
         - lang: "typescript"
-          label: "Node.js"
+          label: "Node.js (@orq-ai/node 4.20 RC)"
           source: "import { Orq } from '@orq-ai/node';\n\nconst orq = new Orq({ apiKey: process.env.ORQ_API_KEY });\nconst result = await orq.insights.deleteRun({ insightId: '01HZXW2K7Y8Q9M0N1P2R3S4T5V', runId: '01HZXW3A1B2C3D4E5F6G7H8J9K' });\n"
       security:
         - ApiKey: []
@@ -74950,7 +74927,7 @@ paths:
       x-cli-help-section: "Observability"
       x-code-samples:
         - lang: "typescript"
-          label: "Node.js"
+          label: "Node.js (@orq-ai/node 4.20 RC)"
           source: "import { Orq } from '@orq-ai/node';\n\nconst orq = new Orq({ apiKey: process.env.ORQ_API_KEY });\nconst result = await orq.insights.getRunArtifacts({ insightId: '01HZXW2K7Y8Q9M0N1P2R3S4T5V', runId: '01HZXW3A1B2C3D4E5F6G7H8J9K' });\n"
       security:
         - ApiKey: []
@@ -75021,7 +74998,7 @@ paths:
         - "item_count"
       x-code-samples:
         - lang: "typescript"
-          label: "Node.js"
+          label: "Node.js (@orq-ai/node 4.20 RC)"
           source: "import { Orq } from '@orq-ai/node';\n\nconst orq = new Orq({ apiKey: process.env.ORQ_API_KEY });\nconst result = await orq.insights.listClusters({ insightId: '01HZXW2K7Y8Q9M0N1P2R3S4T5V', runId: '01HZXW3A1B2C3D4E5F6G7H8J9K' });\n"
       security:
         - ApiKey: []
@@ -75068,7 +75045,7 @@ paths:
       x-cli-help-section: "Observability"
       x-code-samples:
         - lang: "typescript"
-          label: "Node.js"
+          label: "Node.js (@orq-ai/node 4.20 RC)"
           source: "import { Orq } from '@orq-ai/node';\n\nconst orq = new Orq({ apiKey: process.env.ORQ_API_KEY });\nconst result = await orq.insights.getCluster({ insightId: '01HZXW2K7Y8Q9M0N1P2R3S4T5V', runId: '01HZXW3A1B2C3D4E5F6G7H8J9K', clusterId: '01HZXW4M5N6P7Q8R9S0T1V2W3X' });\n"
       security:
         - ApiKey: []
@@ -75133,7 +75110,7 @@ paths:
         - "trace_ids"
       x-code-samples:
         - lang: "typescript"
-          label: "Node.js"
+          label: "Node.js (@orq-ai/node 4.20 RC)"
           source: "import { Orq } from '@orq-ai/node';\n\nconst orq = new Orq({ apiKey: process.env.ORQ_API_KEY });\nconst result = await orq.insights.listClusterConversations({ insightId: '01HZXW2K7Y8Q9M0N1P2R3S4T5V', runId: '01HZXW3A1B2C3D4E5F6G7H8J9K', clusterId: '01HZXW4M5N6P7Q8R9S0T1V2W3X', limit: 20 });\n"
       security:
         - ApiKey: []
@@ -75181,7 +75158,7 @@ paths:
       x-cli-help-section: "Observability"
       x-code-samples:
         - lang: "typescript"
-          label: "Node.js"
+          label: "Node.js (@orq-ai/node 4.20 RC)"
           source: "import { Orq } from '@orq-ai/node';\n\nconst orq = new Orq({ apiKey: process.env.ORQ_API_KEY });\nconst result = await orq.insights.cancelRun({ insightId: '01HZXW2K7Y8Q9M0N1P2R3S4T5V', runId: '01HZXW3A1B2C3D4E5F6G7H8J9K', cancelRunRequest: {} });\n"
       security:
         - ApiKey: []
@@ -75229,8 +75206,8 @@ paths:
       x-cli-help-section: "Observability"
       x-code-samples:
         - lang: "typescript"
-          label: "Node.js"
-          source: "import { Orq } from '@orq-ai/node';\n\nconst orq = new Orq({ apiKey: process.env.ORQ_API_KEY });\nconst result = await orq.insights.reEvaluateRun({ insightId: '01HZXW2K7Y8Q9M0N1P2R3S4T5V', runId: '01HZXW3A1B2C3D4E5F6G7H8J9K', reEvaluateRunRequest: { judgeModel: 'openai/gpt-4.1-mini', judgeVersion: 'v2' } });\n"
+          label: "Node.js (@orq-ai/node 4.20 RC)"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst orq = new Orq({ apiKey: process.env.ORQ_API_KEY });\nconst result = await orq.insights.reEvaluateRun({ insightId: '01HZXW2K7Y8Q9M0N1P2R3S4T5V', runId: '01HZXW3A1B2C3D4E5F6G7H8J9K', reEvaluateRunRequest: { judgeModel: 'openai/gpt-5.4-mini', judgeVersion: 'v2' } });\n"
       security:
         - ApiKey: []
   /v2/traces/insights:previewCandidates:
@@ -75266,7 +75243,7 @@ paths:
       x-cli-help-section: "Observability"
       x-code-samples:
         - lang: "typescript"
-          label: "Node.js"
+          label: "Node.js (@orq-ai/node 4.20 RC)"
           source: "import { Orq } from '@orq-ai/node';\n\nconst orq = new Orq({ apiKey: process.env.ORQ_API_KEY });\nconst result = await orq.insights.previewCandidates({ window: '604800s', maxTraces: 100 });\n"
       security:
         - ApiKey: []
@@ -75290,8 +75267,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AggregateLogsResponse"
+        "400":
+          description: "The time range, grain or filter is invalid."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "The caller lacks read access to Logs in this project."
           content:
             application/json:
               schema:
@@ -75327,8 +75316,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ListLogFacetsResponse"
+        "400":
+          description: "The query, filter, key limit or value limit is invalid."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "The caller lacks read access to Logs in this project."
           content:
             application/json:
               schema:
@@ -75392,6 +75393,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "The caller lacks read access to Logs in this project."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
       x-speakeasy-group: "logs"
       x-speakeasy-name-override: "listFacetValues"
       x-cli-group: "logs"
@@ -75415,6 +75422,12 @@ paths:
                 $ref: "#/components/schemas/ListLogFieldsResponse"
         "401":
           description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "The caller lacks read access to Logs in this project."
           content:
             application/json:
               schema:
@@ -75446,8 +75459,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FindLogPatternsResponse"
+        "400":
+          description: "The time range, query, filter or pattern limit is invalid."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "The caller lacks read access to Logs in this project."
           content:
             application/json:
               schema:
@@ -75479,8 +75504,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/QueryLogsResponse"
+        "400":
+          description: "The OQL pipeline, time range, limit or page token is invalid."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "The caller lacks read access to Logs in this project."
           content:
             application/json:
               schema:
@@ -75512,8 +75549,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SearchLogsResponse"
+        "400":
+          description: "The query, filter, sort, limit or page token is invalid."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "The caller lacks read access to Logs in this project."
           content:
             application/json:
               schema:
@@ -75551,8 +75600,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GetLogResponse"
+        "400":
+          description: "The log ID is invalid."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "The caller lacks read access to Logs in this project."
           content:
             application/json:
               schema:
@@ -75596,8 +75657,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GetLogContextResponse"
+        "400":
+          description: "The time range, filter or query is invalid, or OQL is combined with a text query or filters."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "The caller lacks read access to Logs in this project."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "The anchor log does not exist in the requested range."
           content:
             application/json:
               schema:
@@ -75638,8 +75717,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ListTraceLogsResponse"
+        "400":
+          description: "The trace ID, limit or page token is invalid."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "The caller lacks read access to Logs in this project."
           content:
             application/json:
               schema:
@@ -82693,7 +82784,7 @@ paths:
       tags:
         - "Budgets"
       summary: "Create a new budget"
-      description: "Creates a new budget in the workspace. Set either one scope variant (workspace / project / identity / api_key / provider / model / factory_scope / category), or `match` for a dynamic budget, but not both. A category default applies independently to every entity of that category, including future entities; active individual budgets override the default. Category defaults do not support the one-time period. At least one of `limits.amount`, `limits.token_limit`, or `rate_limit.requests_per_minute` MUST be provided. Uniqueness is enforced across (workspace_id, scope_kind, scope_target_id). Requires a Management Key with the Budgets permission; project-scoped API keys cannot manage budgets."
+      description: "Creates a new budget in the workspace. Set one variant of `scope` or use `match` for a dynamic budget. The two fields are mutually exclusive. A category default applies independently to every entity of that category, including future entities; active individual budgets override the default. Category defaults do not support the one-time period. At least one of `limits.amount`, `limits.token_limit`, or `rate_limit.requests_per_minute` MUST be provided. Uniqueness is enforced across (workspace_id, scope_kind, scope_target_id). Requires a Management Key with the Budgets permission; project-scoped API keys cannot manage budgets."
       operationId: "BudgetCreate"
       requestBody:
         content:
@@ -82742,7 +82833,7 @@ paths:
       tags:
         - "Budgets"
       summary: "Retrieve a budget"
-      description: "Retrieves the metadata for an existing budget by its unique identifier. Returns `NotFound` when the budget does not exist in the caller's workspace. Requires a Management Key with the Budgets permission; project-scoped API keys cannot manage budgets."
+      description: "Retrieves the metadata for an existing budget by its unique identifier. Returns HTTP 404 when the budget does not exist in the caller's workspace. Requires a Management Key with the Budgets permission; project-scoped API keys cannot manage budgets."
       operationId: "BudgetGet"
       parameters:
         - name: "budget_id"
@@ -82766,6 +82857,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "403":
           description: "Not permitted for this key, project or workspace. See https://docs.orq.ai/reference/errors for the error codes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "The budget does not exist in the workspace."
           content:
             application/json:
               schema:
@@ -83535,6 +83632,7 @@ paths:
           in: "query"
           schema:
             type: "string"
+          description: "To fetch the previous page, pass the `_id` of the first rule on the current page. Mutually exclusive with `starting_after`."
         - name: "project_id"
           in: "query"
           schema:
@@ -84155,6 +84253,12 @@ paths:
                 $ref: "#/components/schemas/UpdateIdentityResponse"
         "401":
           description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "The resource does not exist. See https://docs.orq.ai/reference/errors for the error codes."
           content:
             application/json:
               schema:
@@ -86061,7 +86165,7 @@ paths:
       tags:
         - "Notifiers"
       summary: "Create a notifier"
-      description: "Creates a notifier destination in a project. Choose `NOTIFIER_TYPE_EMAIL`, `NOTIFIER_TYPE_SLACK_WEBHOOK`, or `NOTIFIER_TYPE_WEBHOOK` and provide the matching destination fields."
+      description: "Creates a notifier destination for a project or the entire workspace. Choose `NOTIFIER_TYPE_EMAIL`, `NOTIFIER_TYPE_SLACK_WEBHOOK`, or `NOTIFIER_TYPE_WEBHOOK` and provide the matching destination fields."
       operationId: "NotifierCreate"
       requestBody:
         content:
@@ -86076,8 +86180,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CreateNotifierResponse"
+        "400":
+          description: "The name, destination, webhook headers or project selection is invalid."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "The caller cannot create a notifier in the requested scope."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A notifier with this name already exists."
           content:
             application/json:
               schema:
@@ -95448,7 +95570,6 @@ paths:
                             properties:
                               model:
                                 description: "Model identifier for load balancing"
-                                example: "openai/gpt-5.6-sol"
                                 type: "string"
                               weight:
                                 default: 0.5
@@ -95502,13 +95623,6 @@ paths:
                       $ref: "#/components/schemas/ResponseIdentity"
                     load_balancer:
                       description: "Load balancer configuration for the request."
-                      example:
-                        models:
-                          - model: "openai/gpt-4o"
-                            weight: 0.7
-                          - model: "anthropic/claude-3-5-sonnet"
-                            weight: 0.3
-                        type: "weight_based"
                       oneOf:
                         - properties:
                             models:
@@ -95516,7 +95630,6 @@ paths:
                                 properties:
                                   model:
                                     description: "Model identifier for load balancing"
-                                    example: "openai/gpt-5.6-sol"
                                     type: "string"
                                   weight:
                                     default: 0.5
@@ -95673,7 +95786,6 @@ paths:
                             properties:
                               model:
                                 description: "Model identifier for load balancing"
-                                example: "openai/gpt-5.6-sol"
                                 type: "string"
                               weight:
                                 default: 0.5
@@ -95727,13 +95839,6 @@ paths:
                       $ref: "#/components/schemas/ResponseIdentity"
                     load_balancer:
                       description: "Load balancer configuration for the request."
-                      example:
-                        models:
-                          - model: "openai/gpt-4o"
-                            weight: 0.7
-                          - model: "anthropic/claude-3-5-sonnet"
-                            weight: 0.3
-                        type: "weight_based"
                       oneOf:
                         - properties:
                             models:
@@ -95741,7 +95846,6 @@ paths:
                                 properties:
                                   model:
                                     description: "Model identifier for load balancing"
-                                    example: "openai/gpt-5.6-sol"
                                     type: "string"
                                   weight:
                                     default: 0.5
@@ -95934,7 +96038,6 @@ paths:
                             properties:
                               model:
                                 description: "Model identifier for load balancing"
-                                example: "openai/gpt-5.6-sol"
                                 type: "string"
                               weight:
                                 default: 0.5
@@ -95988,13 +96091,6 @@ paths:
                       $ref: "#/components/schemas/ResponseIdentity"
                     load_balancer:
                       description: "Load balancer configuration for the request."
-                      example:
-                        models:
-                          - model: "openai/gpt-4o"
-                            weight: 0.7
-                          - model: "anthropic/claude-3-5-sonnet"
-                            weight: 0.3
-                        type: "weight_based"
                       oneOf:
                         - properties:
                             models:
@@ -96002,7 +96098,6 @@ paths:
                                 properties:
                                   model:
                                     description: "Model identifier for load balancing"
-                                    example: "openai/gpt-5.6-sol"
                                     type: "string"
                                   weight:
                                     default: 0.5
@@ -97030,9 +97125,9 @@ paths:
                   description: "Load balancer configuration for the request."
                   example:
                     models:
-                      - model: "openai/gpt-4o"
+                      - model: "openai/gpt-5.4"
                         weight: 0.7
-                      - model: "anthropic/claude-3-5-sonnet"
+                      - model: "anthropic/claude-sonnet-4-6"
                         weight: 0.3
                     type: "weight_based"
                   oneOf:
@@ -97356,40 +97451,7 @@ paths:
                   type: "string"
                 orq:
                   deprecated: true
-                  description: "Leverage Orq's intelligent routing capabilities to enhance your AI application with enterprise-grade reliability and observability. Orq provides automatic request management including retries on failures, model fallbacks for high availability, identity-level analytics tracking, conversation threading, and dynamic prompt templating with variable substitution."
-                  example:
-                    cache:
-                      ttl: 3600
-                      type: "exact_match"
-                    fallbacks:
-                      - model: "openai/gpt-5"
-                      - model: "anthropic/claude-4-opus"
-                    identity:
-                      display_name: "Jane Doe"
-                      email: "jane.doe@example.com"
-                      id: "identity_01ARZ3NDEKTSV4RRFFQ69G5FAV"
-                    inputs:
-                      customer_name: "John Smith"
-                      issue_type: "billing"
-                    knowledge_bases:
-                      - knowledge_id: "knowledge_01ARZ3NDEKTSV4RRFFQ69G5FAV"
-                        top_k: 5
-                    retry:
-                      count: 3
-                      on_codes:
-                        - 429
-                        - 500
-                        - 502
-                    security:
-                      mask:
-                        - "input"
-                        - "system"
-                    thread:
-                      id: "thread_01ARZ3NDEKTSV4RRFFQ69G5FAV"
-                      tags:
-                        - "customer-support"
-                    timeout:
-                      call_timeout: 30000
+                  description: "Deprecated. Legacy container for per-request gateway settings. Set cache, retry, fallbacks, load_balancer and timeout at the top level. See [Retries and fallbacks](https://docs.orq.ai/ai-gateway/features/retries)."
                   properties:
                     cache:
                       description: "Cache configuration for the request."
@@ -97882,9 +97944,9 @@ paths:
                       description: "Load balancer configuration for the request."
                       example:
                         models:
-                          - model: "openai/gpt-4o"
+                          - model: "openai/gpt-5.4"
                             weight: 0.7
-                          - model: "anthropic/claude-3-5-sonnet"
+                          - model: "anthropic/claude-sonnet-4-6"
                             weight: 0.3
                         type: "weight_based"
                       oneOf:
@@ -99085,7 +99147,7 @@ paths:
                 orq:
                   $ref: "#/components/schemas/PublicCompletionsOrqParams"
                   deprecated: true
-                  description: "Leverage Orq's intelligent routing capabilities to enhance your AI application with enterprise-grade reliability and observability. Orq provides automatic request management including retries on failures, model fallbacks for high availability, identity-level analytics tracking, conversation threading, and dynamic prompt templating with variable substitution."
+                  description: "Deprecated. Legacy container for gateway settings. Set retries, fallbacks, caching, load balancing and timeouts at the top level."
                 plugins:
                   description: "Request-scoped transforms applied to the text exchanged with the model. Currently supports `pii_redaction`, which replaces PII with placeholders before the provider sees it and restores the original values in the response."
                   items:
@@ -100030,7 +100092,7 @@ paths:
         - ApiKey: []
   /v3/router/images/edits:
     post:
-      description: "Edits an image with a text prompt and optionally a mask."
+      description: "Edits one or more images with a text prompt and an optional mask."
       operationId: "edit-router-image"
       requestBody:
         content:
@@ -100060,10 +100122,13 @@ paths:
                     - "array"
                     - "null"
                 image:
-                  contentMediaType: "application/octet-stream"
-                  description: "The image(s) to edit. Must be a supported image file or an array of images.  Each image should be a png, webp, or jpg file less than 50MB. You can provide up to 16 images."
-                  format: "binary"
-                  type: "string"
+                  description: "Send one multipart field named image per file. Each file can be up to 20 MiB."
+                  items:
+                    contentMediaType: "application/octet-stream"
+                    format: "binary"
+                    type: "string"
+                  minItems: 1
+                  type: "array"
                 load_balancer:
                   description: "Load balancer configuration for the request."
                   oneOf:
@@ -100073,7 +100138,7 @@ paths:
                             properties:
                               model:
                                 description: "Model identifier for load balancing"
-                                example: "openai/gpt-5.6-sol"
+                                example: "openai/gpt-image-2.6-flare"
                                 type: "string"
                               weight:
                                 default: 0.5
@@ -100183,7 +100248,7 @@ paths:
                         properties:
                           model:
                             description: "Fallback model identifier"
-                            example: "openai/gpt-5.4-mini"
+                            example: "openai/gpt-image-2.6-sunburst"
                             type: "string"
                         required:
                           - "model"
@@ -100233,9 +100298,9 @@ paths:
                       description: "Load balancer configuration for the request."
                       example:
                         models:
-                          - model: "openai/gpt-4o"
+                          - model: "openai/gpt-image-2.6-flare"
                             weight: 0.7
-                          - model: "anthropic/claude-3-5-sonnet"
+                          - model: "openai/gpt-image-2.6-sunburst"
                             weight: 0.3
                         type: "weight_based"
                       oneOf:
@@ -100245,7 +100310,7 @@ paths:
                                 properties:
                                   model:
                                     description: "Model identifier for load balancing"
-                                    example: "openai/gpt-5.6-sol"
+                                    example: "openai/gpt-image-2.6-flare"
                                     type: "string"
                                   weight:
                                     default: 0.5
@@ -100358,6 +100423,7 @@ paths:
                   type: "string"
               required:
                 - "model"
+                - "image"
                 - "prompt"
               type: "object"
         required: true
@@ -100418,7 +100484,7 @@ paths:
       x-code-samples:
         - label: "cURL"
           lang: "bash"
-          source: "curl -X POST https://my.orq.ai/v3/router/images/edits \\\n  -H \"Authorization: Bearer $ORQ_API_KEY\" \\\n  -F image=@portrait.png \\\n  -F model=openai/gpt-image-2 \\\n  -F prompt=\"Add a red kite to the sky\""
+          source: "curl -X POST https://my.orq.ai/v3/router/images/edits \\\n  -H \"Authorization: Bearer $ORQ_API_KEY\" \\\n  -F image=@landscape.png \\\n  -F image=@kite.png \\\n  -F model=openai/gpt-image-2.6-flare \\\n  -F prompt=\"Add the kite from the second image to the sky in the first image\""
       x-orq-gateway-group: true
       x-speakeasy-group: "router.images.edits"
       x-speakeasy-ignore: true
@@ -100474,7 +100540,7 @@ paths:
                             properties:
                               model:
                                 description: "Model identifier for load balancing"
-                                example: "openai/gpt-5.6-sol"
+                                example: "openai/gpt-image-2.6-flare"
                                 type: "string"
                               weight:
                                 default: 0.5
@@ -100598,7 +100664,7 @@ paths:
                         properties:
                           model:
                             description: "Fallback model identifier"
-                            example: "openai/gpt-5.4-mini"
+                            example: "openai/gpt-image-2.6-sunburst"
                             type: "string"
                         required:
                           - "model"
@@ -100648,9 +100714,9 @@ paths:
                       description: "Load balancer configuration for the request."
                       example:
                         models:
-                          - model: "openai/gpt-4o"
+                          - model: "openai/gpt-image-2.6-flare"
                             weight: 0.7
-                          - model: "anthropic/claude-3-5-sonnet"
+                          - model: "openai/gpt-image-2.6-sunburst"
                             weight: 0.3
                         type: "weight_based"
                       oneOf:
@@ -100660,7 +100726,7 @@ paths:
                                 properties:
                                   model:
                                     description: "Model identifier for load balancing"
-                                    example: "openai/gpt-5.6-sol"
+                                    example: "openai/gpt-image-2.6-flare"
                                     type: "string"
                                   weight:
                                     default: 0.5
@@ -100878,7 +100944,7 @@ paths:
       x-code-samples:
         - label: "cURL"
           lang: "bash"
-          source: "curl -X POST https://my.orq.ai/v3/router/images/generations \\\n  -H \"Authorization: Bearer $ORQ_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"model\":\"openai/gpt-image-2\",\"prompt\":\"A lighthouse on a cliff at dusk\"}'"
+          source: "curl -X POST https://my.orq.ai/v3/router/images/generations \\\n  -H \"Authorization: Bearer $ORQ_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"model\":\"openai/gpt-image-2.6-flare\",\"prompt\":\"A lighthouse on a cliff at dusk\"}'"
       x-orq-gateway-group: true
       x-speakeasy-group: "router.images.generations"
       x-speakeasy-ignore: true
@@ -100930,7 +100996,7 @@ paths:
                             properties:
                               model:
                                 description: "Model identifier for load balancing"
-                                example: "openai/gpt-5.6-sol"
+                                example: "openai/gpt-image-2.6-flare"
                                 type: "string"
                               weight:
                                 default: 0.5
@@ -101040,7 +101106,7 @@ paths:
                         properties:
                           model:
                             description: "Fallback model identifier"
-                            example: "openai/gpt-5.4-mini"
+                            example: "openai/gpt-image-2.6-sunburst"
                             type: "string"
                         required:
                           - "model"
@@ -101090,9 +101156,9 @@ paths:
                       description: "Load balancer configuration for the request."
                       example:
                         models:
-                          - model: "openai/gpt-4o"
+                          - model: "openai/gpt-image-2.6-flare"
                             weight: 0.7
-                          - model: "anthropic/claude-3-5-sonnet"
+                          - model: "openai/gpt-image-2.6-sunburst"
                             weight: 0.3
                         type: "weight_based"
                       oneOf:
@@ -101102,7 +101168,7 @@ paths:
                                 properties:
                                   model:
                                     description: "Model identifier for load balancing"
-                                    example: "openai/gpt-5.6-sol"
+                                    example: "openai/gpt-image-2.6-flare"
                                     type: "string"
                                   weight:
                                     default: 0.5
@@ -103682,17 +103748,53 @@ paths:
               x-speakeasy-sse-sentinel: "[DONE]"
           description: "Returns a response object or a stream of events."
         "400":
-          description: "The request is invalid. See https://docs.orq.ai/reference/errors for the error codes."
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/APIErrorResponse"
+                additionalProperties: false
+                properties:
+                  error:
+                    $ref: "#/components/schemas/APIError"
+                required:
+                  - "error"
+                type: "object"
+          description: "The request is invalid or previous_response_id does not identify a stored response. See https://docs.orq.ai/reference/errors for the error codes."
         "401":
-          description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/APIErrorResponse"
+                additionalProperties: false
+                properties:
+                  error:
+                    $ref: "#/components/schemas/APIError"
+                required:
+                  - "error"
+                type: "object"
+          description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
+        "404":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  error:
+                    $ref: "#/components/schemas/APIError"
+                required:
+                  - "error"
+                type: "object"
+          description: "The requested model, integration, conversation, agent, agent version or tool was not found. See https://docs.orq.ai/reference/errors for the error codes."
+        "429":
+          content:
+            application/json:
+              schema:
+                additionalProperties: false
+                properties:
+                  error:
+                    $ref: "#/components/schemas/APIError"
+                required:
+                  - "error"
+                type: "object"
+          description: "Rate limit or budget exceeded. See https://docs.orq.ai/ai-gateway/features/rate-limits for the error codes."
       summary: "Create response"
       tags:
         - "Responses"
@@ -103709,12 +103811,12 @@ paths:
       description: "Deletes a stored response by its ID."
       operationId: "delete-response"
       parameters:
-        - description: "The ID of the response to retrieve"
+        - description: "The ID of the stored response"
           in: "path"
           name: "response_id"
           required: true
           schema:
-            description: "The ID of the response to retrieve"
+            description: "The ID of the stored response"
             type: "string"
       responses:
         "200":
@@ -103783,10 +103885,10 @@ paths:
       x-cli-help-section: "AI Gateway"
       x-cli-name: "delete"
       x-code-samples:
-        - label: "Node.js"
+        - label: "Node.js (@orq-ai/node 4.20 RC)"
           lang: "typescript"
           source: "const deleted = await orq.responses.delete({\n  responseId: \"resp_01ARZ3NDEKTSV4RRFFQ69G5FAV\",\n});"
-        - label: "Python"
+        - label: "Python (orq-ai-sdk 4.20 RC)"
           lang: "python"
           source: "deleted = orq.responses.delete(\n    response_id=\"resp_01ARZ3NDEKTSV4RRFFQ69G5FAV\",\n)"
       x-orq-gateway-group: true
@@ -103798,12 +103900,12 @@ paths:
       description: "Retrieves a previously created response by its ID."
       operationId: "retrieve-response"
       parameters:
-        - description: "The ID of the response to retrieve"
+        - description: "The ID of the stored response"
           in: "path"
           name: "response_id"
           required: true
           schema:
-            description: "The ID of the response to retrieve"
+            description: "The ID of the stored response"
             type: "string"
         - description: "Additional fields to include. Each listed field is omitted unless requested. Accepts the OpenAI includables: code_interpreter_call.outputs, computer_call_output.output.image_url, file_search_call.results, message.input_image.image_url, message.output_text.logprobs, reasoning.encrypted_content, web_search_call.action.sources and web_search_call.results."
           explode: false
@@ -104124,12 +104226,12 @@ paths:
       description: "Lists the input items stored for a response, paginated with `after`, `limit` and `order`. Returns the input stored for this response: the full chain for `previous_response_id`, only the new turn for `conversation`, and the compaction item for compacted history. Background responses without stored input return an empty list."
       operationId: "list-response-input-items"
       parameters:
-        - description: "The ID of the response to retrieve"
+        - description: "The ID of the stored response"
           in: "path"
           name: "response_id"
           required: true
           schema:
-            description: "The ID of the response to retrieve"
+            description: "The ID of the stored response"
             type: "string"
         - description: "Cursor: return items after this item id."
           explode: false
@@ -104668,7 +104770,7 @@ tags:
   - description: "API keys authenticate programmatic access to the workspace. They expose opaque tokens, per-domain access grants, and budget and rate-limit constraints."
     name: "API keys"
   - name: "Insights"
-    description: "Analyze a project's conversations on a schedule or on demand, then read the resulting runs, clusters, quality measurements and recommended actions."
+    description: "Analyze a project's conversations on a schedule or on demand, then read the resulting runs, clusters, quality measurements and recommended actions. This API is in beta. The Node.js examples use the 4.20 release candidate of `@orq-ai/node`."
   - name: "Logs"
     description: "OpenTelemetry log query API. Search, filter, aggregate, and facet log records ingested via OTLP."
   - name: "Reporting"
@@ -104688,7 +104790,7 @@ tags:
   - description: "List models available through the AI Router."
     name: "Models"
   - name: "Agent Deployments"
-    description: "Publish an agent version with a trigger, reusable input, execution limits, and a run history."
+    description: "Publish an agent version with a trigger, reusable input, execution limits, and a run history. The Node.js SDK includes Agent Deployments starting with the 4.20 prerelease."
   - name: "Agents"
     description: "External A2A agents registered for invocation through the ORQ AI Gateway."
   - name: "Alerts"
