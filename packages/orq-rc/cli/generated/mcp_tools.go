@@ -763,7 +763,7 @@ func mcpTools() []mcpserver.ToolDef {
 			Group:       "annotation-queues",
 			InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"annotation_queue_id":{"type":"string"},"span_ids":{"description":"The unique identifiers of the spans to be removed from the annotation queue.","items":{"type":"string"},"type":"array"}},"required":["annotation_queue_id","span_ids"],"type":"object"}`),
 			ReadOnly:    false,
-			Destructive: false,
+			Destructive: true,
 			Idempotent:  false,
 			Routes: []mcpserver.ArgRoute{
 				{Prop: "annotation_queue_id", WireName: "annotation_queue_id", In: "path", Required: true},
@@ -1010,7 +1010,7 @@ func mcpTools() []mcpserver.ToolDef {
 			OutputSchema: json.RawMessage(`{"properties":{"budget":{"properties":{"alerts":{"items":{"properties":{"dimension":{"type":["string","null"]},"id":{"type":["string","null"]},"notifierIds":{"type":["array","null"]},"thresholdPercent":{"type":["integer","null"]}},"type":["object","null"]},"type":["array","null"]},"budgetId":{"type":["string","null"]},"createdAt":{"type":["string","null"]},"expiresAt":{"type":["string","null"]},"isActive":{"type":["boolean","null"]},"limits":{"properties":{"amount":{"type":["number","null"]},"period":{"type":["string","null"]},"tokenLimit":{"type":["number","null"]}},"type":["object","null"]},"match":{"allOf":[{"properties":{"cel":{"type":["string","null"]}},"type":"object"}]},"rateLimit":{"properties":{"requestsPerMinute":{"type":["integer","null"]}},"type":["object","null"]},"scope":{"allOf":[{"properties":{"agentDeployment":{"type":["object","null"]},"apiKey":{"type":["object","null"]},"category":{"type":["object","null"]},"factoryScope":{"type":["object","null"]},"identity":{"type":["object","null"]},"model":{"type":["object","null"]},"project":{"type":["object","null"]},"provider":{"type":["object","null"]},"workspace":{"type":["object","null"]}},"type":"object"}]},"updatedAt":{"type":["string","null"]},"usage":{"allOf":[{"properties":{"amount":{"type":["number","null"]},"requests":{"type":["integer","null"]},"tokens":{"type":["number","null"]}},"type":"object"}]}},"type":["object","null"]}},"type":"object"}`),
 			WrapResult:   false,
 			ReadOnly:     false,
-			Destructive:  false,
+			Destructive:  true,
 			Idempotent:   false,
 			Routes: []mcpserver.ArgRoute{
 				{Prop: "budget_id", WireName: "budget_id", In: "path", Required: true},
@@ -1177,7 +1177,7 @@ func mcpTools() []mcpserver.ToolDef {
 			Group:       "datasets",
 			InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"dataset_id":{"type":"string"},"item_ids":{"items":{"type":"string"},"minItems":1,"type":"array"}},"required":["dataset_id","item_ids"],"type":"object"}`),
 			ReadOnly:    false,
-			Destructive: false,
+			Destructive: true,
 			Idempotent:  false,
 			Routes: []mcpserver.ArgRoute{
 				{Prop: "dataset_id", WireName: "dataset_id", In: "path", Required: true},
@@ -1629,7 +1629,7 @@ func mcpTools() []mcpserver.ToolDef {
 			OutputSchema: json.RawMessage(`{"properties":{"id":{"type":["string","null"]},"product":{"type":["string","null"]},"trace_id":{"type":["string","null"]}},"type":"object"}`),
 			WrapResult:   false,
 			ReadOnly:     false,
-			Destructive:  false,
+			Destructive:  true,
 			Idempotent:   false,
 			Routes: []mcpserver.ArgRoute{
 				{Prop: "id", WireName: "id", In: "body"},
@@ -7031,7 +7031,7 @@ func mcpTools() []mcpserver.ToolDef {
 			OutputSchema: json.RawMessage(`{"properties":{"destination":{"properties":{"created_at":{"type":["string","null"]},"created_by_id":{"type":["string","null"]},"description":{"type":["string","null"]},"display_name":{"type":["string","null"]},"id":{"type":["string","null"]},"secret_rotated_at":{"type":["string","null"]},"signing_secret_hint":{"type":["string","null"]},"status":{"type":["string","null"]},"updated_at":{"type":["string","null"]},"updated_by_id":{"type":["string","null"]},"url":{"type":["string","null"]}},"type":["object","null"]},"signing_secret":{"type":["string","null"]}},"type":"object"}`),
 			WrapResult:   false,
 			ReadOnly:     false,
-			Destructive:  false,
+			Destructive:  true,
 			Idempotent:   false,
 			Routes: []mcpserver.ArgRoute{
 				{Prop: "destination_id", WireName: "destination_id", In: "path", Required: true},
@@ -7548,7 +7548,7 @@ func mcpTools() []mcpserver.ToolDef {
 			Group:       "experiments",
 			InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"experiment_id":{"description":"ID of the experiment.","type":"string"},"row_ids":{"description":"Rows to delete, at least one. Unknown IDs are ignored as long as one row\n matches.","items":{"type":"string"},"type":"array"},"run_id":{"description":"ID of the run.","type":"string"}},"required":["experiment_id","row_ids","run_id"],"type":"object"}`),
 			ReadOnly:    false,
-			Destructive: false,
+			Destructive: true,
 			Idempotent:  false,
 			Routes: []mcpserver.ArgRoute{
 				{Prop: "experiment_id", WireName: "experiment_id", In: "path", Required: true},
