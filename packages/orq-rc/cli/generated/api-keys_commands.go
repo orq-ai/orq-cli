@@ -310,7 +310,7 @@ func registerapiKeysCommands(root *cobra.Command) {
 		parent.AddCommand(cmd)
 
 		cmd.Flags().String("project-id", "", "Only return keys bound to this project. When omitted, every key visible to the caller is returned.")
-		cmd.Flags().String("source", "", "Only return keys of this source. (one of: workspace, router)")
+		cmd.Flags().String("source", "", "The 'workspace' filter includes workspace keys and keys with no recorded source. The 'router' filter selects legacy Router keys. (one of: workspace, router)")
 		_ = cmd.RegisterFlagCompletionFunc("source", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 			return []string{"workspace", "router"}, cobra.ShellCompDirectiveNoFileComp
 		})
@@ -397,7 +397,7 @@ func registerapiKeysCommands(root *cobra.Command) {
 							Name:        "active",
 							FlagName:    "active",
 							Type:        "bool",
-							Description: "Legacy toggle mirrored onto status: false disables, true re-enables.",
+							Description: "Deprecated. Use status instead. If both fields are sent, status takes precedence. Otherwise, false disables the key and true re-enables it.",
 						},
 						{
 							Name:        "constraints",
@@ -477,7 +477,7 @@ func registerapiKeysCommands(root *cobra.Command) {
 					Name:        "active",
 					FlagName:    "active",
 					Type:        "bool",
-					Description: "Legacy toggle mirrored onto status: false disables, true re-enables.",
+					Description: "Deprecated. Use status instead. If both fields are sent, status takes precedence. Otherwise, false disables the key and true re-enables it.",
 				},
 				{
 					Name:        "constraints",

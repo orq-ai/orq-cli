@@ -81,7 +81,7 @@ func registeragentDeploymentsCommands(root *cobra.Command) {
 						{
 							Name:        "metadata",
 							FlagName:    "metadata",
-							Type:        "json",
+							Type:        "string-map",
 							Description: "",
 						},
 						{
@@ -171,7 +171,7 @@ func registeragentDeploymentsCommands(root *cobra.Command) {
 				{
 					Name:        "metadata",
 					FlagName:    "metadata",
-					Type:        "json",
+					Type:        "string-map",
 					Description: "",
 				},
 				{
@@ -565,7 +565,7 @@ func registeragentDeploymentsCommands(root *cobra.Command) {
 						{
 							Name:        "metadata",
 							FlagName:    "metadata",
-							Type:        "json",
+							Type:        "string-map",
 							Description: "",
 						},
 						{
@@ -649,7 +649,7 @@ func registeragentDeploymentsCommands(root *cobra.Command) {
 				{
 					Name:        "metadata",
 					FlagName:    "metadata",
-					Type:        "json",
+					Type:        "string-map",
 					Description: "",
 				},
 				{

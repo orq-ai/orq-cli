@@ -833,7 +833,7 @@ func registerresponsesCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "delete response-id",
 			Short:   "Delete response",
-			Long:    bartolocli.Markdown("Deletes a stored response by its ID.\n\n## Arguments\n\n- `response-id` — The ID of the response to retrieve"),
+			Long:    bartolocli.Markdown("Deletes a stored response by its ID.\n\n## Arguments\n\n- `response-id` — The ID of the stored response"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -878,7 +878,7 @@ func registerresponsesCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "get response-id",
 			Short:   "Retrieve response",
-			Long:    bartolocli.Markdown("Retrieves a previously created response by its ID.\n\n## Arguments\n\n- `response-id` — The ID of the response to retrieve"),
+			Long:    bartolocli.Markdown("Retrieves a previously created response by its ID.\n\n## Arguments\n\n- `response-id` — The ID of the stored response"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -922,7 +922,7 @@ func registerresponsesCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "list-input-items response-id",
 			Short:   "List response input items",
-			Long:    bartolocli.Markdown("Lists the input items stored for a response, paginated with `after`, `limit` and `order`. Returns the input stored for this response: the full chain for `previous_response_id`, only the new turn for `conversation`, and the compaction item for compacted history. Background responses without stored input return an empty list.\n\n## Arguments\n\n- `response-id` — The ID of the response to retrieve"),
+			Long:    bartolocli.Markdown("Lists the input items stored for a response, paginated with `after`, `limit` and `order`. Returns the input stored for this response: the full chain for `previous_response_id`, only the new turn for `conversation`, and the compaction item for compacted history. Background responses without stored input return an empty list.\n\n## Arguments\n\n- `response-id` — The ID of the stored response"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {

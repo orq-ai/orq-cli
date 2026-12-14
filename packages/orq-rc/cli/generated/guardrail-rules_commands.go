@@ -245,7 +245,7 @@ func registerguardrailRulesCommands(root *cobra.Command) {
 
 		cmd.Flags().Int64("limit", 0, "")
 		cmd.Flags().String("starting-after", "", "")
-		cmd.Flags().String("ending-before", "", "")
+		cmd.Flags().String("ending-before", "", "To fetch the previous page, pass the `_id` of the first rule on the current page. Mutually exclusive with `starting_after`.")
 		cmd.Flags().String("project-id", "", "")
 		cmd.Flags().String("search", "", "")
 		cmd.Flags().String("sort-by", "", "")
