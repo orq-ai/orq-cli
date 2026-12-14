@@ -181,10 +181,10 @@ func registertracesCommands(root *cobra.Command) {
 
 		var examples string
 
-		examples += "  " + parent.CommandPath() + " create trace-id span-id --example\n"
+		examples += "  " + parent.CommandPath() + " annotate trace-id span-id --example\n"
 
 		cmd := &cobra.Command{
-			Use:     "create trace-id span-id",
+			Use:     "annotate trace-id span-id",
 			Short:   "Annotate a span",
 			Long:    bartolocli.Markdown("Attach one or more annotations to a specific span. A standard annotation references a human review by key and supplies a value. A correction references an existing evaluator output by parent_annotation_id and supplies the corrected value, validated against that evaluator's output schema.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `annotations` (array, required)\n- `metadata` (object)\n\nRequired fields: `annotations`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `trace-id` — Unique identifier of the trace\n- `span-id` — Unique identifier of the span"),
 			Example: examples,
@@ -245,105 +245,6 @@ func registertracesCommands(root *cobra.Command) {
 					FlagName:    "metadata",
 					Type:        "json",
 					Description: "",
-				},
-			},
-		)
-
-		bartolocli.SetCustomFlags(cmd)
-
-		if cmd.Flags().HasFlags() {
-			params.BindPFlags(cmd.Flags())
-		}
-
-	}()
-
-	func() {
-		parent := tracesCmd
-
-		params := viper.New()
-
-		var examples string
-
-		examples += "  " + parent.CommandPath() + " delete trace-id span-id --example\n"
-
-		cmd := &cobra.Command{
-			Use:     "delete trace-id span-id",
-			Short:   "Remove an annotation from a span",
-			Long:    bartolocli.Markdown("Remove one or more annotations from a specific span by their evaluator keys, or remove corrections by the eval ids of their parent annotations.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `keys` (array)\n- `metadata` (object)\n- `parent_annotation_ids` (array)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `trace-id` — Unique identifier of the trace\n- `span-id` — Unique identifier of the span"),
-			Example: examples,
-			Args:    cobra.MinimumNArgs(2),
-			RunE: func(cmd *cobra.Command, args []string) error {
-
-				bartolocli.MarkPassedFlags(cmd, params)
-				if bartolocli.PrintBodyExample(params, "{\n  \"keys\": [\n    \"keys\"\n  ],\n  \"metadata\": {\n    \"identity_id\": \"identity_id\"\n  },\n  \"parent_annotation_ids\": [\n    \"parent_annotation_ids\"\n  ]\n}") {
-					return nil
-				}
-				body, err := bartolocli.GetBodyWithFlags(cmd, "application/json", args[2:], params,
-					[]bartolocli.BodyField{
-						{
-							Name:        "keys",
-							FlagName:    "keys",
-							Type:        "string-slice",
-							Description: "Unique keys of the reviews to remove",
-						},
-						{
-							Name:        "metadata",
-							FlagName:    "metadata",
-							Type:        "json",
-							Description: "",
-						},
-						{
-							Name:        "parent_annotation_ids",
-							FlagName:    "parent-annotation-ids",
-							Type:        "string-slice",
-							Description: "Eval ids whose corrections should be removed",
-						},
-					},
-				)
-				if err != nil {
-					return errors.Wrap(err, "unable to get body")
-				}
-				if err := bartolocli.ConfirmDestructive(cmd, args); err != nil {
-					return err
-				}
-
-				_, decoded, err := OpenapiDeleteAnnotation(args[0], args[1], params, body)
-				if err != nil {
-					return bartolocli.OperationError(err)
-				}
-
-				if err := bartolocli.Formatter.Format(decoded); err != nil {
-					return errors.Wrap(err, "formatting failed")
-				}
-
-				return nil
-
-			},
-		}
-		bartolocli.HelpSection(parent, cmd, "Observability")
-		parent.AddCommand(cmd)
-		bartolocli.AddForceFlag(cmd)
-		bartolocli.AddBodyFlags(cmd)
-		bartolocli.AddExampleFlag(cmd)
-		bartolocli.AddBodyFieldFlags(cmd,
-			[]bartolocli.BodyField{
-				{
-					Name:        "keys",
-					FlagName:    "keys",
-					Type:        "string-slice",
-					Description: "Unique keys of the reviews to remove",
-				},
-				{
-					Name:        "metadata",
-					FlagName:    "metadata",
-					Type:        "json",
-					Description: "",
-				},
-				{
-					Name:        "parent_annotation_ids",
-					FlagName:    "parent-annotation-ids",
-					Type:        "string-slice",
-					Description: "Eval ids whose corrections should be removed",
 				},
 			},
 		)
@@ -894,6 +795,105 @@ func registertracesCommands(root *cobra.Command) {
 					FlagName:    "to",
 					Type:        "datetime",
 					Description: "",
+				},
+			},
+		)
+
+		bartolocli.SetCustomFlags(cmd)
+
+		if cmd.Flags().HasFlags() {
+			params.BindPFlags(cmd.Flags())
+		}
+
+	}()
+
+	func() {
+		parent := tracesCmd
+
+		params := viper.New()
+
+		var examples string
+
+		examples += "  " + parent.CommandPath() + " remove-annotation trace-id span-id --example\n"
+
+		cmd := &cobra.Command{
+			Use:     "remove-annotation trace-id span-id",
+			Short:   "Remove an annotation from a span",
+			Long:    bartolocli.Markdown("Remove one or more annotations from a specific span by their evaluator keys, or remove corrections by the eval ids of their parent annotations.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `keys` (array)\n- `metadata` (object)\n- `parent_annotation_ids` (array)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `trace-id` — Unique identifier of the trace\n- `span-id` — Unique identifier of the span"),
+			Example: examples,
+			Args:    cobra.MinimumNArgs(2),
+			RunE: func(cmd *cobra.Command, args []string) error {
+
+				bartolocli.MarkPassedFlags(cmd, params)
+				if bartolocli.PrintBodyExample(params, "{\n  \"keys\": [\n    \"keys\"\n  ],\n  \"metadata\": {\n    \"identity_id\": \"identity_id\"\n  },\n  \"parent_annotation_ids\": [\n    \"parent_annotation_ids\"\n  ]\n}") {
+					return nil
+				}
+				body, err := bartolocli.GetBodyWithFlags(cmd, "application/json", args[2:], params,
+					[]bartolocli.BodyField{
+						{
+							Name:        "keys",
+							FlagName:    "keys",
+							Type:        "string-slice",
+							Description: "Unique keys of the reviews to remove",
+						},
+						{
+							Name:        "metadata",
+							FlagName:    "metadata",
+							Type:        "json",
+							Description: "",
+						},
+						{
+							Name:        "parent_annotation_ids",
+							FlagName:    "parent-annotation-ids",
+							Type:        "string-slice",
+							Description: "Eval ids whose corrections should be removed",
+						},
+					},
+				)
+				if err != nil {
+					return errors.Wrap(err, "unable to get body")
+				}
+				if err := bartolocli.ConfirmDestructive(cmd, args); err != nil {
+					return err
+				}
+
+				_, decoded, err := OpenapiDeleteAnnotation(args[0], args[1], params, body)
+				if err != nil {
+					return bartolocli.OperationError(err)
+				}
+
+				if err := bartolocli.Formatter.Format(decoded); err != nil {
+					return errors.Wrap(err, "formatting failed")
+				}
+
+				return nil
+
+			},
+		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
+		parent.AddCommand(cmd)
+		bartolocli.AddForceFlag(cmd)
+		bartolocli.AddBodyFlags(cmd)
+		bartolocli.AddExampleFlag(cmd)
+		bartolocli.AddBodyFieldFlags(cmd,
+			[]bartolocli.BodyField{
+				{
+					Name:        "keys",
+					FlagName:    "keys",
+					Type:        "string-slice",
+					Description: "Unique keys of the reviews to remove",
+				},
+				{
+					Name:        "metadata",
+					FlagName:    "metadata",
+					Type:        "json",
+					Description: "",
+				},
+				{
+					Name:        "parent_annotation_ids",
+					FlagName:    "parent-annotation-ids",
+					Type:        "string-slice",
+					Description: "Eval ids whose corrections should be removed",
 				},
 			},
 		)

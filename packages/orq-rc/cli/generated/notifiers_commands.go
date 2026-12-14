@@ -31,7 +31,7 @@ func registernotifiersCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "create",
 			Short:   "Create a notifier",
-			Long:    bartolocli.Markdown("Creates a notifier destination in a project. Choose `NOTIFIER_TYPE_EMAIL`, `NOTIFIER_TYPE_SLACK_WEBHOOK`, or `NOTIFIER_TYPE_WEBHOOK` and provide the matching destination fields.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `display_name` (string, required)\n- `emails` (array)\n- `headers` (object)\n- `incoming_webhook_url` (string)\n- `metadata` (object)\n- `project_id` (string)\n- `type` (string, required)\n- `webhook_url` (string)\n\nRequired fields: `display_name`, `type`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
+			Long:    bartolocli.Markdown("Creates a notifier destination for a project or the entire workspace. Choose `NOTIFIER_TYPE_EMAIL`, `NOTIFIER_TYPE_SLACK_WEBHOOK`, or `NOTIFIER_TYPE_WEBHOOK` and provide the matching destination fields.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `display_name` (string, required)\n- `emails` (array)\n- `headers` (object)\n- `incoming_webhook_url` (string)\n- `metadata` (object)\n- `project_id` (string)\n- `type` (string, required)\n- `webhook_url` (string)\n\nRequired fields: `display_name`, `type`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -46,25 +46,25 @@ func registernotifiersCommands(root *cobra.Command) {
 							Name:        "display_name",
 							FlagName:    "display-name",
 							Type:        "string",
-							Description: "Required. Human-readable notifier name.",
+							Description: "Required. A nonblank notifier name of up to 255 bytes.",
 						},
 						{
 							Name:        "emails",
 							FlagName:    "emails",
 							Type:        "string-slice",
-							Description: "Required when `type` is `NOTIFIER_TYPE_EMAIL`. Omit for other notifier types.",
+							Description: "Provide at least one valid email address for `NOTIFIER_TYPE_EMAIL`. Duplicate addresses are removed. Omit for other notifier types.",
 						},
 						{
 							Name:        "headers",
 							FlagName:    "headers",
 							Type:        "json",
-							Description: "Optional generic webhook headers. Each value may be a string or `{ \"secret\": true, \"value\": \"...\" }`.",
+							Description: "Optional generic webhook headers. Use nonblank names. Each value must be a string or an object with a boolean `secret` and a nonempty string `value`, such as `{ \"secret\": true, \"value\": \"...\" }`.",
 						},
 						{
 							Name:        "incoming_webhook_url",
 							FlagName:    "incoming-webhook-url",
 							Type:        "string",
-							Description: "Required when `type` is `NOTIFIER_TYPE_SLACK_WEBHOOK`. Omit for other notifier types.",
+							Description: "Provide an HTTPS URL with a host for `NOTIFIER_TYPE_SLACK_WEBHOOK`. Omit for other notifier types.",
 						},
 						{
 							Name:        "metadata",
@@ -93,7 +93,7 @@ func registernotifiersCommands(root *cobra.Command) {
 							Name:        "webhook_url",
 							FlagName:    "webhook-url",
 							Type:        "string",
-							Description: "Required when `type` is `NOTIFIER_TYPE_WEBHOOK`. Omit for other notifier types.",
+							Description: "Provide an HTTPS URL with a host for `NOTIFIER_TYPE_WEBHOOK`. Omit for other notifier types.",
 						},
 					},
 				)
@@ -124,25 +124,25 @@ func registernotifiersCommands(root *cobra.Command) {
 					Name:        "display_name",
 					FlagName:    "display-name",
 					Type:        "string",
-					Description: "Required. Human-readable notifier name.",
+					Description: "Required. A nonblank notifier name of up to 255 bytes.",
 				},
 				{
 					Name:        "emails",
 					FlagName:    "emails",
 					Type:        "string-slice",
-					Description: "Required when `type` is `NOTIFIER_TYPE_EMAIL`. Omit for other notifier types.",
+					Description: "Provide at least one valid email address for `NOTIFIER_TYPE_EMAIL`. Duplicate addresses are removed. Omit for other notifier types.",
 				},
 				{
 					Name:        "headers",
 					FlagName:    "headers",
 					Type:        "json",
-					Description: "Optional generic webhook headers. Each value may be a string or `{ \"secret\": true, \"value\": \"...\" }`.",
+					Description: "Optional generic webhook headers. Use nonblank names. Each value must be a string or an object with a boolean `secret` and a nonempty string `value`, such as `{ \"secret\": true, \"value\": \"...\" }`.",
 				},
 				{
 					Name:        "incoming_webhook_url",
 					FlagName:    "incoming-webhook-url",
 					Type:        "string",
-					Description: "Required when `type` is `NOTIFIER_TYPE_SLACK_WEBHOOK`. Omit for other notifier types.",
+					Description: "Provide an HTTPS URL with a host for `NOTIFIER_TYPE_SLACK_WEBHOOK`. Omit for other notifier types.",
 				},
 				{
 					Name:        "metadata",
@@ -171,7 +171,7 @@ func registernotifiersCommands(root *cobra.Command) {
 					Name:        "webhook_url",
 					FlagName:    "webhook-url",
 					Type:        "string",
-					Description: "Required when `type` is `NOTIFIER_TYPE_WEBHOOK`. Omit for other notifier types.",
+					Description: "Provide an HTTPS URL with a host for `NOTIFIER_TYPE_WEBHOOK`. Omit for other notifier types.",
 				},
 			},
 		)

@@ -72,13 +72,13 @@ func registerworkspaceSettingsCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "update",
 			Short:   "Update workspace settings",
-			Long:    bartolocli.Markdown("Partially updates workspace settings. Every field is optional; an omitted field is left unchanged. Provide `display_name` to rename the workspace, `enforce_enabled_models` to toggle model enforcement, or `pii_redaction` to update the workspace-default PII redaction plugin: `enabled` is always applied, and `config` replaces the stored config only when present.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `display_name` (string)\n- `enforce_enabled_models` (boolean)\n- `pii_redaction` (allOf)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
+			Long:    bartolocli.Markdown("Partially updates workspace settings. Every field is optional; an omitted field is left unchanged. Provide `display_name` to rename the workspace, `enforce_enabled_models` to toggle model enforcement, or `pii_redaction` to update the workspace-default PII redaction plugin: `enabled` is always applied, and `config` replaces the stored config only when present.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `display_name` (string)\n- `enforce_enabled_models` (boolean)\n- `pii_redaction` (allOf)\n- `store_coding_subscription_account_label` (boolean)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
 
 				bartolocli.MarkPassedFlags(cmd, params)
-				if bartolocli.PrintBodyExample(params, "{\n  \"display_name\": \"display_name\",\n  \"enforce_enabled_models\": false,\n  \"pii_redaction\": {\n    \"enabled\": false\n  }\n}") {
+				if bartolocli.PrintBodyExample(params, "{\n  \"display_name\": \"display_name\",\n  \"enforce_enabled_models\": false,\n  \"pii_redaction\": {\n    \"enabled\": false\n  },\n  \"store_coding_subscription_account_label\": false\n}") {
 					return nil
 				}
 				body, err := bartolocli.GetBodyWithFlags(cmd, "application/json", args[0:], params,
@@ -100,6 +100,12 @@ func registerworkspaceSettingsCommands(root *cobra.Command) {
 							FlagName:    "pii-redaction",
 							Type:        "json",
 							Description: "Workspace-default PII redaction update. Omit to leave it unchanged. When\n present, `enabled` is always applied; `config` omitted keeps the stored\n config, `config` present replaces it wholesale, and `config: {}` clears it.",
+						},
+						{
+							Name:        "store_coding_subscription_account_label",
+							FlagName:    "store-coding-subscription-account-label",
+							Type:        "bool",
+							Description: "New value for storing the provider organization name on coding\n subscriptions. Omit to keep the current value.",
 						},
 					},
 				)
@@ -143,6 +149,12 @@ func registerworkspaceSettingsCommands(root *cobra.Command) {
 					FlagName:    "pii-redaction",
 					Type:        "json",
 					Description: "Workspace-default PII redaction update. Omit to leave it unchanged. When\n present, `enabled` is always applied; `config` omitted keeps the stored\n config, `config` present replaces it wholesale, and `config: {}` clears it.",
+				},
+				{
+					Name:        "store_coding_subscription_account_label",
+					FlagName:    "store-coding-subscription-account-label",
+					Type:        "bool",
+					Description: "New value for storing the provider organization name on coding\n subscriptions. Omit to keep the current value.",
 				},
 			},
 		)

@@ -206,7 +206,7 @@ func registerlogsCommands(root *cobra.Command) {
 							Name:        "filter_operator",
 							FlagName:    "filter-operator",
 							Type:        "string",
-							Description: "",
+							Description: "Combine filters with `and` or `or`. Defaults to `and`.",
 						},
 						{
 							Name:        "filters",
@@ -224,13 +224,13 @@ func registerlogsCommands(root *cobra.Command) {
 							Name:        "oql",
 							FlagName:    "oql",
 							Type:        "string",
-							Description: "Optional OQL pipeline. It cannot be combined with query or filters.",
+							Description: "Optional [OQL](https://docs.orq.ai/ai-studio/observability/oql) pipeline of up to 4096 characters. Cannot be combined with `query` or `filters`.",
 						},
 						{
 							Name:        "query",
 							FlagName:    "query",
 							Type:        "string",
-							Description: "",
+							Description: "Case-insensitive text search in the log body. Maximum 512 characters.",
 						},
 						{
 							Name:        "to",
@@ -279,7 +279,7 @@ func registerlogsCommands(root *cobra.Command) {
 					Name:        "filter_operator",
 					FlagName:    "filter-operator",
 					Type:        "string",
-					Description: "",
+					Description: "Combine filters with `and` or `or`. Defaults to `and`.",
 				},
 				{
 					Name:        "filters",
@@ -297,13 +297,13 @@ func registerlogsCommands(root *cobra.Command) {
 					Name:        "oql",
 					FlagName:    "oql",
 					Type:        "string",
-					Description: "Optional OQL pipeline. It cannot be combined with query or filters.",
+					Description: "Optional [OQL](https://docs.orq.ai/ai-studio/observability/oql) pipeline of up to 4096 characters. Cannot be combined with `query` or `filters`.",
 				},
 				{
 					Name:        "query",
 					FlagName:    "query",
 					Type:        "string",
-					Description: "",
+					Description: "Case-insensitive text search in the log body. Maximum 512 characters.",
 				},
 				{
 					Name:        "to",
@@ -349,7 +349,7 @@ func registerlogsCommands(root *cobra.Command) {
 							Name:        "filter_operator",
 							FlagName:    "filter-operator",
 							Type:        "string",
-							Description: "",
+							Description: "Combine filters with `and` or `or`. Defaults to `and`.",
 						},
 						{
 							Name:        "filters",
@@ -373,7 +373,7 @@ func registerlogsCommands(root *cobra.Command) {
 							Name:        "query",
 							FlagName:    "query",
 							Type:        "string",
-							Description: "",
+							Description: "Case-insensitive text search in the log body. Maximum 512 characters.",
 						},
 						{
 							Name:        "to",
@@ -410,7 +410,7 @@ func registerlogsCommands(root *cobra.Command) {
 					Name:        "filter_operator",
 					FlagName:    "filter-operator",
 					Type:        "string",
-					Description: "",
+					Description: "Combine filters with `and` or `or`. Defaults to `and`.",
 				},
 				{
 					Name:        "filters",
@@ -434,7 +434,7 @@ func registerlogsCommands(root *cobra.Command) {
 					Name:        "query",
 					FlagName:    "query",
 					Type:        "string",
-					Description: "",
+					Description: "Case-insensitive text search in the log body. Maximum 512 characters.",
 				},
 				{
 					Name:        "to",
@@ -526,7 +526,7 @@ func registerlogsCommands(root *cobra.Command) {
 							Name:        "filter_operator",
 							FlagName:    "filter-operator",
 							Type:        "string",
-							Description: "",
+							Description: "Combine filters with `and` or `or`. Defaults to `and`.",
 						},
 						{
 							Name:        "filters",
@@ -544,13 +544,13 @@ func registerlogsCommands(root *cobra.Command) {
 							Name:        "key_limit",
 							FlagName:    "key-limit",
 							Type:        "int64",
-							Description: "",
+							Description: "Maximum keys per attribute family. Defaults to 50. Accepts 1 to 1000.",
 						},
 						{
 							Name:        "query",
 							FlagName:    "query",
 							Type:        "string",
-							Description: "",
+							Description: "Case-insensitive text search in the log body. Maximum 512 characters.",
 						},
 						{
 							Name:        "to",
@@ -562,7 +562,7 @@ func registerlogsCommands(root *cobra.Command) {
 							Name:        "value_limit",
 							FlagName:    "value-limit",
 							Type:        "int64",
-							Description: "",
+							Description: "Maximum top values per key. Defaults to 10. Accepts 1 to 20.",
 						},
 					},
 				)
@@ -593,7 +593,7 @@ func registerlogsCommands(root *cobra.Command) {
 					Name:        "filter_operator",
 					FlagName:    "filter-operator",
 					Type:        "string",
-					Description: "",
+					Description: "Combine filters with `and` or `or`. Defaults to `and`.",
 				},
 				{
 					Name:        "filters",
@@ -611,13 +611,13 @@ func registerlogsCommands(root *cobra.Command) {
 					Name:        "key_limit",
 					FlagName:    "key-limit",
 					Type:        "int64",
-					Description: "",
+					Description: "Maximum keys per attribute family. Defaults to 50. Accepts 1 to 1000.",
 				},
 				{
 					Name:        "query",
 					FlagName:    "query",
 					Type:        "string",
-					Description: "",
+					Description: "Case-insensitive text search in the log body. Maximum 512 characters.",
 				},
 				{
 					Name:        "to",
@@ -629,7 +629,7 @@ func registerlogsCommands(root *cobra.Command) {
 					Name:        "value_limit",
 					FlagName:    "value-limit",
 					Type:        "int64",
-					Description: "",
+					Description: "Maximum top values per key. Defaults to 10. Accepts 1 to 20.",
 				},
 			},
 		)
@@ -766,7 +766,7 @@ func registerlogsCommands(root *cobra.Command) {
 							Name:        "oql",
 							FlagName:    "oql",
 							Type:        "string",
-							Description: "OQL query string, e.g.\n `fetch logs | filter severity_number > 10 | filter body contains \"error\"`.",
+							Description: "[OQL](https://docs.orq.ai/ai-studio/observability/oql) pipeline of up to 4096 characters, such as `fetch logs | filter severity_number > 10 | filter body contains \"error\"`.",
 						},
 						{
 							Name:        "page_token",
@@ -821,7 +821,7 @@ func registerlogsCommands(root *cobra.Command) {
 					Name:        "oql",
 					FlagName:    "oql",
 					Type:        "string",
-					Description: "OQL query string, e.g.\n `fetch logs | filter severity_number > 10 | filter body contains \"error\"`.",
+					Description: "[OQL](https://docs.orq.ai/ai-studio/observability/oql) pipeline of up to 4096 characters, such as `fetch logs | filter severity_number > 10 | filter body contains \"error\"`.",
 				},
 				{
 					Name:        "page_token",
@@ -873,7 +873,7 @@ func registerlogsCommands(root *cobra.Command) {
 							Name:        "filter_operator",
 							FlagName:    "filter-operator",
 							Type:        "string",
-							Description: "How to combine multiple filters: \"and\" (default) or \"or\", mirroring\n the traces filter_operator.",
+							Description: "Combine filters with `and` or `or`. Defaults to `and`.",
 						},
 						{
 							Name:        "filters",
@@ -903,7 +903,7 @@ func registerlogsCommands(root *cobra.Command) {
 							Name:        "query",
 							FlagName:    "query",
 							Type:        "string",
-							Description: "Free-text query matched against the body field (case-insensitive).",
+							Description: "Case-insensitive text search in the log body. Maximum 512 characters.",
 						},
 						{
 							Name:        "sort",
@@ -946,7 +946,7 @@ func registerlogsCommands(root *cobra.Command) {
 					Name:        "filter_operator",
 					FlagName:    "filter-operator",
 					Type:        "string",
-					Description: "How to combine multiple filters: \"and\" (default) or \"or\", mirroring\n the traces filter_operator.",
+					Description: "Combine filters with `and` or `or`. Defaults to `and`.",
 				},
 				{
 					Name:        "filters",
@@ -976,7 +976,7 @@ func registerlogsCommands(root *cobra.Command) {
 					Name:        "query",
 					FlagName:    "query",
 					Type:        "string",
-					Description: "Free-text query matched against the body field (case-insensitive).",
+					Description: "Case-insensitive text search in the log body. Maximum 512 characters.",
 				},
 				{
 					Name:        "sort",

@@ -13631,7 +13631,7 @@ func OpenapiTracesAggregate(params *viper.Viper, body string) (*gentleman.Respon
 
 // OpenapiCreateAnnotation Annotate a span
 func OpenapiCreateAnnotation(paramTraceId string, paramSpanId string, params *viper.Viper, body string) (*gentleman.Response, interface{}, error) {
-	handlerPath := "traces create trace-id span-id"
+	handlerPath := "traces annotate trace-id span-id"
 	server := bartolocli.ResolveServer()
 
 	url := server + "/v2/traces/{trace_id}/spans/{span_id}/annotation"
@@ -13646,53 +13646,6 @@ func OpenapiCreateAnnotation(paramTraceId string, paramSpanId string, params *vi
 	url = strings.Replace(url, "{span_id}", neturl.PathEscape(paramSpanId), 1)
 
 	req := bartolocli.Client.Post().URL(url)
-
-	if body != "" {
-		req = req.AddHeader("Content-Type", "application/json").BodyString(body)
-	}
-
-	bartolocli.HandleBefore(handlerPath, params, req)
-
-	resp, err := req.Do()
-	if err != nil {
-		return nil, nil, errors.Wrap(err, "request failed")
-	}
-
-	var decoded interface{}
-
-	if resp.StatusCode < 400 {
-		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
-			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
-		}
-	} else {
-		return nil, nil, bartolocli.ResponseError(resp)
-	}
-
-	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
-	if after != nil {
-		decoded = after
-	}
-
-	return resp, decoded, nil
-}
-
-// OpenapiDeleteAnnotation Remove an annotation from a span
-func OpenapiDeleteAnnotation(paramTraceId string, paramSpanId string, params *viper.Viper, body string) (*gentleman.Response, interface{}, error) {
-	handlerPath := "traces delete trace-id span-id"
-	server := bartolocli.ResolveServer()
-
-	url := server + "/v2/traces/{trace_id}/spans/{span_id}/annotation"
-	if paramTraceId == "" {
-		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter trace_id cannot be empty"))
-	}
-	if paramSpanId == "" {
-		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter span_id cannot be empty"))
-	}
-
-	url = strings.Replace(url, "{trace_id}", neturl.PathEscape(paramTraceId), 1)
-	url = strings.Replace(url, "{span_id}", neturl.PathEscape(paramSpanId), 1)
-
-	req := bartolocli.Client.Delete().URL(url)
 
 	if body != "" {
 		req = req.AddHeader("Content-Type", "application/json").BodyString(body)
@@ -14217,6 +14170,53 @@ func OpenapiTracesQueryOql(params *viper.Viper, body string) (*gentleman.Respons
 			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
 		}
 		decoded = replaced
+	}
+
+	return resp, decoded, nil
+}
+
+// OpenapiDeleteAnnotation Remove an annotation from a span
+func OpenapiDeleteAnnotation(paramTraceId string, paramSpanId string, params *viper.Viper, body string) (*gentleman.Response, interface{}, error) {
+	handlerPath := "traces remove-annotation trace-id span-id"
+	server := bartolocli.ResolveServer()
+
+	url := server + "/v2/traces/{trace_id}/spans/{span_id}/annotation"
+	if paramTraceId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter trace_id cannot be empty"))
+	}
+	if paramSpanId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter span_id cannot be empty"))
+	}
+
+	url = strings.Replace(url, "{trace_id}", neturl.PathEscape(paramTraceId), 1)
+	url = strings.Replace(url, "{span_id}", neturl.PathEscape(paramSpanId), 1)
+
+	req := bartolocli.Client.Delete().URL(url)
+
+	if body != "" {
+		req = req.AddHeader("Content-Type", "application/json").BodyString(body)
+	}
+
+	bartolocli.HandleBefore(handlerPath, params, req)
+
+	resp, err := req.Do()
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "request failed")
+	}
+
+	var decoded interface{}
+
+	if resp.StatusCode < 400 {
+		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
+		}
+	} else {
+		return nil, nil, bartolocli.ResponseError(resp)
+	}
+
+	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
+	if after != nil {
+		decoded = after
 	}
 
 	return resp, decoded, nil
