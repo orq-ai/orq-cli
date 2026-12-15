@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	survey "github.com/AlecAivazis/survey/v2"
@@ -13,30 +14,43 @@ import (
 	"orq/cli/custom/auth"
 )
 
-func offerClaudeHistory() string {
+func offerClaudeHistory() (string, bool) {
 	dir := viper.GetString("config-directory")
 	if dir == "" || !StdoutIsTerminal() {
-		return ""
+		return "", false
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return ""
+		return "", false
 	}
-	if _, err := os.Stat(filepath.Join(home, ".orq-claude-history")); err == nil {
-		return ""
+	desktop := false
+	if runtime.GOOS == "darwin" {
+		cfg, err := readJSONConfig(filepath.Join(claudeDesktopRoot(home), "claude_desktop_config.json"))
+		desktop = err == nil && cfg["deploymentMode"] == "3p"
+	}
+	if _, err := os.Stat(filepath.Join(home, ".orq-claude-history")); !desktop && err == nil {
+		return "", false
 	}
 	marker := filepath.Join(dir, "claude-history.offered")
-	if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
-		return ""
+	if desktop {
+		marker = filepath.Join(dir, "claude-desktop-history.offered")
 	}
-	fmt.Fprintln(os.Stderr, "Import your own claude.ai chats into Claude Code locally. Resuming a chat can send its history to the gateway and workspace traces.")
-	fmt.Fprintln(os.Stderr, "To import later, run orq launch claude --import-history <export.zip>.")
+	if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
+		return "", false
+	}
+	if desktop {
+		fmt.Fprintln(os.Stderr, "Restore your own claude.ai chats to Claude Desktop on this Mac. Quit Desktop first. This enables local import if unset. Resuming sends chat history to the Desktop gateway.")
+		fmt.Fprintln(os.Stderr, "To import later, run orq launch claude --import-desktop-history <export.zip> --enable-desktop-import.")
+	} else {
+		fmt.Fprintln(os.Stderr, "Import your own claude.ai chats into Claude Code locally. Resuming a chat can send its history to the gateway and workspace traces.")
+		fmt.Fprintln(os.Stderr, "To import later, run orq launch claude --import-history <export.zip>.")
+	}
 	var path string
 	if err := survey.AskOne(&survey.Input{Message: "Export ZIP path (Enter to skip)"}, &path, promptStdio()); err != nil {
-		return ""
+		return "", false
 	}
 	if err := auth.WriteSecretFile(marker, nil); err != nil {
 		Warn("could not save the import prompt preference")
 	}
-	return strings.TrimSpace(path)
+	return strings.TrimSpace(path), desktop
 }

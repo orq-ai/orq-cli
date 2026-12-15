@@ -15,7 +15,12 @@ import (
 )
 
 type historySummary struct {
-	Counts *struct {
+	SessionIDs []string
+	JSONLPaths []string
+	Titles     []string
+	CreatedAts []int64
+	UpdatedAts []int64
+	Counts     *struct {
 		Conversations   int
 		Projects        int
 		Skipped         int
@@ -24,7 +29,22 @@ type historySummary struct {
 	}
 }
 
-func importClaudeHistory(binary string, paths []string, dryRun bool, out io.Writer) error {
+func (h Hooks) importHistory(binary string, flags GatewayFlags) error {
+	var store *DesktopStore
+	if flags.DesktopHistory {
+		if h.DesktopTarget == nil {
+			return errors.New("Claude Desktop import unavailable")
+		}
+		var err error
+		store, err = h.DesktopTarget(flags.DryRun, flags.EnableDesktopImport)
+		if err != nil {
+			return err
+		}
+	}
+	return importClaudeHistory(binary, flags.HistoryZips, flags.DryRun, os.Stderr, store)
+}
+
+func importClaudeHistory(binary string, paths []string, dryRun bool, out io.Writer, store *DesktopStore) error {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return err
@@ -47,7 +67,12 @@ func importClaudeHistory(binary string, paths []string, dryRun bool, out io.Writ
 		return errors.New("this Claude Code installation lacks import-conversations. Install or update Claude Code and retry")
 	}
 	work, config := scratch, scratch
-	if !dryRun {
+	if store != nil {
+		work = filepath.Join(scratch, "work")
+		if err := os.Mkdir(work, 0700); err != nil {
+			return err
+		}
+	} else if !dryRun {
 		work = filepath.Join(home, ".orq-claude-history")
 		settings, err := ClaudeSettingsPath(os.Getenv)
 		if err != nil {
@@ -64,6 +89,7 @@ func importClaudeHistory(binary string, paths []string, dryRun bool, out io.Writ
 			return errors.New("expected a local directory at ~/.orq-claude-history")
 		}
 	}
+	var converted []historySummary
 	for i, path := range archives {
 		args := []string{path, "--cwd", work}
 		if dryRun {
@@ -80,6 +106,10 @@ func importClaudeHistory(binary string, paths []string, dryRun bool, out io.Writ
 			return errors.New("Claude Code returned an unrecognized import summary. Check the archive before retrying")
 		}
 		c := summary.Counts
+		if store != nil {
+			converted = append(converted, summary)
+			continue
+		}
 		label := "Imported"
 		if dryRun {
 			label = "Preview"
@@ -89,6 +119,9 @@ func importClaudeHistory(binary string, paths []string, dryRun bool, out io.Writ
 		if c.FileEditsFailed > 0 {
 			return fmt.Errorf("Claude Code reported %d failed file edits in ZIP %d", c.FileEditsFailed, i+1)
 		}
+	}
+	if store != nil {
+		return store.restore(scratch, converted, dryRun, out)
 	}
 	if !dryRun {
 		fmt.Fprintln(out, "Review project files in ~/.orq-claude-history. To choose an imported conversation, run")

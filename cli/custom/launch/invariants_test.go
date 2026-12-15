@@ -238,8 +238,10 @@ func assertCompletionFlagsParse(t *testing.T, def *AgentDef) {
 	for _, flag := range CompletionFlags(def, "-") {
 		argv := []string{flag}
 		switch flag {
-		case "--model", "--models", "--base-url", "-p", "--prompt", "--thread-id", "--import-history":
+		case "--model", "--models", "--base-url", "-p", "--prompt", "--thread-id", "--import-history", "--import-desktop-history":
 			argv = append(argv, "value")
+		case "--enable-desktop-import":
+			argv = append(argv, "--import-desktop-history", "value")
 		case "--mcp-auth":
 			argv = append(argv, "env")
 		case "--capture":

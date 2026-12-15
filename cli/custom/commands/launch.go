@@ -74,6 +74,7 @@ Session tokens expire after an hour; run 'orq setup' to mint a durable key.`,
 					SkillsUpdate:       func() (string, bool) { return skillsUpdateHint(cmd) },
 					Interactive:        hasInteractiveTTY,
 					OfferClaudeHistory: offerClaudeHistory,
+					DesktopTarget:      claudeDesktopTarget,
 				}
 				code, err := launch.Run(&def, args, hooks)
 				if err != nil && code == 0 {

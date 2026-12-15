@@ -532,9 +532,26 @@ orq's skills are linked into the agent's skills directory under the directory yo
 
 With default routing and capture the plugin records the session's events and the AI Router records each model call, and the router's calls attach to the events. `--capture off` leaves the router's record only.
 
-### Import claude.ai history into Claude Code
+### Restore claude.ai chats in Claude Desktop
 
-On the first interactive `orq launch claude` without arguments, enter the path to your own claude.ai export ZIP or press Enter to skip. You can also import from the terminal at any time without signing in to orq.
+On a Mac with a local Claude Desktop gateway profile, the first interactive `orq launch claude` without arguments offers to restore chats. Quit Claude Desktop and enter the path to your own export ZIP, or press Enter to skip. The prompt explains that entering a path also enables local import if unset.
+
+You can also run the import separately from Claude Code. [Request your data export](https://claude.com/docs/third-party/claude-desktop/import#step-1-claudeai-chats-and-projects) in claude.ai under Settings → Privacy → Export data. Team and Enterprise owners must allow member exports. Open Claude Desktop once in gateway mode to initialize the local profile, then quit it.
+
+```sh
+orq launch claude --import-desktop-history ~/Downloads/export.zip --dry-run
+orq launch claude --import-desktop-history ~/Downloads/export.zip --enable-desktop-import
+```
+
+Preview checks the target gateway and counts new and duplicate chats. For split exports repeat `--import-desktop-history` for each ZIP. The optional `--enable-desktop-import` sets `claudeAiImport.enabled` only when absent in an unmanaged gateway profile that uses a credential helper. The CLI backs up that profile before editing. It refuses managed profiles, disabled imports, and organization allowlists that require sign-in.
+
+Reopen Claude Desktop in gateway mode. Each restored chat has its own local transcript, original title and timestamps. Desktop asks you to trust an imported chat before continuing. Resuming can send earlier messages to the configured gateway. Existing sessions are skipped, including those continued after an earlier import.
+
+This experimental path uses the local chat format verified with Claude Desktop 19.9903.1 on macOS and the internal `import-conversations` converter in Claude Code 2.1.330. Future versions may change either format. Keep your original ZIP. It restores conversations only. It leaves project organization, instructions, attachments, connectors, Desktop's import history, and cloud data unchanged.
+
+### Import into Claude Code instead
+
+For terminal sessions, use the separate Claude Code destination. The first plain interactive launch offers this destination when Desktop gateway mode is absent.
 
 ```sh
 orq launch claude --import-history ~/Downloads/export.zip --dry-run
@@ -542,11 +559,7 @@ orq launch claude --import-history ~/Downloads/export.zip
 cd ~/.orq-claude-history && orq launch claude --capture off -- --resume
 ```
 
-[Request an export](https://claude.com/docs/third-party/claude-desktop/import#step-1-claudeai-chats-and-projects) in claude.ai under Settings → Privacy → Export data. Team and Enterprise owners must allow member exports. For a split export, repeat `--import-history` for each ZIP in the same command.
-
-The CLI runs Claude Code's local `import-conversations` converter, an internal command verified on 2.1.330. It checks for support before importing. Preview uses temporary storage. A real import writes resumable transcripts to Claude Code's session store (respecting `CLAUDE_CONFIG_DIR`) and project files under `~/.orq-claude-history`. Keep the ZIP as a backup. This is a one-time copy into Claude Code. It leaves the Desktop sidebar and cloud history unchanged.
-
-Import only your own trusted exports. Review project instructions before using them. Resuming can send past messages to the configured provider. `--capture off` disables the launcher's session capture. The gateway still records model calls.
+This writes resumable transcripts to Claude Code's session store (respecting `CLAUDE_CONFIG_DIR`) and project files under `~/.orq-claude-history`. Review project instructions before using them. The gateway still records model calls with session capture off.
 
 ### Shared flags
 

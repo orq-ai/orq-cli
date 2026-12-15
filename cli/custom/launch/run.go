@@ -28,7 +28,8 @@ type Hooks struct {
 	SkillsUpdate func() (hint string, known bool)
 	// Interactive reports whether a human can answer a prompt.
 	Interactive        func() bool
-	OfferClaudeHistory func() string
+	OfferClaudeHistory func() (string, bool)
+	DesktopTarget      func(dryRun, enable bool) (*DesktopStore, error)
 }
 
 // Run resolves and launches an agent, returning the child exit code.
@@ -48,7 +49,7 @@ func Run(def *AgentDef, argv []string, hooks Hooks) (int, error) {
 	}
 
 	if len(flags.HistoryZips) > 0 {
-		if err := importClaudeHistory(def.Binary, flags.HistoryZips, flags.DryRun, os.Stderr); err != nil {
+		if err := hooks.importHistory(def.Binary, flags); err != nil {
 			return 1, err
 		}
 		return 0, nil
@@ -109,8 +110,8 @@ func Run(def *AgentDef, argv []string, hooks Hooks) (int, error) {
 	}
 
 	if def.Name == "claude" && len(argv) == 0 && hooks.OfferClaudeHistory != nil && canPrompt(os.Getenv, hooks) {
-		if zip := hooks.OfferClaudeHistory(); zip != "" {
-			if err := importClaudeHistory(def.Binary, []string{zip}, false, os.Stderr); err != nil {
+		if zip, desktop := hooks.OfferClaudeHistory(); zip != "" {
+			if err := hooks.importHistory(def.Binary, GatewayFlags{HistoryZips: []string{zip}, DesktopHistory: desktop, EnableDesktopImport: desktop}); err != nil {
 				fmt.Fprintf(os.Stderr, "Warning: %v\n", err)
 			}
 		}
@@ -178,6 +179,13 @@ Flags:
                         off: no plugin and no Claude Code telemetry; gateway
                         routing is unaffected. To capture the sessions you start
                         yourself, outside orq launch, run 'orq connect capture'
+  --import-desktop-history <zip>
+                        Restore chats to a local Claude Desktop gateway profile
+                        on macOS and exit. Quit Desktop first. Repeat for split
+                        ZIPs or use --dry-run to preview
+  --enable-desktop-import
+                        Enable import if unset in a local helper-based profile.
+                        Cannot override an existing policy
   --import-history <zip> Import your claude.ai export into Claude Code and exit.
                         Repeat for multiple parts. Use --dry-run to preview
   --gateway             Send model traffic through the orq.ai AI Router (default).

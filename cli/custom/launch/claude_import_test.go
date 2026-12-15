@@ -80,7 +80,7 @@ echo '{"titles":["private"],"counts":{"conversations":2,"projects":1,"skipped":3
 `)
 	for _, dry := range []bool{true, false} {
 		var out bytes.Buffer
-		if err := importClaudeHistory(binary, []string{"~/my export.zip"}, dry, &out); err != nil {
+		if err := importClaudeHistory(binary, []string{"~/my export.zip"}, dry, &out, nil); err != nil {
 			t.Fatal(err)
 		}
 		if strings.Contains(out.String(), "private") || !strings.Contains(out.String(), "Conversations 2") || !strings.Contains(out.String(), "Skipped 3") {
@@ -92,7 +92,7 @@ echo '{"titles":["private"],"counts":{"conversations":2,"projects":1,"skipped":3
 	}
 	for _, body := range []string{"echo unsupported", "echo 'import-conversations --cwd --dry-run'", "echo 'import-conversations --cwd --dry-run'\nexit 1"} {
 		write(binary, "#!/bin/sh\n"+body+"\n")
-		if err := importClaudeHistory(binary, []string{"~/my export.zip"}, true, &bytes.Buffer{}); err == nil {
+		if err := importClaudeHistory(binary, []string{"~/my export.zip"}, true, &bytes.Buffer{}, nil); err == nil {
 			t.Fatal("expected importer failure")
 		}
 	}
