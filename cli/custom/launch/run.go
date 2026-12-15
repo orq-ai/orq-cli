@@ -182,10 +182,17 @@ Flags:
                         yourself, outside orq launch, run 'orq connect capture'
   --import-desktop-history <zip|auto>
                         Restore chats to a local Claude Desktop gateway profile
-                        on macOS and exit. Quit Desktop first. Repeat for split
-                        ZIPs or use --dry-run to preview a local ZIP. For auto,
-                        set ORQ_CLAUDE_EXPORT_CLIENT_ID to an approved client
-                        and authorize one export using the printed link
+                        on macOS and exit. Request a ZIP from claude.ai under
+                        Settings > Privacy > Export data. Download it from the
+                        email and quit Desktop. Repeat the flag for split ZIPs.
+                        Use --dry-run to preview a local ZIP.
+                        To use Desktop's wizard, go to Settings > Import & export.
+                        Click Import, then Sign in to claude.ai. Click Authorize
+                        in your browser. Back in Desktop, click Fetch export,
+                        review and click Import. Skip the CLI restore.
+                        Experimental auto requires a separately approved
+                        ORQ_CLAUDE_EXPORT_CLIENT_ID. Keep the terminal open
+                        and approve the printed link on this Mac.
   --enable-desktop-import
                         Enable import if unset in a local helper-based profile.
                         Cannot override an existing policy

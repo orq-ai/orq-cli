@@ -40,6 +40,7 @@ func offerClaudeHistory() (string, bool) {
 	}
 	if desktop {
 		fmt.Fprintln(os.Stderr, "Restore your own claude.ai chats to Claude Desktop on this Mac. Quit Desktop first. This enables local import if unset. Resuming sends chat history to the Desktop gateway.")
+		fmt.Fprintln(os.Stderr, "Already imported in Desktop? Press Enter to skip. To get a ZIP, choose Settings > Privacy > Export data on claude.ai and download it from the email.")
 		fmt.Fprintln(os.Stderr, "To import later, run orq launch claude --import-desktop-history <export.zip> --enable-desktop-import.")
 	} else {
 		fmt.Fprintln(os.Stderr, "Import your own claude.ai chats into Claude Code locally. Resuming a chat can send its history to the gateway and workspace traces.")

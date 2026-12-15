@@ -84,7 +84,7 @@ func authorizeExport(ctx context.Context, out io.Writer, clientID string) ([]byt
 			server.Close()
 		}
 	}()
-	fmt.Fprintf(out, "Approve a one-time export of your own chats for this gateway profile. Open this link on this Mac:\nhttps://claude.ai/oauth/authorize?%s\n", query.Encode())
+	fmt.Fprintf(out, "Keep this terminal open. Open the link on this Mac, verify the app and account, then click Authorize for one export. Return here to follow the import.\nhttps://claude.ai/oauth/authorize?%s\n", query.Encode())
 	select {
 	case <-ctx.Done():
 		return nil, ctx.Err()
