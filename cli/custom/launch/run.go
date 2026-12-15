@@ -28,6 +28,7 @@ type Hooks struct {
 	SkillsUpdate func() (hint string, known bool)
 	// Interactive reports whether a human can answer a prompt.
 	Interactive        func() bool
+	ImportContext      context.Context
 	OfferClaudeHistory func() (string, bool)
 	DesktopTarget      func(dryRun, enable bool) (*DesktopStore, error)
 }
@@ -179,10 +180,12 @@ Flags:
                         off: no plugin and no Claude Code telemetry; gateway
                         routing is unaffected. To capture the sessions you start
                         yourself, outside orq launch, run 'orq connect capture'
-  --import-desktop-history <zip>
+  --import-desktop-history <zip|auto>
                         Restore chats to a local Claude Desktop gateway profile
                         on macOS and exit. Quit Desktop first. Repeat for split
-                        ZIPs or use --dry-run to preview
+                        ZIPs or use --dry-run to preview a local ZIP. For auto,
+                        set ORQ_CLAUDE_EXPORT_CLIENT_ID to an approved client
+                        and authorize one export using the printed link
   --enable-desktop-import
                         Enable import if unset in a local helper-based profile.
                         Cannot override an existing policy

@@ -41,26 +41,38 @@ func (h Hooks) importHistory(binary string, flags GatewayFlags) error {
 			return err
 		}
 	}
-	return importClaudeHistory(binary, flags.HistoryZips, flags.DryRun, os.Stderr, store)
+	ctx := h.ImportContext
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return importClaudeHistory(ctx, binary, flags.HistoryZips, flags.DryRun, os.Stderr, store)
 }
 
-func importClaudeHistory(binary string, paths []string, dryRun bool, out io.Writer, store *DesktopStore) error {
+func importClaudeHistory(parent context.Context, binary string, paths []string, dryRun bool, out io.Writer, store *DesktopStore) error {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return err
 	}
-	archives, err := historyArchives(home, paths)
-	if err != nil {
-		return err
+	auto := store != nil && len(paths) == 1 && paths[0] == "auto"
+	clientID := os.Getenv("ORQ_CLAUDE_EXPORT_CLIENT_ID")
+	if auto && clientID == "" {
+		return errors.New("auto requires ORQ_CLAUDE_EXPORT_CLIENT_ID approved for user:data_export. You can also import a local ZIP")
+	}
+	archives := paths
+	if !auto {
+		archives, err = historyArchives(home, paths)
+		if err != nil {
+			return err
+		}
 	}
 	scratch, err := os.MkdirTemp("", "orq-claude-import-*")
 	if err != nil {
 		return err
 	}
 	defer os.RemoveAll(scratch)
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
-	defer cancel()
-	help, err := runImporter(ctx, binary, scratch, scratch, "--help")
+	probe, stop := context.WithTimeout(parent, 30*time.Second)
+	help, err := runImporter(probe, binary, scratch, scratch, "--help")
+	stop()
 	usage := string(help)
 	if err != nil || !strings.Contains(usage, "import-conversations") ||
 		!strings.Contains(usage, "--cwd") || !strings.Contains(usage, "--dry-run") {
@@ -89,6 +101,14 @@ func importClaudeHistory(binary string, paths []string, dryRun bool, out io.Writ
 			return errors.New("expected a local directory at ~/.orq-claude-history")
 		}
 	}
+	if auto {
+		archives, err = fetchClaudeExport(parent, scratch, out, clientID)
+		if err != nil {
+			return err
+		}
+	}
+	ctx, cancel := context.WithTimeout(parent, 15*time.Minute)
+	defer cancel()
 	var converted []historySummary
 	for i, path := range archives {
 		args := []string{path, "--cwd", work}

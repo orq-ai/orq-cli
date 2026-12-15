@@ -262,6 +262,9 @@ scan:
 
 	// Help wins over a conflict between flags; a bad flag value has already failed above.
 	if !flags.Help {
+		if slices.Contains(flags.HistoryZips, "auto") && (!flags.DesktopHistory || len(flags.HistoryZips) != 1 || flags.DryRun) {
+			return flags, nil, fmt.Errorf("auto requires --import-desktop-history alone or with --enable-desktop-import. Use a local ZIP for --dry-run")
+		}
 		if flags.EnableDesktopImport && !flags.DesktopHistory {
 			return flags, nil, fmt.Errorf("--enable-desktop-import requires --import-desktop-history <zip>")
 		}

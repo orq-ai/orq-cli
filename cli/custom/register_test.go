@@ -971,11 +971,16 @@ func TestHelpInvocationSkipsSkillsRefresh(t *testing.T) {
 	launchCmd.AddCommand(agent)
 	(&cobra.Command{Use: "orq"}).AddCommand(launchCmd)
 
+	for _, args := range [][]string{{"--import-desktop-history", "auto"}, {"--import-history", "export.zip"}} {
+		if !skipLaunchSkillsRefresh(agent, args) {
+			t.Errorf("%v should skip skills refresh", args)
+		}
+	}
 	if !skillsCommand(agent) {
 		t.Fatal("launch must still be a skills command")
 	}
 	for _, args := range [][]string{{"-h"}, {"--help"}, {"--dry-run", "--help"}, {"--subscription", "--help"}, {"--thread-id", "x", "--help"}} {
-		if !helpInvocation(agent, args) {
+		if !skipLaunchSkillsRefresh(agent, args) {
 			t.Errorf("%v should be a help invocation", args)
 		}
 	}
@@ -984,13 +989,13 @@ func TestHelpInvocationSkipsSkillsRefresh(t *testing.T) {
 	// second hand-rolled scan disagreed with ParseArgv and skipped the refresh
 	// for a real launch.
 	for _, args := range [][]string{{}, {"--dry-run"}, {"--", "-h"}, {"mcp", "--help"}, {"notes.md", "-h"}} {
-		if helpInvocation(agent, args) {
+		if skipLaunchSkillsRefresh(agent, args) {
 			t.Errorf("%v should not be a help invocation", args)
 		}
 	}
 	// A command outside launch never reaches here with help pending: cobra
 	// returns flag.ErrHelp before PersistentPreRunE.
-	if helpInvocation(&cobra.Command{Use: "connect"}, []string{"--help"}) {
+	if skipLaunchSkillsRefresh(&cobra.Command{Use: "connect"}, []string{"--help"}) {
 		t.Error("only the launch agent subcommands parse their own -h")
 	}
 }

@@ -65,6 +65,7 @@ Session tokens expire after an hour; run 'orq setup' to mint a durable key.`,
 				// poll. Launch owns every "should I ask" decision; these only
 				// supply the flows it cannot import.
 				hooks := launch.Hooks{
+					ImportContext: cmd.Context(),
 					Login: func() error {
 						_, err := deviceLogin(cmd.Context(), newReporter(false), &setupOptions{})
 						return err

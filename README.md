@@ -543,6 +543,8 @@ orq launch claude --import-desktop-history ~/Downloads/export.zip --dry-run
 orq launch claude --import-desktop-history ~/Downloads/export.zip --enable-desktop-import
 ```
 
+For an experimental direct download, set `ORQ_CLAUDE_EXPORT_CLIENT_ID` only if you have an OAuth client registered with Anthropic for `user:data_export` and loopback callbacks. No client is bundled. A personal Max subscription supports exports, but signing in to Claude Code does not grant this permission. If configured, type `auto` at the Desktop prompt or run `orq launch claude --import-desktop-history auto --enable-desktop-import`. Follow the printed link on the same Mac to authorize one export. The CLI polls Claude, downloads up to 2 GiB into private temporary storage, and removes the download after import. The direct flow uses an undocumented API and has only been tested against simulated export responses. If your export is deferred, email-only, or too large, use the ZIP path above.
+
 Preview checks the target gateway and counts new and duplicate chats. For split exports repeat `--import-desktop-history` for each ZIP. The optional `--enable-desktop-import` sets `claudeAiImport.enabled` only when absent in an unmanaged gateway profile that uses a credential helper. The CLI backs up that profile before editing. It refuses managed profiles, disabled imports, and organization allowlists that require sign-in.
 
 Reopen Claude Desktop in gateway mode. Each restored chat has its own local transcript, original title and timestamps. Desktop asks you to trust an imported chat before continuing. Resuming can send earlier messages to the configured gateway. Existing sessions are skipped, including those continued after an earlier import.
