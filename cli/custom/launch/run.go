@@ -27,7 +27,8 @@ type Hooks struct {
 	// means "cannot tell", hint="" with known=true means this is the latest.
 	SkillsUpdate func() (hint string, known bool)
 	// Interactive reports whether a human can answer a prompt.
-	Interactive func() bool
+	Interactive        func() bool
+	OfferClaudeHistory func() string
 }
 
 // Run resolves and launches an agent, returning the child exit code.
@@ -43,6 +44,13 @@ func Run(def *AgentDef, argv []string, hooks Hooks) (int, error) {
 	}
 	if flags.Help {
 		printAgentHelp(def)
+		return 0, nil
+	}
+
+	if len(flags.HistoryZips) > 0 {
+		if err := importClaudeHistory(def.Binary, flags.HistoryZips, flags.DryRun, os.Stderr); err != nil {
+			return 1, err
+		}
 		return 0, nil
 	}
 
@@ -100,6 +108,13 @@ func Run(def *AgentDef, argv []string, hooks Hooks) (int, error) {
 		return 0, nil
 	}
 
+	if def.Name == "claude" && len(argv) == 0 && hooks.OfferClaudeHistory != nil && canPrompt(os.Getenv, hooks) {
+		if zip := hooks.OfferClaudeHistory(); zip != "" {
+			if err := importClaudeHistory(def.Binary, []string{zip}, false, os.Stderr); err != nil {
+				fmt.Fprintf(os.Stderr, "Warning: %v\n", err)
+			}
+		}
+	}
 	return RunChild(def.Binary, args, plan.Env)
 }
 
@@ -163,6 +178,8 @@ Flags:
                         off: no plugin and no Claude Code telemetry; gateway
                         routing is unaffected. To capture the sessions you start
                         yourself, outside orq launch, run 'orq connect capture'
+  --import-history <zip> Import your claude.ai export into Claude Code and exit.
+                        Repeat for multiple parts. Use --dry-run to preview
   --gateway             Send model traffic through the orq.ai AI Router (default).
                         Usage bills to the orq workspace, not your subscription
   --no-gateway          Keep your own Anthropic login for model calls

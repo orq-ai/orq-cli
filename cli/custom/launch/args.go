@@ -40,7 +40,7 @@ func CompletionFlags(def *AgentDef, toComplete string) []string {
 		flags = append(flags, "--models")
 	}
 	if def.Traceable {
-		flags = append(flags, "--gateway", "--no-gateway")
+		flags = append(flags, "--gateway", "--no-gateway", "--import-history")
 	}
 	if def.Traceable || def.Capturable {
 		flags = append(flags, "--capture", "--otel", "--no-otel", "--link-commits", "--no-link-commits")
@@ -117,6 +117,12 @@ func ParseArgv(argv []string, opts ParseArgvOptions) (GatewayFlags, []string, er
 		"--thread-id": func(v string) error { return setThreadID(&flags, v) },
 		"--metadata":  func(v string) error { return addMetadata(&flags, v) },
 	}
+	if opts.AllowTrace {
+		setters["--import-history"] = func(v string) error {
+			flags.HistoryZips = append(flags.HistoryZips, v)
+			return nil
+		}
+	}
 	if allowCapture {
 		setters["--capture"] = func(v string) error {
 			mode, err := parseCaptureMode(v)
@@ -125,12 +131,16 @@ func ParseArgv(argv []string, opts ParseArgvOptions) (GatewayFlags, []string, er
 		}
 	}
 
+	importOnly := true
 	i := 0
 scan:
 	for ; i < len(argv); i++ {
 		arg := argv[i]
 
 		name, value, hasValue := strings.Cut(arg, "=")
+		if name != "--import-history" && arg != "--dry-run" {
+			importOnly = false
+		}
 		if set, ok := setters[name]; ok {
 			var err error
 			if !hasValue {
@@ -243,6 +253,9 @@ scan:
 
 	// Help wins over a conflict between flags; a bad flag value has already failed above.
 	if !flags.Help {
+		if len(flags.HistoryZips) > 0 && !importOnly {
+			return flags, nil, fmt.Errorf("use --import-history with only export ZIPs and optional --dry-run, separately from Claude Code arguments")
+		}
 		if err := checkSessionFlags(flags, mcpAuthGiven, opts); err != nil {
 			return flags, nil, err
 		}

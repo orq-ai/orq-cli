@@ -60,6 +60,7 @@ const (
 
 // GatewayFlags are the shared flags every agent subcommand understands.
 type GatewayFlags struct {
+	HistoryZips   []string
 	Model         string
 	Models        string
 	BaseURL       string

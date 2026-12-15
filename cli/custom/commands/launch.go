@@ -69,10 +69,11 @@ Session tokens expire after an hour; run 'orq setup' to mint a durable key.`,
 						_, err := deviceLogin(cmd.Context(), newReporter(false), &setupOptions{})
 						return err
 					},
-					DurableKey:   func() (string, error) { return offerLaunchKey(cmd, &setupOptions{}) },
-					PersistedMCP: mcpEntryPresent,
-					SkillsUpdate: func() (string, bool) { return skillsUpdateHint(cmd) },
-					Interactive:  hasInteractiveTTY,
+					DurableKey:         func() (string, error) { return offerLaunchKey(cmd, &setupOptions{}) },
+					PersistedMCP:       mcpEntryPresent,
+					SkillsUpdate:       func() (string, bool) { return skillsUpdateHint(cmd) },
+					Interactive:        hasInteractiveTTY,
+					OfferClaudeHistory: offerClaudeHistory,
 				}
 				code, err := launch.Run(&def, args, hooks)
 				if err != nil && code == 0 {
