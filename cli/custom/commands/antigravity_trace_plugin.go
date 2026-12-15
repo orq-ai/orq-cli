@@ -57,6 +57,9 @@ func connectAntigravityTracePlugin(dir, key, endpoint string, loginToken bool) t
 	if dir == "" {
 		return tracePluginOutcome{Error: "no plugin directory for Antigravity"}
 	}
+	if _, err := exec.LookPath("node"); err != nil {
+		return tracePluginOutcome{Skipped: "node not found on PATH"}
+	}
 	info, err := os.Stat(dir)
 	switch {
 	case err == nil && !info.IsDir():
@@ -80,6 +83,12 @@ func connectAntigravityTracePlugin(dir, key, endpoint string, loginToken bool) t
 			return tracePluginOutcome{Error: err.Error()}
 		}
 	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return tracePluginOutcome{Error: err.Error()}
+	}
+	if err := os.WriteFile(filepath.Join(dir, antigravityOwnedMarker), nil, 0o644); err != nil {
+		return tracePluginOutcome{Error: err.Error()}
+	}
 	if err := os.CopyFS(dir, launch.AntigravityTracePlugin()); err != nil {
 		return tracePluginOutcome{Error: err.Error()}
 	}
@@ -94,9 +103,6 @@ func connectAntigravityTracePlugin(dir, key, endpoint string, loginToken bool) t
 		if err := auth.WriteSecretFile(filepath.Join(dir, antigravitySettingsFile), raw); err != nil {
 			return tracePluginOutcome{Error: err.Error()}
 		}
-	}
-	if err := os.WriteFile(filepath.Join(dir, antigravityOwnedMarker), nil, 0o644); err != nil {
-		return tracePluginOutcome{Error: err.Error()}
 	}
 	return outcome
 }
