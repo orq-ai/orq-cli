@@ -85,11 +85,20 @@ func resolveAntigravity(ctx *AgentContext) (*LaunchPlan, error) {
 	}
 
 	exported := ctx.Getenv(antigravityHeadersEnv)
+	// agy also takes the header list as a JSON object, which mergeHeaderEnv
+	// cannot extend without corrupting it.
+	if strings.HasPrefix(strings.TrimSpace(exported), "{") {
+		return nil, fmt.Errorf("%s holds a JSON object; orq launch antigravity needs the \"Name: value\" form, comma-separated", antigravityHeadersEnv)
+	}
 	threadID := firstNonEmpty(ctx.Flags.ThreadID, exportedThreadID(exported))
 	headers := threadHeaders(ctx.Flags)
+	var warnings []string
 	if id := generatedThreadID(ctx.Flags, exported); id != "" {
 		threadID = id
 		headers = append(headers, RequestHeader{Name: threadIDHeader, Value: id})
+		// Printed because it is the only way to look this run up afterwards.
+		warnings = append(warnings, fmt.Sprintf(
+			"agy sends no session id, so this launch groups its model calls under generated thread id %s; pass --thread-id to choose your own", id))
 	}
 
 	plan := &LaunchPlan{
@@ -99,13 +108,20 @@ func resolveAntigravity(ctx *AgentContext) (*LaunchPlan, error) {
 			"AGY_LLM_GATEWAY_MODELS":  strings.Join(resolved.GatewayModels, ","),
 			"ORQ_API_KEY":             ctx.Creds.APIKey,
 			"ORQ_SERVER":              ctx.Creds.APIBaseURL,
-			"ORQ_TRACE_MODE":          "facts",
-			"ORQ_THREAD_ID":           threadID,
+			// The plugin uses ORQ_API_KEY only together with this endpoint;
+			// without it orq.json wins and facts can go to another workspace.
+			"ORQ_OTLP_ENDPOINT": OTLPEndpoint(ctx.Creds.APIBaseURL),
+			"ORQ_TRACE_MODE":    "facts",
+			// ORQ_THREAD_ID is what orq's git hooks link commits to; the
+			// plugin follows ORQ_ANTIGRAVITY_THREAD_ID, which only this
+			// launcher sets, so an inherited ORQ_THREAD_ID cannot move an
+			// unlaunched agy session onto another thread.
+			"ORQ_THREAD_ID":             threadID,
+			"ORQ_ANTIGRAVITY_THREAD_ID": threadID,
 		},
-		Warnings: []string{
+		Warnings: append([]string{
 			"Antigravity runs through orq with the orq API key; your Google plan and quota are not used.",
-			fmt.Sprintf("this launch groups its model calls under thread id %s; pass --thread-id to choose your own", threadID),
-		},
+		}, warnings...),
 		PreArgs: []string{"--model", resolved.GatewayModel},
 	}
 	if len(headers) > 0 {
