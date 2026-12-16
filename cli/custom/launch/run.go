@@ -206,7 +206,7 @@ Flags:
                         --capture keeps Claude Code's own session id
 `)
 		}
-		if def.Name == "gemini" {
+		if def.Name == "gemini" || def.Name == "antigravity" {
 			fmt.Print(`                        With no thread id, launch generates one and prints it
 `)
 		}
@@ -268,7 +268,7 @@ func printDryRun(def *AgentDef, args []string, plan *LaunchPlan, apiKey string) 
 }
 
 // headerListEnvs are the env values --dry-run prints through redactHeaderList.
-var headerListEnvs = map[string]rune{claudeHeadersEnv: '\n', geminiHeadersEnv: ','}
+var headerListEnvs = map[string]rune{claudeHeadersEnv: '\n', geminiHeadersEnv: ',', antigravityHeadersEnv: ','}
 
 // reportCredentialNotices prints the auth surprises worth interrupting for.
 func reportCredentialNotices(def *AgentDef, creds *Credentials, flags GatewayFlags) {

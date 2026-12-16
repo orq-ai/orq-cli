@@ -16,8 +16,9 @@ const (
 	gitRemoteHeader      = "x-git-remote"
 	metadataHeaderPrefix = "X-ORQ-METADATA-"
 
-	claudeHeadersEnv = "ANTHROPIC_CUSTOM_HEADERS"
-	geminiHeadersEnv = "GEMINI_CLI_CUSTOM_HEADERS"
+	claudeHeadersEnv      = "ANTHROPIC_CUSTOM_HEADERS"
+	geminiHeadersEnv      = "GEMINI_CLI_CUSTOM_HEADERS"
+	antigravityHeadersEnv = "AGY_LLM_GATEWAY_HEADERS"
 )
 
 // The gateway's own limits. Past them it drops or truncates without an error,
@@ -201,24 +202,33 @@ func threadHeaders(flags GatewayFlags) []RequestHeader {
 	return append(headers, flags.Metadata...)
 }
 
-// generatedGeminiThreadID returns a new thread id when the caller set none, and
-// nothing otherwise. gemini-cli 0.58.0 sends no session id, so without one each
-// of its model calls is a lone trace. An id the caller exported is left alone:
-// adding one here would make mergeHeaderEnv replace it. A blank one holds no id,
-// and the gateway ignores it. The gateway answers X-ORQ-THREAD-ID under a factory
-// work unit token with a 400 (middlewares/thread.go), so a gemini launch under
-// such a token fails.
-func generatedGeminiThreadID(flags GatewayFlags, exported string) string {
-	if flags.ThreadID != "" {
+// generatedThreadID returns a new thread id when the caller set none, and
+// nothing otherwise. gemini-cli 0.58.0 and agy send no session id the gateway
+// reads, so without one each of their model calls is a lone trace. An id the
+// caller exported is left alone: adding one here would make mergeHeaderEnv
+// replace it. A blank one holds no id, and the gateway ignores it. The gateway
+// answers X-ORQ-THREAD-ID under a factory work unit token with a 400
+// (middlewares/thread.go), so a gemini or antigravity launch under such a token
+// fails.
+func generatedThreadID(flags GatewayFlags, exported string) string {
+	if flags.ThreadID != "" || exportedThreadID(exported) != "" {
 		return ""
 	}
+	return rand.Text()
+}
+
+// exportedThreadID is the non-blank X-ORQ-THREAD-ID in a comma-separated header
+// list the caller exported, or "".
+func exportedThreadID(exported string) string {
 	for _, entry := range splitHeaderEnv(exported, ',') {
 		name, value, _ := strings.Cut(entry, ":")
-		if strings.EqualFold(strings.TrimSpace(name), threadIDHeader) && strings.TrimSpace(value) != "" {
-			return ""
+		if strings.EqualFold(strings.TrimSpace(name), threadIDHeader) {
+			if value = strings.TrimSpace(value); value != "" {
+				return value
+			}
 		}
 	}
-	return rand.Text()
+	return ""
 }
 
 // mergeHeaderEnv adds launch's headers to a header list the user may already

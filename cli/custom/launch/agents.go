@@ -131,6 +131,7 @@ func Agents() []AgentDef {
 		ompAgent(),
 		copilotAgent(),
 		geminiAgent(),
+		antigravityAgent(),
 	}
 }
 
