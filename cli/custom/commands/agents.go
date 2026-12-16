@@ -1037,15 +1037,13 @@ func openCodeKeyPaths(cfg map[string]any, path string) []string {
 	for _, name := range []string{launch.OpenCodeChatProvider, launch.OpenCodeResponsesProvider} {
 		block, _ := providers[name].(map[string]any)
 		options, _ := block["options"].(map[string]any)
-		base, _ := options["baseURL"].(string)
-		if base == "" {
-			continue
-		}
 		ref, _ := options["apiKey"].(string)
-		legacy := legacyOpenCodeKeyPath(path, base)
-		if ref == openCodeKeyRef(legacy) {
-			paths = append(paths, legacy)
-			continue
+		if base, _ := options["baseURL"].(string); base != "" {
+			legacy := legacyOpenCodeKeyPath(path, base)
+			if ref == openCodeKeyRef(legacy) {
+				paths = append(paths, legacy)
+				continue
+			}
 		}
 		name, ok := strings.CutPrefix(ref, "{file:./orq-gateway-")
 		if !ok {

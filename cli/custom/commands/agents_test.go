@@ -337,6 +337,17 @@ func TestOpenCodeReconnectPreservesKeyOnConfigWriteFailure(t *testing.T) {
 	if _, err := writeOpenCodeProviderJSON(path, router, "sk-existing", openCodeModels(), ""); err != nil {
 		t.Fatal(err)
 	}
+	cfg, err := readJSONConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg["theme"] = "opencode"
+	if err := writeJSONConfig(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(path + ".orq-bak"); err != nil {
+		t.Fatal(err)
+	}
 	before := mustRead(t, path)
 	if err := os.Symlink(filepath.Join(dir, "missing", "backup"), path+".orq-bak"); err != nil {
 		t.Skipf("cannot force backup write failure: %v", err)
