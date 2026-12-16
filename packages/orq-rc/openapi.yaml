@@ -2594,7 +2594,7 @@ components:
           properties:
             _id:
               type: "string"
-              default: "reasoning_01m9w2etn9djpnmgxhyxvdf52y"
+              default: "reasoning_01m9ya95v8t2gajnravh194d35"
               description: "Unique identifier for the part. Format: reasoning_{ulid} (e.g., reasoning_01hxyz...)"
               example: "reasoning_01hxyz123abc"
             kind:
@@ -41086,7 +41086,7 @@ paths:
                                 type: "string"
                                 format: "ulid"
                                 pattern: "^[0-9A-HJKMNP-TV-Z]{26}$"
-                                default: "01M9W2ETM9MMJ5M22AV2HBEFTY"
+                                default: "01M9YA95TPTPBKQ4NB3CEHBF1N"
                                 readOnly: true
                                 description: "The unique identifier of the playground knowledge base"
                               knowledge_id:
@@ -50628,7 +50628,7 @@ paths:
                                       properties:
                                         id:
                                           type: "string"
-                                          default: "01M9W2ETPK70SBZJ2EQ67W7MH4"
+                                          default: "01M9YA95W5ZE4S5JMGVM3YG65C"
                                         name:
                                           type: "string"
                                         description:
@@ -52281,7 +52281,7 @@ paths:
                                       properties:
                                         id:
                                           type: "string"
-                                          default: "01M9W2ETQ1AV3GTJ0SYETM0NV5"
+                                          default: "01M9YA95WC4AXSQAFBYFKT30T9"
                                         name:
                                           type: "string"
                                         description:
@@ -74253,8 +74253,20 @@ paths:
       responses:
         "200":
           description: "Annotation removed"
+        "400":
+          description: "The request names no evaluator keys and no parent annotation IDs to remove."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "The span does not exist, an annotation key is not in the span project, or the span has no matching annotations to remove."
           content:
             application/json:
               schema:
@@ -76195,6 +76207,7 @@ paths:
       parameters:
         - name: "field"
           in: "path"
+          description: "Facet field name returned by [List trace facets](/reference/traces/list-trace-facets)."
           required: true
           schema:
             type: "string"
@@ -76210,11 +76223,13 @@ paths:
             format: "date-time"
         - name: "limit"
           in: "query"
+          description: "Maximum facet values to return. Defaults to 100; the maximum is 1000."
           schema:
             type: "integer"
             format: "int32"
         - name: "filter_operator"
           in: "query"
+          description: "Combine filters with `and` or `or`. Defaults to `and`."
           schema:
             type: "string"
         - name: "all_accessible_projects"
@@ -76702,8 +76717,32 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/EvaluateTraceResponse"
+        "400":
+          description: "The source cannot be evaluated: the span has no eligible assistant execution, contains an unsupported item, has ambiguous final outputs without a span ID, or the evaluator ID is missing or belongs to a different project than the source span."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "The key lacks the eval.view permission in this workspace."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "The trace, the span, the evaluator or the evaluator version does not exist."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "The trace has more than 32 evaluation candidates. Select a span to evaluate."
           content:
             application/json:
               schema:
@@ -81590,6 +81629,24 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "The key lacks project access for the target project."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "An alert with this display name already exists in this workspace."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: "The workspace reached the alert limit for its plan."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
       x-speakeasy-group: "alerts"
       x-speakeasy-name-override: "create"
       x-cli-group: "alerts"
@@ -83745,8 +83802,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CreateGuardrailRuleResponse"
+        "400":
+          description: "The rule is invalid: the display name is blank, a plugin or guardrail option is invalid, the decision model is missing, unsupported or not enabled in the workspace, or Prompt Injection is not on the Input stage."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "The key lacks the guardrail-rule.create permission in this workspace."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A guardrail rule with this name already exists."
           content:
             application/json:
               schema:
@@ -95338,7 +95413,7 @@ paths:
         - ApiKey: []
   /v3/anthropic/v1/models:
     get:
-      description: "Lists the Anthropic-format models available to the workspace, in the Anthropic models list shape."
+      description: "Lists the Anthropic-format models available to the workspace. Only models shared with the caller's **Project** are returned, in the Anthropic models list shape."
       operationId: "list-anthropic-models"
       parameters:
         - description: "Number of models to return."
