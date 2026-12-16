@@ -220,7 +220,7 @@ func openCodeNeedsStandalone(args []string) bool {
 		switch name {
 		case "--":
 			return true
-		case "--standalone", "--server":
+		case "--standalone", "--server", "--completions":
 			return false
 		case "--log-level", "--session", "-s", "--prompt", "-p":
 			if !inline {

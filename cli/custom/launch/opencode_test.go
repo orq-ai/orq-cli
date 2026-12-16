@@ -155,6 +155,8 @@ func TestOpenCodeServerSelection(t *testing.T) {
 		{"v1", "1.17.18", nil, false},
 		{"v2 before capture support", "2.0.0", nil, true},
 		{"v2 run", "opencode v2.5.1", []string{"run", "hello"}, true},
+		{"completions", "2.5.1", []string{"--completions", "bash", "serve"}, false},
+		{"inline completions", "2.5.1", []string{"--completions=bash", "run"}, false},
 		{"serve", "2.5.1", []string{"serve", "--help"}, false},
 		{"global option before serve", "2.5.1", []string{"--log-level", "debug", "serve"}, false},
 		{"upgrade alias", "2.5.1", []string{"update"}, false},
