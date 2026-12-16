@@ -65,14 +65,17 @@ Session tokens expire after an hour; run 'orq setup' to mint a durable key.`,
 				// poll. Launch owns every "should I ask" decision; these only
 				// supply the flows it cannot import.
 				hooks := launch.Hooks{
+					ImportContext: cmd.Context(),
 					Login: func() error {
 						_, err := deviceLogin(cmd.Context(), newReporter(false), &setupOptions{})
 						return err
 					},
-					DurableKey:   func() (string, error) { return offerLaunchKey(cmd, &setupOptions{}) },
-					PersistedMCP: mcpEntryPresent,
-					SkillsUpdate: func() (string, bool) { return skillsUpdateHint(cmd) },
-					Interactive:  hasInteractiveTTY,
+					DurableKey:         func() (string, error) { return offerLaunchKey(cmd, &setupOptions{}) },
+					PersistedMCP:       mcpEntryPresent,
+					SkillsUpdate:       func() (string, bool) { return skillsUpdateHint(cmd) },
+					Interactive:        hasInteractiveTTY,
+					OfferClaudeHistory: offerClaudeHistory,
+					DesktopTarget:      claudeDesktopTarget,
 				}
 				code, err := launch.Run(&def, args, hooks)
 				if err != nil && code == 0 {

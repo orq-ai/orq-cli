@@ -40,7 +40,7 @@ func CompletionFlags(def *AgentDef, toComplete string) []string {
 		flags = append(flags, "--models")
 	}
 	if def.Traceable {
-		flags = append(flags, "--gateway", "--no-gateway")
+		flags = append(flags, "--gateway", "--no-gateway", "--import-history", "--import-desktop-history", "--enable-desktop-import")
 	}
 	if def.Traceable || def.Capturable {
 		flags = append(flags, "--capture", "--otel", "--no-otel", "--link-commits", "--no-link-commits")
@@ -117,6 +117,19 @@ func ParseArgv(argv []string, opts ParseArgvOptions) (GatewayFlags, []string, er
 		"--thread-id": func(v string) error { return setThreadID(&flags, v) },
 		"--metadata":  func(v string) error { return addMetadata(&flags, v) },
 	}
+	if opts.AllowTrace {
+		for _, name := range []string{"--import-history", "--import-desktop-history"} {
+			setters[name] = func(v string) error {
+				desktop := name == "--import-desktop-history"
+				if len(flags.HistoryZips) > 0 && flags.DesktopHistory != desktop {
+					return fmt.Errorf("choose one import destination per command")
+				}
+				flags.DesktopHistory = desktop
+				flags.HistoryZips = append(flags.HistoryZips, v)
+				return nil
+			}
+		}
+	}
 	if allowCapture {
 		setters["--capture"] = func(v string) error {
 			mode, err := parseCaptureMode(v)
@@ -125,12 +138,16 @@ func ParseArgv(argv []string, opts ParseArgvOptions) (GatewayFlags, []string, er
 		}
 	}
 
+	importOnly := true
 	i := 0
 scan:
 	for ; i < len(argv); i++ {
 		arg := argv[i]
 
 		name, value, hasValue := strings.Cut(arg, "=")
+		if name != "--import-history" && name != "--import-desktop-history" && arg != "--enable-desktop-import" && arg != "--dry-run" {
+			importOnly = false
+		}
 		if set, ok := setters[name]; ok {
 			var err error
 			if !hasValue {
@@ -205,6 +222,8 @@ scan:
 			flags.NoSkills = true
 		case arg == "--dry-run":
 			flags.DryRun = true
+		case opts.AllowTrace && arg == "--enable-desktop-import":
+			flags.EnableDesktopImport = true
 		case opts.AllowTrace && arg == "--gateway":
 			flags.Router = true
 		case opts.AllowTrace && arg == "--no-gateway":
@@ -243,6 +262,15 @@ scan:
 
 	// Help wins over a conflict between flags; a bad flag value has already failed above.
 	if !flags.Help {
+		if slices.Contains(flags.HistoryZips, "auto") && (!flags.DesktopHistory || len(flags.HistoryZips) != 1 || flags.DryRun) {
+			return flags, nil, fmt.Errorf("auto requires --import-desktop-history alone or with --enable-desktop-import. Use a local ZIP for --dry-run")
+		}
+		if flags.EnableDesktopImport && !flags.DesktopHistory {
+			return flags, nil, fmt.Errorf("--enable-desktop-import requires --import-desktop-history <zip>")
+		}
+		if len(flags.HistoryZips) > 0 && !importOnly {
+			return flags, nil, fmt.Errorf("use history import flags with only export ZIPs and optional --dry-run, separately from Claude Code arguments")
+		}
 		if err := checkSessionFlags(flags, mcpAuthGiven, opts); err != nil {
 			return flags, nil, err
 		}
