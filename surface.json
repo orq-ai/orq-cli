@@ -5894,6 +5894,10 @@
       "use": "launch"
     },
     {
+      "path": "orq launch antigravity",
+      "use": "antigravity"
+    },
+    {
       "path": "orq launch claude",
       "use": "claude"
     },
