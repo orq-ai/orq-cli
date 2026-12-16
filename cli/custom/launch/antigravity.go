@@ -33,6 +33,13 @@ const (
 	DefaultAntigravityModel = "google/gemini-3.1-pro-preview"
 )
 
+const antigravityCaptureHelp = `  --capture <mode>      workspace (default): the orq-trace-antigravity plugin, which
+                        'orq connect antigravity capture' installs, adds its session facts and
+                        commit links to the launch's thread, and orq's git hooks link the
+                        commits made in this repository to it.
+                        off: the plugin sends nothing for this session and no git hooks are added
+`
+
 func antigravityAgent() AgentDef {
 	return AgentDef{
 		Name:           "antigravity",
@@ -41,6 +48,8 @@ func antigravityAgent() AgentDef {
 		InstallHint:    "Install the Antigravity CLI from https://antigravity.google/docs/cli",
 		FetchesModels:  true,
 		RequestHeaders: true,
+		Capturable:     true,
+		CaptureHelp:    antigravityCaptureHelp,
 		HelpRoute:      helpRoute("Gemini", DefaultAntigravityGatewayURL),
 		HelpModel:      "provider-qualified model id (e.g. google/gemini-3.1-pro-preview, anthropic/claude-sonnet-4-6)",
 		// AGY_LLM_GATEWAY_MODELS is agy's model picker list.
@@ -92,6 +101,11 @@ func resolveAntigravity(ctx *AgentContext) (*LaunchPlan, error) {
 	}
 	threadID := firstNonEmpty(ctx.Flags.ThreadID, exportedThreadID(exported))
 	headers := threadHeaders(ctx.Flags)
+	if ctx.GitRemote != nil {
+		if remote := ctx.GitRemote(); remote != "" {
+			headers = append(headers, RequestHeader{Name: gitRemoteHeader, Value: remote})
+		}
+	}
 	var warnings []string
 	if id := generatedThreadID(ctx.Flags, exported); id != "" {
 		threadID = id
@@ -126,6 +140,10 @@ func resolveAntigravity(ctx *AgentContext) (*LaunchPlan, error) {
 	}
 	if len(headers) > 0 {
 		plan.Env[antigravityHeadersEnv] = mergeHeaderEnv(exported, ',', headers)
+	}
+	plan.Capture = CaptureMode(ctx.Flags)
+	if plan.Capture == CaptureOff {
+		plan.Env["ORQ_TRACE_DISABLED"] = "1"
 	}
 	if mcpURL(ctx) != "" {
 		plan.Warnings = append(plan.Warnings, "the orq MCP server is not added for Antigravity launches; add it to agy's own MCP settings to use orq tools")
