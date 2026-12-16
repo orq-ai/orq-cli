@@ -68,12 +68,13 @@ func Run(def *AgentDef, argv []string, hooks Hooks) (int, error) {
 	}
 
 	plan, err := def.Resolve(&AgentContext{
-		Creds:     creds,
-		Getenv:    os.Getenv,
-		Flags:     flags,
-		ExecProbe: hostExecProbe,
-		Hooks:     hooks,
-		GitRemote: func() string { return gitlink.RepoURL(context.Background(), "") },
+		Creds:       creds,
+		Getenv:      os.Getenv,
+		Flags:       flags,
+		Passthrough: passthrough,
+		ExecProbe:   hostExecProbe,
+		Hooks:       hooks,
+		GitRemote:   func() string { return gitlink.RepoURL(context.Background(), "") },
 	})
 	if err != nil {
 		return 1, err

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 )
 
 // openCodeSessionPlugin is the orq-trace-opencode plugin vendored from
@@ -210,16 +211,38 @@ func openCodeVersion(ctx *AgentContext) (string, bool) {
 	return ParseOpenCodeVersion(out)
 }
 
+func openCodeServerSelected(args []string) bool {
+	for _, arg := range args {
+		if arg == "--" {
+			break
+		}
+		name, _, _ := strings.Cut(arg, "=")
+		if name == "--standalone" || name == "--server" {
+			return true
+		}
+	}
+	return false
+}
+
 // wireOpenCodeSession returns the directory of the extracted orq-trace-opencode
 // plugin, or "" when the session is not captured: capture is off, or the
 // installed OpenCode cannot load it.
 func wireOpenCodeSession(ctx *AgentContext, plan *LaunchPlan) (string, error) {
 	plan.Capture = CaptureMode(ctx.Flags)
+	// V2's shared server can predate this launch and miss both ORQ_API_KEY
+	// and OPENCODE_CONFIG_CONTENT, even when capture is disabled.
+	version, ok := openCodeVersion(ctx)
+	if !openCodeServerSelected(ctx.Passthrough) {
+		if strings.HasPrefix(version, "2.") {
+			plan.PreArgs = append(plan.PreArgs, "--standalone")
+		} else if !ok && plan.Capture == CaptureOff {
+			plan.Warnings = append(plan.Warnings, "Could not read the OpenCode version. On v2, pass -- --standalone to use this launch's credentials.")
+		}
+	}
 	if plan.Capture == CaptureOff {
 		plan.Env["ORQ_TRACE_DISABLED"] = "1"
 		return "", nil
 	}
-	version, ok := openCodeVersion(ctx)
 	if !ok {
 		plan.Warnings = append(plan.Warnings, OpenCodeVersionUnreadableWarning)
 		return "", nil

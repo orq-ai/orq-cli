@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -47,6 +48,9 @@ func resolveOpenCodeLaunch(t *testing.T, agent AgentDef, ctx *AgentContext) (*La
 
 func TestOpenCodeLaunchAddsSessionPlugin(t *testing.T) {
 	plan, config := resolveOpenCodeLaunch(t, opencodeAgent(), openCodeCtx(GatewayFlags{Trace: true}, "2.4.4\n", nil))
+	if !slices.Equal(plan.PreArgs, []string{"--standalone"}) {
+		t.Fatalf("PreArgs = %v", plan.PreArgs)
+	}
 	plugins, _ := config["plugins"].([]any)
 	if len(plugins) != 1 {
 		t.Fatalf("plugins = %v", config["plugins"])
@@ -142,12 +146,45 @@ func TestOpenCodeLaunchSkipsPluginWhenVersionUnreadable(t *testing.T) {
 	}
 }
 
+func TestOpenCodeServerSelection(t *testing.T) {
+	for _, tc := range []struct {
+		name, version string
+		args          []string
+		standalone    bool
+	}{
+		{"v1", "1.17.18", nil, false},
+		{"v2 before capture support", "2.0.0", nil, true},
+		{"v2 run", "opencode v2.5.1", []string{"run", "hello"}, true},
+		{"explicit standalone", "2.5.1", []string{"--standalone", "run"}, false},
+		{"explicit server", "2.5.1", []string{"--server", "http://localhost:4096"}, false},
+		{"inline server", "2.5.1", []string{"--server=http://localhost:4096"}, false},
+		{"literal prompt", "2.5.1", []string{"run", "--", "--server"}, true},
+		{"unknown", "dev", nil, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := openCodeCtx(GatewayFlags{}, tc.version, nil)
+			ctx.Passthrough = tc.args
+			plan, _ := resolveOpenCodeLaunch(t, opencodeAgent(), ctx)
+			var want []string
+			if tc.standalone {
+				want = []string{"--standalone"}
+			}
+			if !slices.Equal(plan.PreArgs, want) {
+				t.Fatalf("PreArgs = %v, want %v", plan.PreArgs, want)
+			}
+			if (len(plan.Warnings) > 0) != (tc.version == "dev") {
+				t.Fatalf("warnings = %v", plan.Warnings)
+			}
+		})
+	}
+}
+
 func TestOpenCodeLaunchWithCaptureOffDisablesTrace(t *testing.T) {
 	probed := false
 	ctx := openCodeCtx(GatewayFlags{}, "2.4.4", nil)
 	ctx.ExecProbe = func(string, ...string) (string, error) { probed = true; return "2.4.4", nil }
 	plan, config := resolveOpenCodeLaunch(t, opencodeAgent(), ctx)
-	if _, ok := config["plugins"]; ok || probed || len(plan.Warnings) != 0 {
+	if _, ok := config["plugins"]; ok || !probed || len(plan.Warnings) != 0 {
 		t.Fatalf("capture off: plugins %v, probed %v, warnings %v", config["plugins"], probed, plan.Warnings)
 	}
 	if plan.Env["ORQ_TRACE_DISABLED"] != "1" {

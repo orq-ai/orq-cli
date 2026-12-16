@@ -8,10 +8,11 @@ import (
 // AgentContext is everything an agent's Resolve needs, with injectable seams
 // for environment, home, filesystem, and network behavior.
 type AgentContext struct {
-	Creds  *Credentials
-	Getenv func(string) string
-	Flags  GatewayFlags
-	Fetch  ModelFetcher // nil → FetchEnabledModels
+	Creds       *Credentials
+	Getenv      func(string) string
+	Flags       GatewayFlags
+	Passthrough []string     // arguments forwarded to the agent
+	Fetch       ModelFetcher // nil → FetchEnabledModels
 
 	// ExecProbe runs a helper command and returns its stdout (codex model
 	// catalog).
