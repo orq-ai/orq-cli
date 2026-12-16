@@ -169,7 +169,7 @@ Connect and disconnect take agents and capabilities as arguments, plus:
 
 | Flag | Effect |
 |---|---|
-| `--api-key <key>` | Use this key for the run; it is not saved |
+| `--api-key <key>` | Use this key instead of the selected credential. Gateway wiring may save a copy for the agent. |
 | `--dry-run` | Show the files that would change, write nothing (connect only) |
 | `--yes` | Act on every detected agent without asking |
 | `--status` | Print what is wired on this machine and exit (connect only) |

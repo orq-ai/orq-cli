@@ -381,7 +381,7 @@ Agents: ` + strings.Join(agentIDs(), ", ") + `.`),
 	capSel = addCapabilityFlags(cmd.Flags())
 
 	f := cmd.Flags()
-	f.StringVar(&opts.apiKey, "api-key", "", "Use this API key for this run instead of the saved one")
+	f.StringVar(&opts.apiKey, "api-key", "", "Use this API key instead of the saved one. Gateway wiring may save a copy for the agent.")
 	f.BoolVarP(&opts.yes, "yes", "y", false, "Answer yes to every confirmation instead of being asked")
 	f.BoolVar(&opts.useLoginToken, "use-login-token", false, "capture: with no durable API key, write the login token instead (traces stop when it expires, in about an hour)")
 	f.BoolVar(&dryRun, "dry-run", false, "Show the files that would change, write nothing")
@@ -1213,6 +1213,9 @@ func dryRunConnect(rep *reporter, opts *setupOptions, agents, caps []string) err
 			default:
 				if path, err := spec.providerConfig(false); err == nil && path != "" {
 					rep.info("%-8s gateway   %s", id, tilde(path))
+					if id == "opencode" {
+						rep.info("%-8s gateway   %s (owner-only API key file)", id, tilde(filepath.Join(filepath.Dir(path), "orq-gateway-*.key")))
+					}
 				}
 			}
 		}

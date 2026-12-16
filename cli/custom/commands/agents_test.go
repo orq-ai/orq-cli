@@ -243,35 +243,119 @@ func TestOpenCodeProviderKeepsKeyInPrivateFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "opencode.json")
 	const prod = "https://my.orq.ai/v3/router"
 	const staging = "https://my.staging.orq.ai/v3/router"
-	write := func(router, key string) {
+	write := func(router, key string) string {
 		t.Helper()
 		if _, err := writeOpenCodeProviderJSON(path, router, key, openCodeModels(), ""); err != nil {
 			t.Fatal(err)
 		}
-		ref := openCodeKeyRef(openCodeKeyPath(path, router))
+		cfg, err := readJSONConfig(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		paths := openCodeKeyPaths(cfg, path)
 		config := string(mustRead(t, path))
-		if strings.Contains(config, key) || strings.Count(config, ref) != 2 {
+		if len(paths) != 2 || paths[0] != paths[1] || strings.Contains(config, key) {
 			t.Fatal("expected both providers to reference the private file without embedding the key")
 		}
-		keyPath := openCodeKeyPath(path, router)
+		keyPath := paths[0]
 		if string(mustRead(t, keyPath)) != key {
 			t.Fatal("private file did not contain the new key")
 		}
 		if info, err := os.Stat(keyPath); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 			t.Fatalf("private file mode: %v, %v", info, err)
 		}
+		return keyPath
 	}
-	write(prod, "sk-test-one")
-	write(prod, "sk-test-renewed")
-	write(staging, "sk-test-staging")
-	if _, err := os.Stat(openCodeKeyPath(path, prod)); !errors.Is(err, os.ErrNotExist) {
-		t.Fatal("the old gateway key file survived reconnect")
+	first := write(prod, "sk-test-one")
+	second := write(prod, "sk-test-renewed")
+	third := write(staging, "sk-test-staging")
+	for _, old := range []string{first, second} {
+		if _, err := os.Stat(old); !errors.Is(err, os.ErrNotExist) {
+			t.Fatal("the old gateway key file survived reconnect")
+		}
 	}
 	if removed, err := removeOpenCodeGateway(path); err != nil || !removed {
 		t.Fatalf("disconnect: removed=%v err=%v", removed, err)
 	}
-	if _, err := os.Stat(openCodeKeyPath(path, staging)); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(third); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("the key file survived disconnect")
+	}
+}
+
+func TestOpenCodeResponsesOnlyProviderDetectedAndRemoved(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "opencode.json")
+	models := openCodeModels()
+	for i := range models {
+		models[i].Metadata.SupportsResponses = true
+	}
+	if _, err := writeOpenCodeProviderJSON(path, "https://my.orq.ai/v3/router", "sk-test", models, ""); err != nil {
+		t.Fatal(err)
+	}
+	spec, _ := lookupAgent("opencode")
+	if !spec.providerPresent(path) {
+		t.Fatal("Responses-only gateway was not detected")
+	}
+	cfg, err := readJSONConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	paths := openCodeKeyPaths(cfg, path)
+	if len(paths) != 1 {
+		t.Fatal("expected just the Responses provider")
+	}
+	if removed, err := spec.removeProvider(path); !removed || err != nil {
+		t.Fatalf("disconnect: removed=%v err=%v", removed, err)
+	}
+	if _, err := os.Stat(paths[0]); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("the Responses key survived disconnect")
+	}
+}
+
+func TestOpenCodeProviderWarnsWhenKeyFileIsMissing(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "opencode.json")
+	if _, err := writeOpenCodeProviderJSON(path, "https://my.orq.ai/v3/router", "sk-test", openCodeModels(), ""); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := readJSONConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	paths := openCodeKeyPaths(cfg, path)
+	if err := os.Remove(paths[0]); err != nil {
+		t.Fatal(err)
+	}
+	spec, _ := lookupAgent("opencode")
+	if warning := spec.providerWarning(path); !strings.Contains(warning, "orq connect opencode gateway") {
+		t.Fatalf("expected reconnect advice, got %q", warning)
+	}
+}
+
+func TestOpenCodeReconnectPreservesKeyOnConfigWriteFailure(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "opencode.json")
+	const router = "https://my.orq.ai/v3/router"
+	if _, err := writeOpenCodeProviderJSON(path, router, "sk-existing", openCodeModels(), ""); err != nil {
+		t.Fatal(err)
+	}
+	before := mustRead(t, path)
+	if err := os.Symlink(filepath.Join(dir, "missing", "backup"), path+".orq-bak"); err != nil {
+		t.Skipf("cannot force backup write failure: %v", err)
+	}
+	if _, err := writeOpenCodeProviderJSON(path, router, "sk-replacement", openCodeModels(), ""); err == nil {
+		t.Fatal("reconnect succeeded despite the failed backup")
+	}
+	files, err := filepath.Glob(filepath.Join(dir, "orq-gateway-*.key"))
+	if err != nil || len(files) != 1 || string(mustRead(t, files[0])) != "sk-existing" {
+		t.Fatalf("failed reconnect must leave just the existing key: %v, %v", files, err)
+	}
+	if string(mustRead(t, path)) != string(before) {
+		t.Fatal("failed reconnect changed the provider config")
+	}
+	if _, err := removeOpenCodeGateway(path); err == nil {
+		t.Fatal("disconnect succeeded despite the failed backup")
+	}
+	if _, err := os.Stat(files[0]); err != nil {
+		t.Fatal("failed disconnect removed the active key")
 	}
 }
 
