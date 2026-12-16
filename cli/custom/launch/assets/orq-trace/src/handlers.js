@@ -15,7 +15,6 @@ import {
   truncateBytes,
 } from "./common.js";
 import { addActiveThread, moveActiveThread, removeActiveThread } from "./active-threads.js";
-import { readClaudeSubscription } from "./subscription.js";
 import {
   cwdFactRecord,
   endFactRecord,
@@ -344,7 +343,6 @@ export async function handleSessionStart() {
   pruneStaleFiles().catch(() => {});
 
   const cwd = payload.cwd || process.cwd();
-  const subscription = readClaudeSubscription();
   exportThreadId(sessionId);
   await registerActiveSession(sessionId, cwd);
 
@@ -352,7 +350,7 @@ export async function handleSessionStart() {
     await createSessionState(sessionId, payload, cwd);
   }
 
-  await sendLogRecords([startFactRecord(sessionId, payload, cwd, await subscription)]);
+  await sendLogRecords([startFactRecord(sessionId, payload, cwd)]);
 }
 
 export async function handleCwdChanged() {
