@@ -125,7 +125,6 @@ func registeralertsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -239,7 +238,6 @@ func registeralertsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 		bartolocli.AddForceFlag(cmd)
 
@@ -281,7 +279,6 @@ func registeralertsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 
 		bartolocli.SetCustomFlags(cmd)
@@ -322,16 +319,15 @@ func registeralertsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 
 		cmd.Flags().Int64("limit", 0, "Page size, 1-200. Unset uses the server default (25).")
 		cmd.Flags().String("starting-after", "", "Cursor for forward pagination. Set to the `alert_id` of the last item from the previous page.")
 		cmd.Flags().String("ending-before", "", "Cursor for backward pagination. Set to the `alert_id` of the first item from the previous page.")
 		cmd.Flags().String("project-id", "", "Restrict results to one project.")
-		cmd.Flags().String("scope", "", "Restrict results by ownership boundary. Unspecified returns all alerts visible to the caller; non-admin callers never see workspace alerts. (one of: ALERT_SCOPE_PROJECT, ALERT_SCOPE_WORKSPACE)")
+		cmd.Flags().String("scope", "", "Restrict results by ownership boundary. Unspecified returns all alerts visible to the caller; non-admin callers never see workspace alerts. (one of: project, workspace)")
 		_ = cmd.RegisterFlagCompletionFunc("scope", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
-			return []string{"ALERT_SCOPE_PROJECT", "ALERT_SCOPE_WORKSPACE"}, cobra.ShellCompDirectiveNoFileComp
+			return []string{"project", "workspace"}, cobra.ShellCompDirectiveNoFileComp
 		})
 
 		bartolocli.SetCustomFlags(cmd)
@@ -372,7 +368,6 @@ func registeralertsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 
 		cmd.Flags().Int64("limit", 0, "Page size, 1-200. Unset uses the server default (25).")
@@ -417,7 +412,6 @@ func registeralertsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 
 		cmd.Flags().Int64("limit", 0, "Page size, 1-200. Unset uses the server default (25).")
@@ -522,7 +516,6 @@ func registeralertsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
