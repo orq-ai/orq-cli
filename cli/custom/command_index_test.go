@@ -78,6 +78,17 @@ func TestCommandIndexCoversGeneratedAndCustomCommands(t *testing.T) {
 	}
 }
 
+// Bartolo sections a generated group, not the commands inside it, so a nested
+// command has to take the section of its parent.
+func TestCommandIndexGivesEveryCommandASection(t *testing.T) {
+	root := buildRoot(t)
+	for _, e := range commands.CommandIndex(root, true).Commands {
+		if e.Path != "orq" && e.Group == "" {
+			t.Errorf("%q has no section", e.Path)
+		}
+	}
+}
+
 func TestCommandIndexIsSlimByDefault(t *testing.T) {
 	root := buildRoot(t)
 	slim := commands.CommandIndex(root, false).Commands
