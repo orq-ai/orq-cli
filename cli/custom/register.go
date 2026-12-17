@@ -861,6 +861,7 @@ func registerCommands(root *cobra.Command, api commands.GeneratedAPI) {
 	attachTracesThread(root, api.Trace)
 	applyDefaultTimeWindow(root)
 	applySessionDefaults(root)
+	passThroughFileResponses(root)
 	root.AddCommand(commands.NewManPagesCommand())
 	root.AddCommand(commands.NewLaunchCommand())
 	root.AddCommand(commands.NewOrqiCommand())

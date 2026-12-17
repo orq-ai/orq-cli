@@ -90,6 +90,7 @@ func registermanagementKeysCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Administration")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -168,6 +169,7 @@ func registermanagementKeysCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Administration")
 		parent.AddCommand(cmd)
 		bartolocli.AddForceFlag(cmd)
 
@@ -209,6 +211,7 @@ func registermanagementKeysCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Administration")
 		parent.AddCommand(cmd)
 
 		bartolocli.SetCustomFlags(cmd)
@@ -249,14 +252,15 @@ func registermanagementKeysCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Administration")
 		parent.AddCommand(cmd)
 
 		cmd.Flags().Int64("limit", 0, "Page size, 1–200. Unset uses the server default (25).")
 		cmd.Flags().String("starting-after", "", "Cursor for forward pagination. Set to the `management_key_id` of the last item from the previous page.")
 		cmd.Flags().String("ending-before", "", "Cursor for backward pagination. Set to the `management_key_id` of the first item from the previous page.")
-		cmd.Flags().String("status", "", "Optional filter: only return keys with this status. (one of: active, disabled, revoked)")
+		cmd.Flags().String("status", "", "Optional filter: only return keys with this status. (one of: MANAGEMENT_KEY_STATUS_ACTIVE, MANAGEMENT_KEY_STATUS_DISABLED, MANAGEMENT_KEY_STATUS_REVOKED)")
 		_ = cmd.RegisterFlagCompletionFunc("status", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
-			return []string{"active", "disabled", "revoked"}, cobra.ShellCompDirectiveNoFileComp
+			return []string{"MANAGEMENT_KEY_STATUS_ACTIVE", "MANAGEMENT_KEY_STATUS_DISABLED", "MANAGEMENT_KEY_STATUS_REVOKED"}, cobra.ShellCompDirectiveNoFileComp
 		})
 		cmd.Flags().String("search", "", "Optional case-insensitive substring match against the management-key name. Empty means no name filter.")
 		cmd.Flags().String("permission-mode", "", "Optional filter: only return keys whose permission mode is one of the listed presets. Empty means no permission-mode filter.")
@@ -299,6 +303,7 @@ func registermanagementKeysCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Administration")
 		parent.AddCommand(cmd)
 
 		bartolocli.SetCustomFlags(cmd)
@@ -397,6 +402,7 @@ func registermanagementKeysCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Administration")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)

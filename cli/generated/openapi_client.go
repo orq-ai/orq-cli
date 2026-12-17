@@ -15986,7 +15986,6 @@ func OpenapiExperimentRunExport(paramExperimentId string, paramRunId string, par
 		req = req.AddQuery("format", fmt.Sprintf("%v", paramFormat))
 	}
 
-	bartolocli.ExpectFile(req, false)
 	bartolocli.HandleBefore(handlerPath, params, req)
 
 	resp, err := req.Do()
@@ -15997,7 +15996,7 @@ func OpenapiExperimentRunExport(paramExperimentId string, paramRunId string, par
 	var decoded interface{}
 
 	if resp.StatusCode < 400 {
-		if err := bartolocli.UnmarshalFileResponse(resp, params, &decoded); err != nil {
+		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
 			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
 		}
 	} else {
@@ -17639,7 +17638,6 @@ func OpenapiDownloadBatchResults(paramBatchId string, params *viper.Viper) (*gen
 		req = req.AddQuery("file", fmt.Sprintf("%v", paramFile))
 	}
 
-	bartolocli.ExpectFile(req, true)
 	bartolocli.HandleBefore(handlerPath, params, req)
 
 	resp, err := req.Do()
@@ -17650,7 +17648,7 @@ func OpenapiDownloadBatchResults(paramBatchId string, params *viper.Viper) (*gen
 	var decoded interface{}
 
 	if resp.StatusCode < 400 {
-		if err := bartolocli.UnmarshalFileResponse(resp, params, &decoded); err != nil {
+		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
 			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
 		}
 	} else {

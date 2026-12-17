@@ -31,7 +31,7 @@ func registeridentitiesCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "create",
 			Short:   "Create an identity",
-			Long:    bartolocli.Markdown("Creates a new identity with a unique external_id. If an identity with the same external_id already exists, the operation will fail.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `avatar_url` (string)\n- `display_name` (string)\n- `email` (string)\n- `external_id` (string, required)\n- `metadata` (object)\n- `tags` (array)\n\nRequired fields: `external_id`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`). Map fields whose values are not always strings accept either a JSON object (keeps value types) or `key=value` pairs (sent as strings)."),
+			Long:    bartolocli.Markdown("Creates a new identity with a unique external_id. If an identity with the same external_id already exists, the operation will fail.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `avatar_url` (string)\n- `display_name` (string)\n- `email` (string)\n- `external_id` (string, required)\n- `metadata` (object)\n- `tags` (array)\n\nRequired fields: `external_id`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -69,7 +69,7 @@ func registeridentitiesCommands(root *cobra.Command) {
 						{
 							Name:        "metadata",
 							FlagName:    "metadata",
-							Type:        "json-map",
+							Type:        "string-map",
 							Description: "Custom JSON metadata stored with the identity.",
 						},
 						{
@@ -97,6 +97,7 @@ func registeridentitiesCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -129,7 +130,7 @@ func registeridentitiesCommands(root *cobra.Command) {
 				{
 					Name:        "metadata",
 					FlagName:    "metadata",
-					Type:        "json-map",
+					Type:        "string-map",
 					Description: "Custom JSON metadata stored with the identity.",
 				},
 				{
@@ -182,6 +183,7 @@ func registeridentitiesCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 		bartolocli.AddForceFlag(cmd)
 
@@ -223,6 +225,7 @@ func registeridentitiesCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 
 		cmd.Flags().Int64("limit", 0, "")
@@ -231,9 +234,9 @@ func registeridentitiesCommands(root *cobra.Command) {
 		cmd.Flags().String("search", "", "Case-insensitive search text matched against identity profile fields.")
 		cmd.Flags().String("filter-by-tags", "", "Return only identities that have all of these tags.")
 		cmd.Flags().Bool("include-metrics", false, "Include aggregate usage metrics on each returned identity.")
-		cmd.Flags().String("sort-by", "", "Field used to order the list. (one of: display_name, updated)")
+		cmd.Flags().String("sort-by", "", "Field used to order the list. (one of: IDENTITY_SORT_FIELD_DISPLAY_NAME, IDENTITY_SORT_FIELD_UPDATED)")
 		_ = cmd.RegisterFlagCompletionFunc("sort-by", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
-			return []string{"display_name", "updated"}, cobra.ShellCompDirectiveNoFileComp
+			return []string{"IDENTITY_SORT_FIELD_DISPLAY_NAME", "IDENTITY_SORT_FIELD_UPDATED"}, cobra.ShellCompDirectiveNoFileComp
 		})
 		cmd.Flags().Bool("include-budget", false, "When true, embed each identity's identity-scoped budget (config and limits only, no live usage) on the returned records. Adds one budget lookup for the page; omit to skip it.")
 
@@ -275,6 +278,7 @@ func registeridentitiesCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 
 		cmd.Flags().Bool("include-metrics", false, "Include aggregate usage metrics on the returned identity.")
@@ -300,7 +304,7 @@ func registeridentitiesCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "update id",
 			Short:   "Update an identity",
-			Long:    bartolocli.Markdown("Updates specific fields of an existing identity. Only the fields provided in the request body will be updated.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `avatar_url` (string)\n- `display_name` (string)\n- `email` (string)\n- `metadata` (object)\n- `tags` (array)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`). Map fields whose values are not always strings accept either a JSON object (keeps value types) or `key=value` pairs (sent as strings).\n\n## Arguments\n\n- `id` — Identity ID to update."),
+			Long:    bartolocli.Markdown("Updates specific fields of an existing identity. Only the fields provided in the request body will be updated.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `avatar_url` (string)\n- `display_name` (string)\n- `email` (string)\n- `metadata` (object)\n- `tags` (array)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `id` — Identity ID to update."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -332,7 +336,7 @@ func registeridentitiesCommands(root *cobra.Command) {
 						{
 							Name:        "metadata",
 							FlagName:    "metadata",
-							Type:        "json-map",
+							Type:        "string-map",
 							Description: "Replacement custom JSON metadata.",
 						},
 						{
@@ -360,6 +364,7 @@ func registeridentitiesCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -386,7 +391,7 @@ func registeridentitiesCommands(root *cobra.Command) {
 				{
 					Name:        "metadata",
 					FlagName:    "metadata",
-					Type:        "json-map",
+					Type:        "string-map",
 					Description: "Replacement custom JSON metadata.",
 				},
 				{

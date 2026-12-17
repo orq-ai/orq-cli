@@ -49,6 +49,7 @@ func registerbatchesCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 
 		bartolocli.SetCustomFlags(cmd)
@@ -144,6 +145,7 @@ func registerbatchesCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -218,25 +220,21 @@ func registerbatchesCommands(root *cobra.Command) {
 
 				bartolocli.MarkPassedFlags(cmd, params)
 
-				if err := bartolocli.CheckOutputFile(cmd); err != nil {
-					return err
-				}
-				bartolocli.StreamFiles(params)
 				_, decoded, err := OpenapiDownloadBatchResults(args[0], params)
 				if err != nil {
 					return bartolocli.OperationError(err)
 				}
 
-				if err := bartolocli.WriteResult(cmd, decoded, func() error { return bartolocli.Formatter.Format(decoded) }); err != nil {
-					return errors.Wrap(err, "writing the result failed")
+				if err := bartolocli.Formatter.Format(decoded); err != nil {
+					return errors.Wrap(err, "formatting failed")
 				}
 
 				return nil
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
-		bartolocli.AddOutputFileFlag(cmd)
 
 		cmd.Flags().String("file", "", "Which result file to download: output holds successful responses, errors holds the per-line failures. Defaults to output, and answers the errors file when the batch produced no output file. Requesting errors on a batch with no error file returns 409 output_unavailable. (one of: output, errors)")
 		_ = cmd.RegisterFlagCompletionFunc("file", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
@@ -281,6 +279,7 @@ func registerbatchesCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 
 		cmd.Flags().Int64("limit", 0, "Maximum number of batches to return, 1 to 100. Defaults to 20.")
@@ -328,6 +327,7 @@ func registerbatchesCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 
 		bartolocli.SetCustomFlags(cmd)
