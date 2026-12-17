@@ -116,9 +116,9 @@ func apiErrorFix(status int, body string, parsed auth.APIErrorBody) string {
 	case status == http.StatusForbidden && explicitAPIKey && strings.Contains(strings.ToLower(body), "out of scope"):
 		return "The API key is limited to other projects. Use a key that covers this one; `orq doctor` shows the key in use."
 	case status == http.StatusForbidden && explicitAPIKey && namesMissingPermission(parsed):
-		return "The API key lacks the permission this error names. Add it to the key, or use a key that has it; `orq doctor` shows the key in use. A permission the key settings do not offer may need a management key."
+		return "The API key lacks the permission this error names. Add it to the key, or use a key that has it; `orq doctor` shows the key in use. If the key already has it, check which projects the key covers. A permission the key settings do not offer may need a management key."
 	case status == http.StatusForbidden && namesMissingPermission(parsed):
-		return "Your login lacks the permission this error names. Ask a workspace admin to add it to your role; `orq doctor` shows the credential in use."
+		return "Your login lacks the permission this error names. Ask a workspace admin to add it to your role or, if your role has it, to give you access to the project; `orq doctor` shows the credential in use."
 	case status == http.StatusForbidden:
 		return forbiddenGuidance()
 	case status == http.StatusTooManyRequests:
@@ -129,19 +129,31 @@ func apiErrorFix(status int, body string, parsed auth.APIErrorBody) string {
 	return ""
 }
 
+// The API's reasons for its two "missing permission: <verb>" messages
+// (orquesta-web message ids common.missing_permission and
+// middleware.missing_permission).
+const (
+	reasonCommonMissingPermission     = "COMMON_MISSING_PERMISSION"
+	reasonMiddlewareMissingPermission = "MIDDLEWARE_MISSING_PERMISSION"
+)
+
+const missingPermissionPrefix = "missing permission: "
+
 // namesMissingPermission reports whether a 403 names the permission the
-// credential lacks: the insufficient_scope code with details.required, the
-// authz read or write reason, or the "Missing permission:" message that
-// routes without a structured body send. The CLI sends no Accept-Language, so
-// that message arrives as its English source.
+// credential lacks: the insufficient_scope code with details.required, one of
+// the API's permission reasons, or, for routes that send no reason, a message
+// starting with "Missing permission: " in either case. The CLI sends no
+// Accept-Language, so that message arrives as its English source.
 func namesMissingPermission(parsed auth.APIErrorBody) bool {
-	switch {
-	case parsed.Code == "insufficient_scope" && parsed.Required != "":
-		return true
-	case parsed.Reason == reasonNeedsReadPermission || parsed.Reason == reasonNeedsWritePermission:
+	if parsed.Code == "insufficient_scope" && parsed.Required != "" {
 		return true
 	}
-	return strings.HasPrefix(parsed.Summary, "Missing permission: ")
+	switch parsed.Reason {
+	case reasonNeedsReadPermission, reasonNeedsWritePermission,
+		reasonCommonMissingPermission, reasonMiddlewareMissingPermission:
+		return true
+	}
+	return strings.HasPrefix(strings.ToLower(parsed.Summary), missingPermissionPrefix)
 }
 
 // forbiddenGuidance explains a 403 the API gave no usable detail for. The API

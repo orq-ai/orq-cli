@@ -101,9 +101,30 @@ func TestExplainAPIError(t *testing.T) {
 			absent: []string{"Usual causes"},
 		},
 		{
+			name:   "the lowercase common.missing_permission message counts by its reason",
+			apiKey: true,
+			in:     "error calling operation: HTTP 403:\n" + `{"code":7,"message":"missing permission: workspace.delete","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"COMMON_MISSING_PERMISSION","domain":"orq.ai"}]}`,
+			want:   []string{"missing permission: workspace.delete", "The API key lacks the permission this error names", "projects the key covers"},
+			absent: []string{"Usual causes"},
+		},
+		{
+			name:   "a missing-permission reason counts whatever language the message is in",
+			apiKey: true,
+			in:     "error calling operation: HTTP 403:\n" + `{"code":7,"message":"Permissão ausente: skill.create","details":[{"reason":"MIDDLEWARE_MISSING_PERMISSION"}]}`,
+			want:   []string{"The API key lacks the permission this error names"},
+			absent: []string{"Usual causes"},
+		},
+		{
+			name:   "a lowercase message without a reason counts too",
+			apiKey: true,
+			in:     "error calling operation: HTTP 403:\n" + `{"message":"missing permission: workspace.delete"}`,
+			want:   []string{"The API key lacks the permission this error names"},
+			absent: []string{"Usual causes"},
+		},
+		{
 			name:   "a login session is not told to change a key",
 			in:     "error calling operation: HTTP 403:\n" + `{"error":"Missing permission: model.create"}`,
-			want:   []string{"Your login lacks the permission this error names", "workspace admin"},
+			want:   []string{"Your login lacks the permission this error names", "workspace admin", "access to the project"},
 			absent: []string{"Add it to the key", "Usual causes"},
 		},
 		{

@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -1089,7 +1090,7 @@ func (c *Client) jsonRequest(method, url, bearer string, body any, out any) erro
 	raw, _ := io.ReadAll(res.Body)
 	if res.StatusCode >= 400 {
 		body := ParseAPIErrorBody(res.StatusCode, raw)
-		return &APIError{Status: res.StatusCode, Msg: body.String(), Reason: apiErrorReason(raw), Body: body}
+		return &APIError{Status: res.StatusCode, Msg: body.String(), Reason: body.Reason, Body: body}
 	}
 	if out != nil && len(raw) > 0 {
 		if err := json.Unmarshal(raw, out); err != nil {
@@ -1143,8 +1144,9 @@ type APIErrorBody struct {
 	Details   []string
 	DocURL    string
 	RequestID string
-	// Code is the API's error code: the body's string `code`, else the slug of
-	// a docs.orq.ai/errors/<code> link. Empty when the response named none.
+	// Code is the API's error code: the body's string `code`, else the one in
+	// its `error` object, else the slug of a docs.orq.ai/errors/<code> link.
+	// Empty when the response named none.
 	Code string
 	// Reason is the machine-readable details reason, such as
 	// AUTHZ_NOT_AUTHORIZED_REQUIRES_READ_PERMISSION. Empty when none was sent.
@@ -1166,6 +1168,40 @@ func errorFieldMessage(raw json.RawMessage) string {
 	}
 	_ = json.Unmarshal(raw, &nested)
 	return nested.Message
+}
+
+// errorFieldExtras reads what an `error` object carries beside its message: the
+// string code, and every other non-empty field (param, type, the router's
+// failures) as a "name: value" line, so reading the message loses nothing.
+func errorFieldExtras(raw json.RawMessage) (code string, lines []string) {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(raw, &fields) != nil {
+		return "", nil
+	}
+	_ = json.Unmarshal(fields["code"], &code)
+	for name, value := range fields {
+		if name == "message" || name == "code" {
+			continue
+		}
+		text := string(value)
+		var s string
+		if json.Unmarshal(value, &s) == nil {
+			text = s // also turns null into ""
+		}
+		if strings.TrimSpace(text) != "" {
+			lines = append(lines, name+": "+boundedText(text))
+		}
+	}
+	sort.Strings(lines)
+	return strings.TrimSpace(code), lines
+}
+
+// boundedText caps response text so it cannot flood the terminal.
+func boundedText(text string) string {
+	if len(text) > 400 {
+		return text[:400] + "…"
+	}
+	return text
 }
 
 // DefaultAPIDocURL is the docs link shown when the response carried none.
@@ -1231,10 +1267,11 @@ func ParseAPIErrorBody(status int, raw []byte) APIErrorBody {
 	// a bounded copy of its response rather than flooding the terminal.
 	trimmed := strings.TrimSpace(string(raw))
 	if !parsed && trimmed != "" {
-		if len(trimmed) > 400 {
-			trimmed = trimmed[:400] + "…"
-		}
-		out.Details = append(out.Details, trimmed)
+		out.Details = append(out.Details, boundedText(trimmed))
+	}
+	errorCode, errorLines := errorFieldExtras(body.Error)
+	if parsed {
+		out.Details = append(out.Details, errorLines...)
 	}
 	out.DocURL = body.DocURL
 	if out.DocURL == "" {
@@ -1249,6 +1286,8 @@ func ParseAPIErrorBody(status int, raw []byte) APIErrorBody {
 	var code string
 	if json.Unmarshal(body.Code, &code) == nil && strings.TrimSpace(code) != "" {
 		out.Code = strings.TrimSpace(code)
+	} else if errorCode != "" {
+		out.Code = errorCode
 	} else if m := errorDocSlug.FindStringSubmatch(body.DocURL); m != nil {
 		out.Code = m[1]
 	}
