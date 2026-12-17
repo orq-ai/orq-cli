@@ -137,19 +137,31 @@ func TestParseArgvChecksSessionFlagsAgainstTheFinalState(t *testing.T) {
 
 func TestParseArgvScopesSessionFlagsToAgentsThatHonourThem(t *testing.T) {
 	supported := []string{"claude", "codex", "opencode", "kilo", "gemini"}
+	// antigravity sends the thread and metadata headers but takes no MCP env auth.
+	headersOnly := []string{"antigravity"}
 	for _, def := range Agents() {
 		opts := def.ParseOptions()
 		_, _, authErr := ParseArgv([]string{"--mcp-auth", "env"}, opts)
 		_, _, threadErr := ParseArgv([]string{"--thread-id", "x"}, opts)
 		_, _, metadataErr := ParseArgv([]string{"--metadata", "k=v"}, opts)
-		if slices.Contains(supported, def.Name) {
+		switch {
+		case slices.Contains(supported, def.Name):
 			// Router defaults off for every agent but claude, and that must not
 			// read as --no-gateway.
 			if authErr != nil || threadErr != nil || metadataErr != nil {
 				t.Errorf("%s: %v / %v / %v", def.Name, authErr, threadErr, metadataErr)
 			}
-		} else if authErr == nil || threadErr == nil || metadataErr == nil {
-			t.Errorf("%s: accepted a flag launch cannot honour there", def.Name)
+		case slices.Contains(headersOnly, def.Name):
+			if threadErr != nil || metadataErr != nil {
+				t.Errorf("%s: %v / %v", def.Name, threadErr, metadataErr)
+			}
+			if authErr == nil {
+				t.Errorf("%s: accepted --mcp-auth, which launch cannot honour there", def.Name)
+			}
+		default:
+			if authErr == nil || threadErr == nil || metadataErr == nil {
+				t.Errorf("%s: accepted a flag launch cannot honour there", def.Name)
+			}
 		}
 
 		// Help lists --mcp-auth only where env is supported, so elsewhere even

@@ -47,6 +47,7 @@ Session tokens expire after an hour; run 'orq setup' to mint a durable key.`,
 		def := def
 		root.AddCommand(&cobra.Command{
 			Use:                def.Name,
+			Aliases:            def.Aliases,
 			Short:              "Launch " + def.Label,
 			DisableFlagParsing: true,
 			// DisableFlagParsing hides our flags from cobra's completion
