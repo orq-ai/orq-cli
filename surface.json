@@ -139,7 +139,7 @@
         },
         {
           "name": "variables",
-          "type": "stringToString"
+          "type": "json|key=value"
         }
       ]
     },
@@ -373,7 +373,7 @@
         },
         {
           "name": "metadata",
-          "type": "stringToString"
+          "type": "json|key=value"
         },
         {
           "name": "stdin",
@@ -389,7 +389,7 @@
         },
         {
           "name": "variables",
-          "type": "stringToString"
+          "type": "json|key=value"
         }
       ]
     },
@@ -478,7 +478,7 @@
         },
         {
           "name": "metadata",
-          "type": "stringToString"
+          "type": "json|key=value"
         },
         {
           "name": "model",
@@ -518,7 +518,7 @@
         },
         {
           "name": "variables",
-          "type": "stringToString"
+          "type": "json|key=value"
         }
       ]
     },
@@ -561,7 +561,7 @@
         },
         {
           "name": "metadata",
-          "type": "stringToString"
+          "type": "json|key=value"
         },
         {
           "name": "stdin",
@@ -581,7 +581,7 @@
         },
         {
           "name": "variables",
-          "type": "stringToString"
+          "type": "json|key=value"
         }
       ]
     },
@@ -644,7 +644,7 @@
         },
         {
           "name": "metadata",
-          "type": "stringToString"
+          "type": "json|key=value"
         },
         {
           "name": "model",
@@ -688,7 +688,7 @@
         },
         {
           "name": "variables",
-          "type": "stringToString"
+          "type": "json|key=value"
         }
       ]
     },
@@ -778,7 +778,7 @@
         },
         {
           "name": "variables",
-          "type": "stringToString"
+          "type": "json|key=value"
         },
         {
           "name": "version-description",
@@ -841,7 +841,7 @@
         },
         {
           "name": "metadata",
-          "type": "stringToString"
+          "type": "json|key=value"
         },
         {
           "name": "stdin",
@@ -861,7 +861,7 @@
         },
         {
           "name": "variables",
-          "type": "stringToString"
+          "type": "json|key=value"
         }
       ]
     },
@@ -2137,7 +2137,7 @@
         },
         {
           "name": "variables",
-          "type": "stringToString"
+          "type": "json|key=value"
         },
         {
           "name": "verbosity",
@@ -2322,7 +2322,7 @@
         },
         {
           "name": "questions",
-          "type": "stringToString"
+          "type": "json|key=value"
         },
         {
           "name": "retry",
@@ -2775,7 +2775,7 @@
         },
         {
           "name": "inputs",
-          "type": "stringToString"
+          "type": "json|key=value"
         },
         {
           "name": "messages",
@@ -2845,7 +2845,7 @@
         },
         {
           "name": "questions",
-          "type": "stringToString"
+          "type": "json|key=value"
         },
         {
           "name": "retry",
@@ -2879,7 +2879,7 @@
       "flags": [
         {
           "name": "context",
-          "type": "stringToString"
+          "type": "json|key=value"
         },
         {
           "name": "documents",
@@ -2891,7 +2891,7 @@
         },
         {
           "name": "extra-params",
-          "type": "stringToString"
+          "type": "json|key=value"
         },
         {
           "name": "file-ids",
@@ -2907,7 +2907,7 @@
         },
         {
           "name": "inputs",
-          "type": "stringToString"
+          "type": "json|key=value"
         },
         {
           "name": "invoke-options",
@@ -2927,7 +2927,7 @@
         },
         {
           "name": "metadata",
-          "type": "stringToString"
+          "type": "json|key=value"
         },
         {
           "name": "prefix-messages",
@@ -2949,7 +2949,7 @@
       "flags": [
         {
           "name": "context",
-          "type": "stringToString"
+          "type": "json|key=value"
         },
         {
           "name": "documents",
@@ -2961,7 +2961,7 @@
         },
         {
           "name": "extra-params",
-          "type": "stringToString"
+          "type": "json|key=value"
         },
         {
           "name": "file-ids",
@@ -2977,7 +2977,7 @@
         },
         {
           "name": "inputs",
-          "type": "stringToString"
+          "type": "json|key=value"
         },
         {
           "name": "invoke-options",
@@ -2997,7 +2997,7 @@
         },
         {
           "name": "metadata",
-          "type": "stringToString"
+          "type": "json|key=value"
         },
         {
           "name": "prefix-messages",
@@ -3063,7 +3063,7 @@
       "flags": [
         {
           "name": "context",
-          "type": "stringToString"
+          "type": "json|key=value"
         },
         {
           "name": "documents",
@@ -3075,7 +3075,7 @@
         },
         {
           "name": "extra-params",
-          "type": "stringToString"
+          "type": "json|key=value"
         },
         {
           "name": "file-ids",
@@ -3091,7 +3091,7 @@
         },
         {
           "name": "inputs",
-          "type": "stringToString"
+          "type": "json|key=value"
         },
         {
           "name": "invoke-options",
@@ -3111,7 +3111,7 @@
         },
         {
           "name": "metadata",
-          "type": "stringToString"
+          "type": "json|key=value"
         },
         {
           "name": "prefix-messages",
@@ -3551,7 +3551,7 @@
         },
         {
           "name": "variables",
-          "type": "stringToString"
+          "type": "json|key=value"
         }
       ]
     },
@@ -3643,7 +3643,7 @@
         },
         {
           "name": "payload",
-          "type": "stringToString"
+          "type": "json|key=value"
         },
         {
           "name": "project-id",
@@ -4097,7 +4097,7 @@
         },
         {
           "name": "value",
-          "type": "stringToString"
+          "type": "json|key=value"
         }
       ]
     },
@@ -4971,7 +4971,7 @@
         },
         {
           "name": "metadata",
-          "type": "stringToString"
+          "type": "json|key=value"
         },
         {
           "name": "stdin",
@@ -5071,7 +5071,7 @@
         },
         {
           "name": "metadata",
-          "type": "stringToString"
+          "type": "json|key=value"
         },
         {
           "name": "stdin",
@@ -5851,7 +5851,7 @@
         },
         {
           "name": "metadata",
-          "type": "stringToString"
+          "type": "json|key=value"
         },
         {
           "name": "stdin",
@@ -7578,7 +7578,7 @@
         },
         {
           "name": "configuration",
-          "type": "stringToString"
+          "type": "json|key=value"
         },
         {
           "name": "display-name",
@@ -9529,7 +9529,7 @@
         },
         {
           "name": "variables",
-          "type": "stringToString"
+          "type": "json|key=value"
         }
       ]
     },
