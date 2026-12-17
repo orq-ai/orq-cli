@@ -33,7 +33,7 @@ func registerliveCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "create-session",
 			Short:   "Create a Live WebRTC session",
-			Long:    bartolocli.Markdown("Exchanges a WebRTC SDP offer for an answer and starts a GPT-Live session. Apply the returned answer to the peer connection and send Live events over the data channel. Requires an API key with `realtime.execute`.\n\nVoice usage is billed by the second at the active or standby rate. Set `wake_policy.type` to `speech` to start inference on speech. Set `idle_timeout_s` to return the session to standby after inactivity. Use client delegation to run backend work in your application.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `session` (object, required)\n- `transport` (object, required)\n\nRequired fields: `session`, `transport`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
+			Long:    bartolocli.Markdown("Exchanges a WebRTC SDP offer for an answer and starts an OpenAI or Google Live session. Apply the returned answer to the peer connection and send Live events over the data channel. Requires an API key with `realtime.execute`.\n\nGoogle Live sessions use the workspace Google AI integration and accept native Google session configuration. For OpenAI Live, voice usage is billed by the second at the active or standby rate. Set `wake_policy.type` to `speech` to start inference on speech. Set `idle_timeout_s` to return the session to standby after inactivity. Use client delegation to run backend work in your application.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `session` (object, required)\n- `transport` (object, required)\n\nRequired fields: `session`, `transport`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -75,7 +75,6 @@ func registerliveCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)

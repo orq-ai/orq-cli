@@ -49,7 +49,6 @@ func registermodelCatalogCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 
 		bartolocli.SetCustomFlags(cmd)
@@ -90,7 +89,6 @@ func registermodelCatalogCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 
 		cmd.Flags().Int64("limit", 0, "Page size, 1–1000. Unset returns every non-deprecated model in one response.")
@@ -147,7 +145,6 @@ func registermodelCatalogCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 
 		cmd.Flags().Int64("limit", 0, "Page size, 1–1000. Unset returns every non-deprecated model in one response.")

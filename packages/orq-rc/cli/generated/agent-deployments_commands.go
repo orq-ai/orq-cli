@@ -31,7 +31,7 @@ func registeragentDeploymentsCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "create agent-key",
 			Short:   "CreateAgentDeployment",
-			Long:    bartolocli.Markdown("\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `agent_version` (string)\n- `budget` (object)\n- `description` (string)\n- `display_name` (string)\n- `key` (string)\n- `limits` (object)\n- `metadata` (object)\n- `payload` (object)\n- ... and 2 more fields\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `agent-key`"),
+			Long:    bartolocli.Markdown("\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `agent_version` (string)\n- `budget` (object)\n- `description` (string)\n- `display_name` (string)\n- `key` (string)\n- `limits` (object)\n- `metadata` (object)\n- `payload` (object)\n- ... and 2 more fields\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`). Map fields whose values are not always strings accept either a JSON object (keeps value types) or `key=value` pairs (sent as strings).\n\n## Arguments\n\n- `agent-key`"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -81,7 +81,7 @@ func registeragentDeploymentsCommands(root *cobra.Command) {
 						{
 							Name:        "metadata",
 							FlagName:    "metadata",
-							Type:        "string-map",
+							Type:        "json-map",
 							Description: "",
 						},
 						{
@@ -126,7 +126,6 @@ func registeragentDeploymentsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "Managed agents")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -171,7 +170,7 @@ func registeragentDeploymentsCommands(root *cobra.Command) {
 				{
 					Name:        "metadata",
 					FlagName:    "metadata",
-					Type:        "string-map",
+					Type:        "json-map",
 					Description: "",
 				},
 				{
@@ -241,7 +240,6 @@ func registeragentDeploymentsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "Managed agents")
 		parent.AddCommand(cmd)
 		bartolocli.AddForceFlag(cmd)
 
@@ -283,14 +281,13 @@ func registeragentDeploymentsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "Managed agents")
 		parent.AddCommand(cmd)
 
 		cmd.Flags().Int64("limit", 0, "")
 		cmd.Flags().String("starting-after", "", "")
-		cmd.Flags().String("status", "", " (one of: AGENT_DEPLOYMENT_STATUS_ACTIVE, AGENT_DEPLOYMENT_STATUS_PAUSED, AGENT_DEPLOYMENT_STATUS_ARCHIVED)")
+		cmd.Flags().String("status", "", " (one of: active, paused, archived)")
 		_ = cmd.RegisterFlagCompletionFunc("status", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
-			return []string{"AGENT_DEPLOYMENT_STATUS_ACTIVE", "AGENT_DEPLOYMENT_STATUS_PAUSED", "AGENT_DEPLOYMENT_STATUS_ARCHIVED"}, cobra.ShellCompDirectiveNoFileComp
+			return []string{"active", "paused", "archived"}, cobra.ShellCompDirectiveNoFileComp
 		})
 		cmd.Flags().String("search", "", "")
 
@@ -332,14 +329,13 @@ func registeragentDeploymentsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "Managed agents")
 		parent.AddCommand(cmd)
 
 		cmd.Flags().Int64("limit", 0, "")
 		cmd.Flags().String("starting-after", "", "")
-		cmd.Flags().String("status", "", " (one of: AGENT_DEPLOYMENT_RUN_STATUS_UNSPECIFIED, AGENT_DEPLOYMENT_RUN_STATUS_QUEUED, AGENT_DEPLOYMENT_RUN_STATUS_RUNNING, AGENT_DEPLOYMENT_RUN_STATUS_COMPLETED, AGENT_DEPLOYMENT_RUN_STATUS_FAILED, AGENT_DEPLOYMENT_RUN_STATUS_SKIPPED)")
+		cmd.Flags().String("status", "", " (one of: queued, running, completed, failed, skipped)")
 		_ = cmd.RegisterFlagCompletionFunc("status", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
-			return []string{"AGENT_DEPLOYMENT_RUN_STATUS_UNSPECIFIED", "AGENT_DEPLOYMENT_RUN_STATUS_QUEUED", "AGENT_DEPLOYMENT_RUN_STATUS_RUNNING", "AGENT_DEPLOYMENT_RUN_STATUS_COMPLETED", "AGENT_DEPLOYMENT_RUN_STATUS_FAILED", "AGENT_DEPLOYMENT_RUN_STATUS_SKIPPED"}, cobra.ShellCompDirectiveNoFileComp
+			return []string{"queued", "running", "completed", "failed", "skipped"}, cobra.ShellCompDirectiveNoFileComp
 		})
 
 		bartolocli.SetCustomFlags(cmd)
@@ -380,7 +376,6 @@ func registeragentDeploymentsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "Managed agents")
 		parent.AddCommand(cmd)
 
 		bartolocli.SetCustomFlags(cmd)
@@ -421,7 +416,6 @@ func registeragentDeploymentsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "Managed agents")
 		parent.AddCommand(cmd)
 
 		bartolocli.SetCustomFlags(cmd)
@@ -481,7 +475,6 @@ func registeragentDeploymentsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "Managed agents")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddBodyFieldFlags(cmd,
@@ -521,7 +514,7 @@ func registeragentDeploymentsCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "update agent-key deployment-id",
 			Short:   "UpdateAgentDeployment",
-			Long:    bartolocli.Markdown("\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `agent_version` (string)\n- `budget` (object)\n- `description` (string)\n- `display_name` (string)\n- `limits` (object)\n- `metadata` (object)\n- `payload` (object)\n- `status` (string)\n- ... and 1 more fields\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `agent-key`\n- `deployment-id`"),
+			Long:    bartolocli.Markdown("\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `agent_version` (string)\n- `budget` (object)\n- `description` (string)\n- `display_name` (string)\n- `limits` (object)\n- `metadata` (object)\n- `payload` (object)\n- `status` (string)\n- ... and 1 more fields\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`). Map fields whose values are not always strings accept either a JSON object (keeps value types) or `key=value` pairs (sent as strings).\n\n## Arguments\n\n- `agent-key`\n- `deployment-id`"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(2),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -565,7 +558,7 @@ func registeragentDeploymentsCommands(root *cobra.Command) {
 						{
 							Name:        "metadata",
 							FlagName:    "metadata",
-							Type:        "string-map",
+							Type:        "json-map",
 							Description: "",
 						},
 						{
@@ -610,7 +603,6 @@ func registeragentDeploymentsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "Managed agents")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -649,7 +641,7 @@ func registeragentDeploymentsCommands(root *cobra.Command) {
 				{
 					Name:        "metadata",
 					FlagName:    "metadata",
-					Type:        "string-map",
+					Type:        "json-map",
 					Description: "",
 				},
 				{
