@@ -213,7 +213,7 @@ func agentRegistry() []agentSpec {
 			tracePluginWired:   antigravityTracePluginWired,
 			tracePluginName:    antigravityTracePluginName,
 			tracePluginRef:     antigravityTracePluginName,
-			tracePluginDryRun:  "copies the " + antigravityTracePluginName + " plugin here and stores its API key in orq.json",
+			tracePluginDryRun:  "copies the " + antigravityTracePluginName + " plugin here and stores its API key in ~/.gemini/orq/" + antigravityTracePluginName + ".json",
 		},
 		{
 			ID:     "kimi",
