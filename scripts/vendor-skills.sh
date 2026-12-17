@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Syncs the skills tree and the orq-trace and orq-trace-opencode plugins from orq-ai/assistant-plugins
+# Syncs the skills tree and the orq-trace, orq-trace-opencode and orq-trace-pi plugins from orq-ai/assistant-plugins
 # into the CLI for embedding. The result is committed so builds are hermetic.
 # Callers: .github/workflows/vendor-skills.yml opens a PR when assistant-plugins
 # releases, and CI re-runs it at the committed ref to prove the tree is
@@ -11,6 +11,7 @@ REF="${1:?usage: vendor-skills.sh <git-ref>}"
 DEST="cli/custom/skills/assets"
 TRACE_DEST="cli/custom/launch/assets/orq-trace"
 OPENCODE_SESSION_DEST="cli/custom/launch/assets/orq-trace-opencode"
+PI_SESSION_DEST="cli/custom/launch/assets/orq-trace-pi"
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -25,7 +26,8 @@ resolved="$(git -C "$tmp/src" rev-parse HEAD)"
 skills="$tmp/out/skills"
 trace="$tmp/out/orq-trace"
 opencode_session="$tmp/out/orq-trace-opencode"
-mkdir -p "$skills" "$trace/.claude-plugin" "$opencode_session"
+pi_session="$tmp/out/orq-trace-pi"
+mkdir -p "$skills" "$trace/.claude-plugin" "$opencode_session" "$pi_session"
 cp -R "$tmp/src/skills/." "$skills/"
 
 # Only what the plugin runs: hooks and sources here, the manifest below.
@@ -53,6 +55,13 @@ for part in index.js src package.json; do
   cp -R "$tmp/src/plugins/orq-trace-opencode/$part" "$opencode_session/"
 done
 
+# The Pi extension has the same layout: package.json names index.js as the
+# extension entry, and `orq launch pi` copies the directory into the session's
+# agent dir.
+for part in index.js src package.json; do
+  cp -R "$tmp/src/plugins/orq-trace-pi/$part" "$pi_session/"
+done
+
 cat > "$skills/SOURCE.json" <<JSON
 {"repo": "$REPO", "ref": "$REF", "commit": "$resolved"}
 JSON
@@ -61,6 +70,9 @@ cat > "$trace/SOURCE.json" <<JSON
 JSON
 cat > "$opencode_session/SOURCE.json" <<JSON
 {"repo": "$REPO", "ref": "$REF", "commit": "$resolved", "path": "plugins/orq-trace-opencode"}
+JSON
+cat > "$pi_session/SOURCE.json" <<JSON
+{"repo": "$REPO", "ref": "$REF", "commit": "$resolved", "path": "plugins/orq-trace-pi"}
 JSON
 
 # The CLI embeds every top-level directory as a skill, so each needs a SKILL.md.
@@ -71,15 +83,16 @@ for dir in "$skills"/*/; do
   fi
 done
 
-rm -rf "$DEST" "$TRACE_DEST" "$OPENCODE_SESSION_DEST"
-mkdir -p "$(dirname "$DEST")" "$(dirname "$TRACE_DEST")" "$(dirname "$OPENCODE_SESSION_DEST")"
+rm -rf "$DEST" "$TRACE_DEST" "$OPENCODE_SESSION_DEST" "$PI_SESSION_DEST"
+mkdir -p "$(dirname "$DEST")" "$(dirname "$TRACE_DEST")" "$(dirname "$OPENCODE_SESSION_DEST")" "$(dirname "$PI_SESSION_DEST")"
 mv "$skills" "$DEST"
 mv "$trace" "$TRACE_DEST"
 mv "$opencode_session" "$OPENCODE_SESSION_DEST"
+mv "$pi_session" "$PI_SESSION_DEST"
 
 # The binary embeds the working tree, but git commits only what it does not
 # ignore. A vendored file matching .gitignore would ship without being on main.
-ignored="$(git ls-files --others --ignored --exclude-standard -- "$DEST" "$TRACE_DEST" "$OPENCODE_SESSION_DEST")"
+ignored="$(git ls-files --others --ignored --exclude-standard -- "$DEST" "$TRACE_DEST" "$OPENCODE_SESSION_DEST" "$PI_SESSION_DEST")"
 if [ -n "$ignored" ]; then
   printf 'error: vendored files are git-ignored, so they would not be committed:\n%s\n' "$ignored" >&2
   exit 1
@@ -87,4 +100,5 @@ fi
 
 echo "vendored the orq-trace plugin"
 echo "vendored the orq-trace-opencode plugin"
+echo "vendored the orq-trace-pi plugin"
 echo "vendored $(find "$DEST" -maxdepth 1 -mindepth 1 -type d | wc -l | tr -d ' ') skills from $resolved"

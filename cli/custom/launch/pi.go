@@ -1,10 +1,27 @@
 package launch
 
 import (
+	"embed"
 	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
 )
+
+// piSessionPlugin is the orq-trace-pi extension vendored from
+// orq-ai/assistant-plugins. Its SOURCE.json records the plugin ref.
+//
+//go:embed all:assets/orq-trace-pi
+var piSessionPlugin embed.FS
+
+// PiSessionPlugin returns the embedded extension with index.js at its root.
+func PiSessionPlugin() fs.FS {
+	plugin, err := fs.Sub(piSessionPlugin, "assets/orq-trace-pi")
+	if err != nil {
+		panic(err)
+	}
+	return plugin
+}
 
 const (
 	DefaultPiModel = "openai/gpt-5.6-terra"
@@ -12,7 +29,14 @@ const (
 	// Pi (github.com/badlogic/pi-mono) takes custom providers via a
 	// models.json in its agent dir; "openai-completions" = /chat/completions.
 	PiProvider = "orq"
+
+	piSessionPluginName = "orq-trace-pi"
 )
+
+const piCaptureHelp = `  --capture <mode>      workspace (default): capture the session as an orq thread,
+                        loading the orq-trace-pi extension for this session only.
+                        off: the extension sends nothing
+`
 
 func piAgent() AgentDef {
 	return AgentDef{
@@ -22,6 +46,8 @@ func piAgent() AgentDef {
 		InstallHint:   "npm install -g @earendil-works/pi-coding-agent (https://github.com/badlogic/pi-mono)",
 		FetchesModels: true,
 		AllowModels:   true,
+		Capturable:    true,
+		CaptureHelp:   piCaptureHelp,
 		Prompt: &PromptMapping{
 			Flags:  []string{"-p", "--prompt"},
 			ToArgs: func(v string) []string { return []string{"-p", v} },
@@ -49,7 +75,22 @@ func resolvePi(ctx *AgentContext) (*LaunchPlan, error) {
 		modelEnvKey:   "PI_MODEL",
 		modelsEnvKey:  "PI_MODELS",
 		apiKeyRef:     "$ORQ_API_KEY",
+		extendPlan:    wirePiSession,
 	})
+}
+
+// wirePiSession copies the orq-trace-pi extension into the session's agent
+// dir, where pi loads <agent dir>/extensions/*. It is copied when capture is
+// off too: the extension then sends nothing but still sets the session id
+// header that groups the session's gateway calls into one thread.
+func wirePiSession(ctx *AgentContext, plan *LaunchPlan, dir, _ string) error {
+	plan.Capture = CaptureMode(ctx.Flags)
+	if plan.Capture == CaptureOff {
+		plan.Env["ORQ_TRACE_DISABLED"] = "1"
+	} else {
+		plan.Env["ORQ_OTLP_ENDPOINT"] = OTLPEndpoint(ctx.Creds.APIBaseURL)
+	}
+	return os.CopyFS(filepath.Join(dir, "extensions", piSessionPluginName), PiSessionPlugin())
 }
 
 // piLikeSpec is what differs between the agents launched through pi's
