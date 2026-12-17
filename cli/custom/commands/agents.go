@@ -208,6 +208,18 @@ func agentRegistry() []agentSpec {
 			tracePluginDryRun:  "copies the " + openCodeSessionPluginName + " plugin next to opencode.json and lists it under plugins",
 		},
 		{
+			ID:                 "antigravity",
+			Label:              "Antigravity",
+			detect:             detectAntigravity,
+			otelConfig:         antigravityPluginPath,
+			connectTracePlugin: connectAntigravityTracePlugin,
+			removeTracePlugin:  removeAntigravityTracePlugin,
+			tracePluginWired:   antigravityTracePluginWired,
+			tracePluginName:    antigravityTracePluginName,
+			tracePluginRef:     antigravityTracePluginName,
+			tracePluginDryRun:  "copies the " + antigravityTracePluginName + " plugin here and stores its API key in ~/.gemini/orq/" + antigravityTracePluginName + ".json",
+		},
+		{
 			ID:     "kimi",
 			Label:  "Kimi Code",
 			detect: detectAny(".kimi-code", ".kimi"),

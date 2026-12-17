@@ -153,6 +153,8 @@ type tracePluginOutcome struct {
 	// NoKey means the plugin has no key of its own: connect ran on the login
 	// token, which expires within the hour.
 	NoKey bool
+	// NoKeyHint replaces the default NoKey line in connect's output.
+	NoKeyHint string
 }
 
 // connectClaudeTracePlugin installs the orq-trace plugin through Claude's
@@ -370,7 +372,11 @@ func tracePluginDetail(o tracePluginOutcome) string {
 		return "installed by you" + version + "; left as is"
 	}
 	if o.NoKey && detail != "" {
-		detail += "; no API key set, so it uses ORQ_API_KEY from the environment"
+		hint := o.NoKeyHint
+		if hint == "" {
+			hint = "no API key set, so it uses ORQ_API_KEY from the environment"
+		}
+		detail += "; " + hint
 	}
 	return detail
 }
