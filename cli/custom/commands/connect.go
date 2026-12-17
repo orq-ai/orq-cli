@@ -39,6 +39,14 @@ func partitionConnectArgs(args []string) (agents, caps []string, err error) {
 	for _, id := range agentIDs() {
 		known[id] = true
 	}
+	aliasOf := map[string]string{}
+	for _, def := range launch.Agents() {
+		for _, alias := range def.Aliases {
+			if known[def.Name] {
+				aliasOf[alias] = def.Name
+			}
+		}
+	}
 	isCap := map[string]bool{}
 	for _, c := range connectCapabilities {
 		isCap[c] = true
@@ -48,6 +56,9 @@ func partitionConnectArgs(args []string) (agents, caps []string, err error) {
 		a = strings.ToLower(strings.TrimSpace(a))
 		if a == capOtelAlias {
 			a = capCapture
+		}
+		if id, ok := aliasOf[a]; ok {
+			a = id
 		}
 		if a == "" || seen[a] {
 			continue

@@ -45,6 +45,7 @@ const antigravityCaptureHelp = `  --capture <mode>      workspace (default): the
 func antigravityAgent() AgentDef {
 	return AgentDef{
 		Name:           "antigravity",
+		Aliases:        []string{"agy"},
 		Binary:         "agy",
 		Label:          "Antigravity CLI",
 		InstallHint:    "Install the Antigravity CLI from https://antigravity.google/docs/cli",

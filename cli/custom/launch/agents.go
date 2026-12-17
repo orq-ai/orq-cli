@@ -2,6 +2,7 @@ package launch
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -63,7 +64,10 @@ func (p *LaunchPlan) AddCleanup(fn func()) {
 
 // AgentDef describes one launchable coding agent.
 type AgentDef struct {
-	Name        string
+	Name string
+	// Aliases are other names the agent answers to in launch and connect,
+	// such as its binary's name.
+	Aliases     []string
 	Binary      string
 	Label       string
 	InstallHint string
@@ -138,7 +142,7 @@ func Agents() []AgentDef {
 // FindAgent looks up an agent by name.
 func FindAgent(name string) *AgentDef {
 	for _, def := range Agents() {
-		if def.Name == name {
+		if def.Name == name || slices.Contains(def.Aliases, name) {
 			return &def
 		}
 	}

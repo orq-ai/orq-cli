@@ -5895,7 +5895,10 @@
     },
     {
       "path": "orq launch antigravity",
-      "use": "antigravity"
+      "use": "antigravity",
+      "aliases": [
+        "agy"
+      ]
     },
     {
       "path": "orq launch claude",
