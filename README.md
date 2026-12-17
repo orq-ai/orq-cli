@@ -143,7 +143,7 @@ skills check, and `orq doctor -o json` returns the full value at
 |---|---|---|
 | `kimi` | `[providers.orq]` + the model list into `~/.kimi-code/config.toml` | just running `kimi` (default filled when absent) |
 | `codex` | a self-contained profile at `$CODEX_HOME/orq.config.toml` (default `~/.codex/`) | `codex --profile orq` |
-| `opencode` | `provider` blocks merged into `~/.config/opencode/opencode.json` | picking an **Orq AI Gateway** model in the picker |
+| `opencode` | `provider` blocks in `~/.config/opencode/opencode.json` and an owner-only gateway key file beside it | picking an **Orq AI Gateway** model in the picker |
 | `kilo` | `provider` blocks merged into `~/.config/kilo/kilo.json` | picking an **Orq AI Gateway** model in the picker |
 | `pi` | an `orq` provider merged into `$PI_CODING_AGENT_DIR/models.json` (default `~/.pi/agent/`) | `pi --model orq/<model>`, or the `/model` picker |
 | `omp` | `providers.orq` merged into `$PI_CODING_AGENT_DIR/models.yml` (default `~/.omp/agent/`), and the `orq-workspace` MCP entry into `$PI_CODING_AGENT_DIR/mcp.json` | `omp --model orq/<model>`, or the model picker |
@@ -154,6 +154,8 @@ skills check, and `orq doctor -o json` returns the full value at
 `orq connect omp` wires the default agent dir only (`$PI_CODING_AGENT_DIR`, default `~/.omp/agent/`). omp's named profiles keep their own directories and ignore that variable, so a session started under a named profile does not see the provider or the MCP entry.
 
 Models come from the live gateway catalogue (enabled chat models with tool calling), keyed by their canonical ref. The default the agent opens with is chosen from that ranking. `orq setup` sends no model call of its own: a probe would bill your credits and open a trace in your workspace to prove something you did not ask to have proven. Your first agent request is the test.
+
+OpenCode gateway connections keep a plaintext copy of the selected durable API key in an owner-only file beside `opencode.json`. OpenCode reads the key from that file when you start it directly. Reconnect to refresh the key and use `orq disconnect opencode gateway` to remove it. The session capture plugin still reads `ORQ_API_KEY` from its environment.
 
 Your API key is **not written into an agent config**, with one exception — those configs reference the `ORQ_API_KEY` environment variable. A gateway key minted from a browser login belongs to the server-keyed `~/.orq/sessions/<host>.json` login, stored with its tokens (see [OAuth device login](#oauth-device-login-interactive)); a saved API-key profile lives in `~/.orq/credentials.json`. Setup also writes the effective key to `~/.orq/env`, which it offers to source from your shell profile (`~/.orq/env.fish` for fish). These credential files are mode 0600.
 
@@ -167,7 +169,7 @@ Connect and disconnect take agents and capabilities as arguments, plus:
 
 | Flag | Effect |
 |---|---|
-| `--api-key <key>` | Use this key for the run; it is not saved |
+| `--api-key <key>` | Use this key instead of the selected credential. Gateway wiring may save a copy for the agent. |
 | `--dry-run` | Show the files that would change, write nothing (connect only) |
 | `--yes` | Act on every detected agent without asking |
 | `--status` | Print what is wired on this machine and exit (connect only) |

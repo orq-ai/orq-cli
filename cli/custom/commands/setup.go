@@ -2485,7 +2485,7 @@ func printFinalScreen(rep *reporter, agents []agentResult, links map[string]stri
 	}
 	keyReferenced := false
 	for _, a := range agents {
-		if a.Error == "" && a.Provider != "" {
+		if a.Error == "" && a.Provider != "" && (a.Agent != "opencode" || a.OtelPlugin != "") {
 			keyReferenced = true
 		}
 	}
