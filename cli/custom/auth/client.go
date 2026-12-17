@@ -1200,12 +1200,10 @@ func ParseAPIErrorBody(status int, raw []byte) APIErrorBody {
 		} `json:"details"`
 	}
 	parsed := json.Unmarshal(raw, &body) == nil
-	errorText := errorFieldMessage(body.Error)
-	if errorText == "" && len(body.Error) > 0 && string(body.Error) != "null" {
+	out := APIErrorBody{Summary: firstNonEmpty(body.Message, errorFieldMessage(body.Error), body.Detail)}
+	if out.Summary == "" && len(body.Error) > 0 && string(body.Error) != "null" {
 		parsed = false
 	}
-
-	out := APIErrorBody{Summary: firstNonEmpty(body.Message, errorText, body.Detail)}
 	if out.Summary == "" {
 		out.Summary = fmt.Sprintf("request failed with status %d", status)
 	}

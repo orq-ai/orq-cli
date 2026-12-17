@@ -429,3 +429,12 @@ func TestParseAPIErrorBodyKeepsAnUnreadableErrorField(t *testing.T) {
 		t.Fatalf("Details = %q, want the raw body kept", got.Details)
 	}
 }
+
+func TestParseAPIErrorBodyIgnoresAnEmptyErrorFieldBesideAMessage(t *testing.T) {
+	for _, raw := range []string{`{"message":"Invalid body","error":""}`, `{"message":"Invalid body","error":{}}`} {
+		got := ParseAPIErrorBody(http.StatusBadRequest, []byte(raw))
+		if got.Summary != "Invalid body" || len(got.Details) != 0 {
+			t.Fatalf("%s: Summary = %q, Details = %q, want only the message", raw, got.Summary, got.Details)
+		}
+	}
+}

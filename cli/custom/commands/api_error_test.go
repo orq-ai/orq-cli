@@ -60,6 +60,13 @@ func TestExplainAPIError(t *testing.T) {
 			absent: []string{"Usual causes", "different workspace"},
 		},
 		{
+			name:   "an insufficient_scope 403 without a required permission keeps the usual causes",
+			apiKey: true,
+			in:     "error calling operation: HTTP 403:\n" + `{"code":"insufficient_scope","message":"Forbidden"}`,
+			want:   []string{"Usual causes"},
+			absent: []string{"The API key lacks the permission this error names"},
+		},
+		{
 			name:   "an authz write reason counts as a named permission",
 			apiKey: true,
 			in:     "error calling operation: HTTP 403:\n" + `{"code":7,"message":"not authorized for this endpoint (requires the dataset write permission)","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"AUTHZ_NOT_AUTHORIZED_REQUIRES_WRITE_PERMISSION"}]}`,
