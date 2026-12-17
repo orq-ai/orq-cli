@@ -435,6 +435,7 @@ surface changes are always a reviewed diff.
 | `orq default-format <json\|yaml\|toon\|table>` | Persist a default output format |
 | `orq launch <agent>` | Launch a coding agent routed through the AI Router (see [Launch](#launch)) |
 | `orq orqi` | Run orqi, the orq.ai assistant, installing it on first use (see [orqi](#orqi)) |
+| `orq mcp` | Serve the API as MCP tools on this machine (see [Local MCP server](#local-mcp-server)) |
 | `orq threads git setup\|remove\|status\|notes` | Link a repo's commits and merges to the coding-agent threads that made them (`--repo DIR`; `--dry-run` on `setup` and `remove`) |
 
 ### Resource commands
@@ -463,6 +464,18 @@ prompt — scripts and CI need it:
 ```sh
 orq datasets delete <id>           # asks first
 orq datasets delete <id> --force   # required in CI
+```
+
+### Local MCP server
+
+`orq mcp` serves the API as MCP tools over stdio, for agents such as Claude Code and Cursor. It runs on this machine and is a different server from the hosted orq MCP server at `<host>/v2/mcp`.
+
+The API key or login that `orq mcp` runs with decides what each tool call can do. Give the agent a key with only the permissions it needs. When the key lacks a permission, the tool returns the API's 403, which names the missing permission where the API reports it.
+
+`--read-only` (only tools for GET and HEAD operations), `--groups` and `--tools` choose which tools the agent sees. They keep its context small and guard against accidental writes, but they do not change what the key can do.
+
+```sh
+claude mcp add orq -- orq mcp --read-only --groups traces,datasets
 ```
 
 ---
