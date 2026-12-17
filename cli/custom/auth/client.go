@@ -1116,14 +1116,14 @@ func unreadableCredential(status int, message string) bool {
 // cannot-parse-the-credential 401.
 func IsUnreadableCredential(status int, raw []byte) bool {
 	var body struct {
-		Message string `json:"message"`
-		Error   string `json:"error"`
-		Detail  string `json:"detail"`
+		Message string          `json:"message"`
+		Error   json.RawMessage `json:"error"`
+		Detail  string          `json:"detail"`
 	}
 	if json.Unmarshal(raw, &body) != nil {
 		return false
 	}
-	return unreadableCredential(status, firstNonEmpty(body.Message, body.Error, body.Detail))
+	return unreadableCredential(status, firstNonEmpty(body.Message, errorFieldMessage(body.Error), body.Detail))
 }
 
 // DescribeAPIError turns an error response into something actionable. A bare
@@ -1146,6 +1146,26 @@ type APIErrorBody struct {
 	// Code is the API's error code: the body's string `code`, else the slug of
 	// a docs.orq.ai/errors/<code> link. Empty when the response named none.
 	Code string
+	// Reason is the machine-readable details reason, such as
+	// AUTHZ_NOT_AUTHORIZED_REQUIRES_READ_PERMISSION. Empty when none was sent.
+	Reason string
+	// Required is details.required of an insufficient_scope error: the
+	// permission the credential lacks.
+	Required string
+}
+
+// errorFieldMessage reads `error` as a string, or as the OpenAI-compatible
+// routes' {"error": {"message": ...}} object.
+func errorFieldMessage(raw json.RawMessage) string {
+	var text string
+	if json.Unmarshal(raw, &text) == nil {
+		return text
+	}
+	var nested struct {
+		Message string `json:"message"`
+	}
+	_ = json.Unmarshal(raw, &nested)
+	return nested.Message
 }
 
 // DefaultAPIDocURL is the docs link shown when the response carried none.
@@ -1167,20 +1187,25 @@ func ParseAPIErrorBody(status int, raw []byte) APIErrorBody {
 		Code      json.RawMessage `json:"code"`
 		Message   string          `json:"message"`
 		Param     string          `json:"param"`
-		Error     string          `json:"error"`
+		Error     json.RawMessage `json:"error"`
 		Detail    string          `json:"detail"`
 		RequestID string          `json:"request_id"`
 		DocURL    string          `json:"doc_url"`
 		Issues    []issue         `json:"issues"`
 		Errors    []issue         `json:"errors"`
 		Details   struct {
-			Issues []issue `json:"issues"`
-			Reason string  `json:"reason"`
+			Issues   []issue `json:"issues"`
+			Reason   string  `json:"reason"`
+			Required string  `json:"required"`
 		} `json:"details"`
 	}
 	parsed := json.Unmarshal(raw, &body) == nil
+	errorText := errorFieldMessage(body.Error)
+	if errorText == "" && len(body.Error) > 0 && string(body.Error) != "null" {
+		parsed = false
+	}
 
-	out := APIErrorBody{Summary: firstNonEmpty(body.Message, body.Error, body.Detail)}
+	out := APIErrorBody{Summary: firstNonEmpty(body.Message, errorText, body.Detail)}
 	if out.Summary == "" {
 		out.Summary = fmt.Sprintf("request failed with status %d", status)
 	}
@@ -1218,6 +1243,8 @@ func ParseAPIErrorBody(status int, raw []byte) APIErrorBody {
 		out.DocURL = DefaultAPIDocURL
 	}
 	out.RequestID = body.RequestID
+	out.Reason = apiErrorReason(raw)
+	out.Required = body.Details.Required
 
 	// `code` is a string slug on current endpoints and a number on older ones;
 	// only the slug is a code a program can branch on.

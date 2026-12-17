@@ -71,7 +71,7 @@ func ExplainAPIError(err error) error {
 		out += ": " + msg
 	}
 	out += suffix
-	fix := apiErrorFix(status, body)
+	fix := apiErrorFix(status, body, parsed)
 	if fix != "" {
 		if !strings.HasSuffix(out, "\n") {
 			out += "\n"
@@ -103,7 +103,7 @@ func splitAPIErrorBody(raw string) (body, suffix string) {
 
 // apiErrorFix is the one next step for a status. 404 is left to
 // NotFoundScopeHint, which knows the project the read was scoped to.
-func apiErrorFix(status int, body string) string {
+func apiErrorFix(status int, body string, parsed auth.APIErrorBody) string {
 	switch {
 	case status == http.StatusUnauthorized && strings.Contains(strings.ToLower(body), "not authorized"):
 		return forbiddenGuidance()
@@ -115,6 +115,10 @@ func apiErrorFix(status int, body string) string {
 		return "The credential was rejected. `orq doctor` shows which one is in use; run `orq auth login` or replace the key."
 	case status == http.StatusForbidden && explicitAPIKey && strings.Contains(strings.ToLower(body), "out of scope"):
 		return "The API key is limited to other projects. Use a key that covers this one; `orq doctor` shows the key in use."
+	case status == http.StatusForbidden && explicitAPIKey && namesMissingPermission(parsed):
+		return "The API key lacks the permission this error names. Add it to the key, or use a key that has it; `orq doctor` shows the key in use. A permission the key settings do not offer may need a management key."
+	case status == http.StatusForbidden && namesMissingPermission(parsed):
+		return "Your login lacks the permission this error names. Ask a workspace admin to add it to your role; `orq doctor` shows the credential in use."
 	case status == http.StatusForbidden:
 		return forbiddenGuidance()
 	case status == http.StatusTooManyRequests:
@@ -123,6 +127,21 @@ func apiErrorFix(status int, body string) string {
 		return "The orq.ai API failed on its side. Retry; if it keeps failing, run `orq doctor` and report the output."
 	}
 	return ""
+}
+
+// namesMissingPermission reports whether a 403 names the permission the
+// credential lacks: the insufficient_scope code with details.required, the
+// authz read or write reason, or the "Missing permission:" message that
+// routes without a structured body send. The CLI sends no Accept-Language, so
+// that message arrives as its English source.
+func namesMissingPermission(parsed auth.APIErrorBody) bool {
+	switch {
+	case parsed.Code == "insufficient_scope" && parsed.Required != "":
+		return true
+	case parsed.Reason == reasonNeedsReadPermission || parsed.Reason == reasonNeedsWritePermission:
+		return true
+	}
+	return strings.HasPrefix(parsed.Summary, "Missing permission: ")
 }
 
 // forbiddenGuidance explains a 403 the API gave no usable detail for. The API

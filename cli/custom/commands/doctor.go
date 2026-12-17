@@ -804,6 +804,10 @@ func gatewayKeyExpiryCheck(now time.Time) (doctorCheck, bool) {
 // authz.not_authorized_requires_read_permission).
 const reasonNeedsReadPermission = "AUTHZ_NOT_AUTHORIZED_REQUIRES_READ_PERMISSION"
 
+// reasonNeedsWritePermission is the same refusal for write access
+// (authz.not_authorized_requires_write_permission).
+const reasonNeedsWritePermission = "AUTHZ_NOT_AUTHORIZED_REQUIRES_WRITE_PERMISSION"
+
 // gatewayKeyServerCheck verifies the gateway key against the server with one
 // authenticated call, on top of the expiry countdown. A key revoked or disabled
 // before its recorded expiry passes the date check but still 401s at runtime, so

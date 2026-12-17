@@ -422,3 +422,10 @@ func TestExchangeAccessTokenAddsRemedyToRejectedRefreshToken(t *testing.T) {
 		t.Errorf("error = %q, want it to name the server that rejected the session", err)
 	}
 }
+
+func TestParseAPIErrorBodyKeepsAnUnreadableErrorField(t *testing.T) {
+	got := ParseAPIErrorBody(http.StatusInternalServerError, []byte(`{"error":{"type":"server_error"}}`))
+	if !strings.Contains(strings.Join(got.Details, "\n"), `"server_error"`) {
+		t.Fatalf("Details = %q, want the raw body kept", got.Details)
+	}
+}
