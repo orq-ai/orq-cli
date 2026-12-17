@@ -109,6 +109,7 @@ func registertracesCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -227,6 +228,7 @@ func registertracesCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -309,6 +311,7 @@ func registertracesCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -367,6 +370,7 @@ func registertracesCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 
 		cmd.Flags().Bool("all-accessible-projects", false, "Spans every project the caller belongs to instead of the active one.")
@@ -409,6 +413,7 @@ func registertracesCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 
 		cmd.Flags().String("span-id", "", "Read the conversation from this span instead of the automatically selected one.")
@@ -451,6 +456,7 @@ func registertracesCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 
 		cmd.Flags().Bool("all-accessible-projects", false, "Spans every project the caller belongs to instead of the active one.")
@@ -473,7 +479,7 @@ func registertracesCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "list-facet-values field",
 			Short:   "List trace facet values",
-			Long:    bartolocli.Markdown("List values and counts for one trace facet field.\n\n## Arguments\n\n- `field` — Facet field name returned by [List trace facets](/reference/traces/list-trace-facets)."),
+			Long:    bartolocli.Markdown("List values and counts for one trace facet field.\n\n## Arguments\n\n- `field`"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -493,12 +499,13 @@ func registertracesCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 
 		cmd.Flags().String("from", "", bartolocli.WithDateTimeHelp(""))
 		cmd.Flags().String("to", "", bartolocli.WithDateTimeHelp(""))
-		cmd.Flags().Int64("limit", 0, "Maximum facet values to return. Defaults to 100; the maximum is 1000.")
-		cmd.Flags().String("filter-operator", "", "Combine filters with `and` or `or`. Defaults to `and`.")
+		cmd.Flags().Int64("limit", 0, "")
+		cmd.Flags().String("filter-operator", "", "")
 		cmd.Flags().Bool("all-accessible-projects", false, "Spans every project the caller belongs to instead of the active one.")
 
 		bartolocli.SetCustomFlags(cmd)
@@ -539,6 +546,7 @@ func registertracesCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 
 		bartolocli.SetCustomFlags(cmd)
@@ -579,6 +587,7 @@ func registertracesCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 
 		cmd.Flags().Bool("all-accessible-projects", false, "Spans every project the caller belongs to instead of the active one.")
@@ -621,6 +630,7 @@ func registertracesCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 
 		cmd.Flags().Bool("include-all", false, "Every evaluator and human review in the workspace, not only recent ones.")
@@ -663,6 +673,7 @@ func registertracesCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 
 		cmd.Flags().Int64("limit", 0, "")
@@ -749,6 +760,7 @@ func registertracesCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -858,6 +870,7 @@ func registertracesCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 		bartolocli.AddForceFlag(cmd)
 		bartolocli.AddBodyFlags(cmd)
@@ -983,6 +996,7 @@ func registertracesCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)

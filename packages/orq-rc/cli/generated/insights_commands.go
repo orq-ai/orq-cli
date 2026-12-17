@@ -26,12 +26,63 @@ func registerinsightsCommands(root *cobra.Command) {
 
 		var examples string
 
+		cmd := &cobra.Command{
+			Use:     "cancel-run insight-id run-id",
+			Short:   "Cancel an insight run (beta)",
+			Long:    bartolocli.Markdown("Cancel an insight run (beta)\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level type: `object`\n\n## Arguments\n\n- `insight-id`\n- `run-id`"),
+			Example: examples,
+			Args:    cobra.MinimumNArgs(2),
+			RunE: func(cmd *cobra.Command, args []string) error {
+
+				bartolocli.MarkPassedFlags(cmd, params)
+				body, err := bartolocli.GetBodyWithFlags(cmd, "application/json", args[2:], params,
+					[]bartolocli.BodyField{},
+				)
+				if err != nil {
+					return errors.Wrap(err, "unable to get body")
+				}
+
+				_, decoded, err := OpenapiInsightRunCancel(args[0], args[1], params, body)
+				if err != nil {
+					return bartolocli.OperationError(err)
+				}
+
+				if err := bartolocli.Formatter.Format(decoded); err != nil {
+					return errors.Wrap(err, "formatting failed")
+				}
+
+				return nil
+
+			},
+		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
+		parent.AddCommand(cmd)
+		bartolocli.AddBodyFlags(cmd)
+		bartolocli.AddBodyFieldFlags(cmd,
+			[]bartolocli.BodyField{},
+		)
+
+		bartolocli.SetCustomFlags(cmd)
+
+		if cmd.Flags().HasFlags() {
+			params.BindPFlags(cmd.Flags())
+		}
+
+	}()
+
+	func() {
+		parent := insightsCmd
+
+		params := viper.New()
+
+		var examples string
+
 		examples += "  " + parent.CommandPath() + " create --example\n"
 
 		cmd := &cobra.Command{
 			Use:     "create",
 			Short:   "Create an insight (beta)",
-			Long:    bartolocli.Markdown("Create an insight (beta)\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `conversation_pass_mode` (string)\n- `display_name` (string)\n- `enabled` (boolean)\n- `filter_operator` (string)\n- `filters` (array)\n- `first_pass_method` (string)\n- `labels` (array)\n- `max_cost_per_run` (number)\n- ... and 6 more fields\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`). Duration fields also accept `7d`, `24h`, `90m`, `2w`, `1h30m` or a bare number of seconds, and are sent as `<seconds>s`.\n\nRenamed flags (the original names belong to global flags):\n- `profile` is `--body-profile` (not `--profile`)\n"),
+			Long:    bartolocli.Markdown("Create an insight (beta)\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `conversation_pass_mode` (string)\n- `display_name` (string)\n- `enabled` (boolean)\n- `filter_operator` (string)\n- `filters` (array)\n- `first_pass_method` (string)\n- `labels` (array)\n- `max_cost_per_run` (number)\n- ... and 6 more fields\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\nRenamed flags (the original names belong to global flags):\n- `profile` is `--body-profile` (not `--profile`)\n"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -136,7 +187,7 @@ func registerinsightsCommands(root *cobra.Command) {
 						{
 							Name:        "window",
 							FlagName:    "window",
-							Type:        "duration",
+							Type:        "string",
 							Description: "",
 						},
 					},
@@ -158,6 +209,7 @@ func registerinsightsCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -257,7 +309,7 @@ func registerinsightsCommands(root *cobra.Command) {
 				{
 					Name:        "window",
 					FlagName:    "window",
-					Type:        "duration",
+					Type:        "string",
 					Description: "",
 				},
 			},
@@ -304,6 +356,52 @@ func registerinsightsCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
+		parent.AddCommand(cmd)
+		bartolocli.AddForceFlag(cmd)
+
+		bartolocli.SetCustomFlags(cmd)
+
+		if cmd.Flags().HasFlags() {
+			params.BindPFlags(cmd.Flags())
+		}
+
+	}()
+
+	func() {
+		parent := insightsCmd
+
+		params := viper.New()
+
+		var examples string
+
+		cmd := &cobra.Command{
+			Use:     "delete-run insight-id run-id",
+			Short:   "Delete an insight run (beta)",
+			Long:    bartolocli.Markdown("Delete an insight run (beta)\n\n## Arguments\n\n- `insight-id`\n- `run-id`"),
+			Example: examples,
+			Args:    cobra.MinimumNArgs(2),
+			RunE: func(cmd *cobra.Command, args []string) error {
+
+				bartolocli.MarkPassedFlags(cmd, params)
+				if err := bartolocli.ConfirmDestructive(cmd, args); err != nil {
+					return err
+				}
+
+				_, decoded, err := OpenapiInsightRunDelete(args[0], args[1], params)
+				if err != nil {
+					return bartolocli.OperationError(err)
+				}
+
+				if err := bartolocli.Formatter.Format(decoded); err != nil {
+					return errors.Wrap(err, "formatting failed")
+				}
+
+				return nil
+
+			},
+		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 		bartolocli.AddForceFlag(cmd)
 
@@ -345,6 +443,130 @@ func registerinsightsCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
+		parent.AddCommand(cmd)
+
+		bartolocli.SetCustomFlags(cmd)
+
+		if cmd.Flags().HasFlags() {
+			params.BindPFlags(cmd.Flags())
+		}
+
+	}()
+
+	func() {
+		parent := insightsCmd
+
+		params := viper.New()
+
+		var examples string
+
+		cmd := &cobra.Command{
+			Use:     "get-cluster insight-id run-id cluster-id",
+			Short:   "Retrieve an insight run cluster (beta)",
+			Long:    bartolocli.Markdown("Retrieve an insight run cluster (beta)\n\n## Arguments\n\n- `insight-id`\n- `run-id`\n- `cluster-id`"),
+			Example: examples,
+			Args:    cobra.MinimumNArgs(3),
+			RunE: func(cmd *cobra.Command, args []string) error {
+
+				bartolocli.MarkPassedFlags(cmd, params)
+
+				_, decoded, err := OpenapiInsightClusterGet(args[0], args[1], args[2], params)
+				if err != nil {
+					return bartolocli.OperationError(err)
+				}
+
+				if err := bartolocli.FormatList(decoded); err != nil {
+					return errors.Wrap(err, "formatting failed")
+				}
+
+				return nil
+
+			},
+		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
+		parent.AddCommand(cmd)
+
+		bartolocli.SetCustomFlags(cmd)
+
+		if cmd.Flags().HasFlags() {
+			params.BindPFlags(cmd.Flags())
+		}
+
+	}()
+
+	func() {
+		parent := insightsCmd
+
+		params := viper.New()
+
+		var examples string
+
+		cmd := &cobra.Command{
+			Use:     "get-run insight-id run-id",
+			Short:   "Retrieve an insight run (beta)",
+			Long:    bartolocli.Markdown("Retrieve an insight run (beta)\n\n## Arguments\n\n- `insight-id`\n- `run-id`"),
+			Example: examples,
+			Args:    cobra.MinimumNArgs(2),
+			RunE: func(cmd *cobra.Command, args []string) error {
+
+				bartolocli.MarkPassedFlags(cmd, params)
+
+				_, decoded, err := OpenapiInsightRunGet(args[0], args[1], params)
+				if err != nil {
+					return bartolocli.OperationError(err)
+				}
+
+				if err := bartolocli.Formatter.Format(decoded); err != nil {
+					return errors.Wrap(err, "formatting failed")
+				}
+
+				return nil
+
+			},
+		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
+		parent.AddCommand(cmd)
+
+		bartolocli.SetCustomFlags(cmd)
+
+		if cmd.Flags().HasFlags() {
+			params.BindPFlags(cmd.Flags())
+		}
+
+	}()
+
+	func() {
+		parent := insightsCmd
+
+		params := viper.New()
+
+		var examples string
+
+		cmd := &cobra.Command{
+			Use:     "get-run-artifacts insight-id run-id",
+			Short:   "Retrieve insight run artifacts (beta)",
+			Long:    bartolocli.Markdown("Retrieve insight run artifacts (beta)\n\n## Arguments\n\n- `insight-id`\n- `run-id`"),
+			Example: examples,
+			Args:    cobra.MinimumNArgs(2),
+			RunE: func(cmd *cobra.Command, args []string) error {
+
+				bartolocli.MarkPassedFlags(cmd, params)
+
+				_, decoded, err := OpenapiInsightRunArtifactsGet(args[0], args[1], params)
+				if err != nil {
+					return bartolocli.OperationError(err)
+				}
+
+				if err := bartolocli.Formatter.Format(decoded); err != nil {
+					return errors.Wrap(err, "formatting failed")
+				}
+
+				return nil
+
+			},
+		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 
 		bartolocli.SetCustomFlags(cmd)
@@ -385,6 +607,7 @@ func registerinsightsCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 
 		cmd.Flags().Int64("limit", 0, "")
@@ -407,12 +630,160 @@ func registerinsightsCommands(root *cobra.Command) {
 
 		var examples string
 
+		cmd := &cobra.Command{
+			Use:     "list-cluster-conversations insight-id run-id cluster-id",
+			Short:   "List conversations in a cluster (beta)",
+			Long:    bartolocli.Markdown("List conversations in a cluster (beta)\n\n## Arguments\n\n- `insight-id`\n- `run-id`\n- `cluster-id`"),
+			Example: examples,
+			Args:    cobra.MinimumNArgs(3),
+			RunE: func(cmd *cobra.Command, args []string) error {
+
+				bartolocli.MarkPassedFlags(cmd, params)
+
+				_, decoded, err := OpenapiInsightClusterConversationList(args[0], args[1], args[2], params)
+				if err != nil {
+					return bartolocli.OperationError(err)
+				}
+
+				if err := bartolocli.FormatList(decoded, "conversation_id", "passed", "failure_mode", "trace_ids"); err != nil {
+					return errors.Wrap(err, "formatting failed")
+				}
+
+				return nil
+
+			},
+		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
+		parent.AddCommand(cmd)
+
+		cmd.Flags().Int64("limit", 0, "")
+		cmd.Flags().String("starting-after", "", "")
+		cmd.Flags().String("ending-before", "", "")
+
+		bartolocli.SetCustomFlags(cmd)
+
+		if cmd.Flags().HasFlags() {
+			params.BindPFlags(cmd.Flags())
+		}
+
+	}()
+
+	func() {
+		parent := insightsCmd
+
+		params := viper.New()
+
+		var examples string
+
+		cmd := &cobra.Command{
+			Use:     "list-clusters insight-id run-id",
+			Short:   "List insight run clusters (beta)",
+			Long:    bartolocli.Markdown("List insight run clusters (beta)\n\n## Arguments\n\n- `insight-id`\n- `run-id`"),
+			Example: examples,
+			Args:    cobra.MinimumNArgs(2),
+			RunE: func(cmd *cobra.Command, args []string) error {
+
+				bartolocli.MarkPassedFlags(cmd, params)
+
+				_, decoded, err := OpenapiInsightClusterList(args[0], args[1], params)
+				if err != nil {
+					return bartolocli.OperationError(err)
+				}
+
+				if err := bartolocli.FormatList(decoded, "cluster_id", "name", "dimension", "level", "item_count"); err != nil {
+					return errors.Wrap(err, "formatting failed")
+				}
+
+				return nil
+
+			},
+		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
+		parent.AddCommand(cmd)
+
+		cmd.Flags().String("dimension", "", "UNSPECIFIED returns all dimensions. (one of: INSIGHT_DIMENSION_INTENT, INSIGHT_DIMENSION_SENTIMENT_POSITIVE, INSIGHT_DIMENSION_SENTIMENT_NEGATIVE, INSIGHT_DIMENSION_SENTIMENT_NEUTRAL, INSIGHT_DIMENSION_FAILURE)")
+		_ = cmd.RegisterFlagCompletionFunc("dimension", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
+			return []string{"INSIGHT_DIMENSION_INTENT", "INSIGHT_DIMENSION_SENTIMENT_POSITIVE", "INSIGHT_DIMENSION_SENTIMENT_NEGATIVE", "INSIGHT_DIMENSION_SENTIMENT_NEUTRAL", "INSIGHT_DIMENSION_FAILURE"}, cobra.ShellCompDirectiveNoFileComp
+		})
+		cmd.Flags().String("level", "", "UNSPECIFIED returns both base and meta clusters. (one of: INSIGHT_CLUSTER_LEVEL_BASE, INSIGHT_CLUSTER_LEVEL_META)")
+		_ = cmd.RegisterFlagCompletionFunc("level", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
+			return []string{"INSIGHT_CLUSTER_LEVEL_BASE", "INSIGHT_CLUSTER_LEVEL_META"}, cobra.ShellCompDirectiveNoFileComp
+		})
+		cmd.Flags().Int64("limit", 0, "")
+		cmd.Flags().String("starting-after", "", "")
+		cmd.Flags().String("ending-before", "", "")
+
+		bartolocli.SetCustomFlags(cmd)
+
+		if cmd.Flags().HasFlags() {
+			params.BindPFlags(cmd.Flags())
+		}
+
+	}()
+
+	func() {
+		parent := insightsCmd
+
+		params := viper.New()
+
+		var examples string
+
+		cmd := &cobra.Command{
+			Use:     "list-runs insight-id",
+			Short:   "List insight runs (beta)",
+			Long:    bartolocli.Markdown("List insight runs (beta)\n\n## Arguments\n\n- `insight-id`"),
+			Example: examples,
+			Args:    cobra.MinimumNArgs(1),
+			RunE: func(cmd *cobra.Command, args []string) error {
+
+				bartolocli.MarkPassedFlags(cmd, params)
+
+				_, decoded, err := OpenapiInsightRunList(args[0], params)
+				if err != nil {
+					return bartolocli.OperationError(err)
+				}
+
+				if err := bartolocli.FormatList(decoded, "run_id", "status", "stage", "trigger", "created_at", "completed_at"); err != nil {
+					return errors.Wrap(err, "formatting failed")
+				}
+
+				return nil
+
+			},
+		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
+		parent.AddCommand(cmd)
+
+		cmd.Flags().String("status", "", " (one of: INSIGHT_RUN_STATUS_QUEUED, INSIGHT_RUN_STATUS_RUNNING, INSIGHT_RUN_STATUS_COMPLETED, INSIGHT_RUN_STATUS_FAILED, INSIGHT_RUN_STATUS_CANCELED)")
+		_ = cmd.RegisterFlagCompletionFunc("status", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
+			return []string{"INSIGHT_RUN_STATUS_QUEUED", "INSIGHT_RUN_STATUS_RUNNING", "INSIGHT_RUN_STATUS_COMPLETED", "INSIGHT_RUN_STATUS_FAILED", "INSIGHT_RUN_STATUS_CANCELED"}, cobra.ShellCompDirectiveNoFileComp
+		})
+		cmd.Flags().Int64("limit", 0, "")
+		cmd.Flags().String("starting-after", "", "")
+		cmd.Flags().String("ending-before", "", "")
+		cmd.Flags().String("query", "", "")
+
+		bartolocli.SetCustomFlags(cmd)
+
+		if cmd.Flags().HasFlags() {
+			params.BindPFlags(cmd.Flags())
+		}
+
+	}()
+
+	func() {
+		parent := insightsCmd
+
+		params := viper.New()
+
+		var examples string
+
 		examples += "  " + parent.CommandPath() + " preview-candidates --example\n"
 
 		cmd := &cobra.Command{
 			Use:     "preview-candidates",
 			Short:   "Preview insight candidate traces (beta)",
-			Long:    bartolocli.Markdown("Preview insight candidate traces (beta)\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `filter_operator` (string)\n- `filters` (array)\n- `labels` (array)\n- `max_traces` (integer)\n- `models` (allOf)\n- `window` (string)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`). Duration fields also accept `7d`, `24h`, `90m`, `2w`, `1h30m` or a bare number of seconds, and are sent as `<seconds>s`."),
+			Long:    bartolocli.Markdown("Preview insight candidate traces (beta)\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `filter_operator` (string)\n- `filters` (array)\n- `labels` (array)\n- `max_traces` (integer)\n- `models` (allOf)\n- `window` (string)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -456,7 +827,7 @@ func registerinsightsCommands(root *cobra.Command) {
 						{
 							Name:        "window",
 							FlagName:    "window",
-							Type:        "duration",
+							Type:        "string",
 							Description: "",
 						},
 					},
@@ -478,6 +849,7 @@ func registerinsightsCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -516,8 +888,188 @@ func registerinsightsCommands(root *cobra.Command) {
 				{
 					Name:        "window",
 					FlagName:    "window",
-					Type:        "duration",
+					Type:        "string",
 					Description: "",
+				},
+			},
+		)
+
+		bartolocli.SetCustomFlags(cmd)
+
+		if cmd.Flags().HasFlags() {
+			params.BindPFlags(cmd.Flags())
+		}
+
+	}()
+
+	func() {
+		parent := insightsCmd
+
+		params := viper.New()
+
+		var examples string
+
+		examples += "  " + parent.CommandPath() + " re-evaluate-run insight-id run-id --example\n"
+
+		cmd := &cobra.Command{
+			Use:     "re-evaluate-run insight-id run-id",
+			Short:   "Re-evaluate an insight run (beta)",
+			Long:    bartolocli.Markdown("Re-evaluate an insight run (beta)\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `dimension` (string)\n- `judge_model` (string)\n- `judge_version` (string)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `insight-id`\n- `run-id`"),
+			Example: examples,
+			Args:    cobra.MinimumNArgs(2),
+			RunE: func(cmd *cobra.Command, args []string) error {
+
+				bartolocli.MarkPassedFlags(cmd, params)
+				if bartolocli.PrintBodyExample(params, "{\n  \"dimension\": \"INSIGHT_DIMENSION_INTENT\"\n}") {
+					return nil
+				}
+				body, err := bartolocli.GetBodyWithFlags(cmd, "application/json", args[2:], params,
+					[]bartolocli.BodyField{
+						{
+							Name:        "dimension",
+							FlagName:    "dimension",
+							Type:        "enum-string",
+							Description: "UNSPECIFIED evaluates every dimension present in the run.",
+							Enum: []string{
+								"INSIGHT_DIMENSION_INTENT",
+								"INSIGHT_DIMENSION_SENTIMENT_POSITIVE",
+								"INSIGHT_DIMENSION_SENTIMENT_NEGATIVE",
+								"INSIGHT_DIMENSION_SENTIMENT_NEUTRAL",
+								"INSIGHT_DIMENSION_FAILURE",
+							},
+						},
+						{
+							Name:        "judge_model",
+							FlagName:    "judge-model",
+							Type:        "string",
+							Description: "",
+						},
+						{
+							Name:        "judge_version",
+							FlagName:    "judge-version",
+							Type:        "string",
+							Description: "",
+						},
+					},
+				)
+				if err != nil {
+					return errors.Wrap(err, "unable to get body")
+				}
+
+				_, decoded, err := OpenapiInsightRunReEvaluate(args[0], args[1], params, body)
+				if err != nil {
+					return bartolocli.OperationError(err)
+				}
+
+				if err := bartolocli.Formatter.Format(decoded); err != nil {
+					return errors.Wrap(err, "formatting failed")
+				}
+
+				return nil
+
+			},
+		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
+		parent.AddCommand(cmd)
+		bartolocli.AddBodyFlags(cmd)
+		bartolocli.AddExampleFlag(cmd)
+		bartolocli.AddBodyFieldFlags(cmd,
+			[]bartolocli.BodyField{
+				{
+					Name:        "dimension",
+					FlagName:    "dimension",
+					Type:        "enum-string",
+					Description: "UNSPECIFIED evaluates every dimension present in the run.",
+					Enum: []string{
+						"INSIGHT_DIMENSION_INTENT",
+						"INSIGHT_DIMENSION_SENTIMENT_POSITIVE",
+						"INSIGHT_DIMENSION_SENTIMENT_NEGATIVE",
+						"INSIGHT_DIMENSION_SENTIMENT_NEUTRAL",
+						"INSIGHT_DIMENSION_FAILURE",
+					},
+				},
+				{
+					Name:        "judge_model",
+					FlagName:    "judge-model",
+					Type:        "string",
+					Description: "",
+				},
+				{
+					Name:        "judge_version",
+					FlagName:    "judge-version",
+					Type:        "string",
+					Description: "",
+				},
+			},
+		)
+
+		bartolocli.SetCustomFlags(cmd)
+
+		if cmd.Flags().HasFlags() {
+			params.BindPFlags(cmd.Flags())
+		}
+
+	}()
+
+	func() {
+		parent := insightsCmd
+
+		params := viper.New()
+
+		var examples string
+
+		examples += "  " + parent.CommandPath() + " run insight-id --example\n"
+
+		cmd := &cobra.Command{
+			Use:     "run insight-id",
+			Short:   "Start an insight run (beta)",
+			Long:    bartolocli.Markdown("Start an insight run (beta)\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `time_range` (allOf)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `insight-id`"),
+			Example: examples,
+			Args:    cobra.MinimumNArgs(1),
+			RunE: func(cmd *cobra.Command, args []string) error {
+
+				bartolocli.MarkPassedFlags(cmd, params)
+				if bartolocli.PrintBodyExample(params, "{\n  \"time_range\": {\n    \"end\": \"2024-01-01T00:00:00Z\",\n    \"start\": \"2024-01-01T00:00:00Z\"\n  }\n}") {
+					return nil
+				}
+				body, err := bartolocli.GetBodyWithFlags(cmd, "application/json", args[1:], params,
+					[]bartolocli.BodyField{
+						{
+							Name:        "time_range",
+							FlagName:    "time-range",
+							Type:        "json",
+							Description: "When omitted, the configured rolling window is used.",
+						},
+					},
+				)
+				if err != nil {
+					return errors.Wrap(err, "unable to get body")
+				}
+
+				_, decoded, err := OpenapiInsightRunCreate(args[0], params, body)
+				if err != nil {
+					return bartolocli.OperationError(err)
+				}
+
+				if err := bartolocli.Formatter.Format(decoded); err != nil {
+					return errors.Wrap(err, "formatting failed")
+				}
+
+				return nil
+
+			},
+		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
+		parent.AddCommand(cmd)
+		bartolocli.AddBodyFlags(cmd)
+		bartolocli.AddExampleFlag(cmd)
+		bartolocli.AddBodyFieldFlags(cmd,
+			[]bartolocli.BodyField{
+				{
+					Name:        "time_range",
+					FlagName:    "time-range",
+					Type:        "json",
+					Description: "When omitted, the configured rolling window is used.",
 				},
 			},
 		)
@@ -542,7 +1094,7 @@ func registerinsightsCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "update insight-id",
 			Short:   "Update an insight (beta)",
-			Long:    bartolocli.Markdown("Update an insight (beta)\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `conversation_pass_mode` (string)\n- `display_name` (string)\n- `enabled` (boolean)\n- `filter_operator` (string)\n- `filters` (array)\n- `first_pass_method` (string)\n- `labels` (array)\n- `max_cost_per_run` (number)\n- ... and 6 more fields\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`). Duration fields also accept `7d`, `24h`, `90m`, `2w`, `1h30m` or a bare number of seconds, and are sent as `<seconds>s`.\n\nRenamed flags (the original names belong to global flags):\n- `profile` is `--body-profile` (not `--profile`)\n\n\n## Arguments\n\n- `insight-id`"),
+			Long:    bartolocli.Markdown("Update an insight (beta)\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `conversation_pass_mode` (string)\n- `display_name` (string)\n- `enabled` (boolean)\n- `filter_operator` (string)\n- `filters` (array)\n- `first_pass_method` (string)\n- `labels` (array)\n- `max_cost_per_run` (number)\n- ... and 6 more fields\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\nRenamed flags (the original names belong to global flags):\n- `profile` is `--body-profile` (not `--profile`)\n\n\n## Arguments\n\n- `insight-id`"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -647,7 +1199,7 @@ func registerinsightsCommands(root *cobra.Command) {
 						{
 							Name:        "window",
 							FlagName:    "window",
-							Type:        "duration",
+							Type:        "string",
 							Description: "",
 						},
 					},
@@ -669,6 +1221,7 @@ func registerinsightsCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -768,7 +1321,7 @@ func registerinsightsCommands(root *cobra.Command) {
 				{
 					Name:        "window",
 					FlagName:    "window",
-					Type:        "duration",
+					Type:        "string",
 					Description: "",
 				},
 			},

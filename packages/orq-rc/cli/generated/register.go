@@ -89,8 +89,6 @@ func Register(root *cobra.Command) {
 	registerusersCommands(root)
 	registerviewsCommands(root)
 	registerwebsearchCommands(root)
-	registerinsightsRunsCommands(root)
-	registerinsightsClustersCommands(root)
 	mcpCommand := mcpserver.Command(viper.GetString("app-name"), root.Version, mcpTools, mcpOptions()...)
 	root.AddCommand(mcpCommand)
 }

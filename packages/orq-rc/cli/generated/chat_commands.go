@@ -31,7 +31,7 @@ func registerchatCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "create",
 			Short:   "Create chat completion",
-			Long:    bartolocli.Markdown("Creates a model response for the given chat conversation with support for retries, fallbacks, prompts, and variables.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `audio` (object | null)\n- `cache` (object)\n- `cache_control` (object)\n- `fallback_on_codes` (array)\n- `fallbacks` (array)\n- `frequency_penalty` (number | null)\n- `guardrails` (array)\n- `load_balancer` (oneOf)\n- ... and 31 more fields\n\nRequired fields: `messages`, `model`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`). Map fields whose values are not always strings accept either a JSON object (keeps value types) or `key=value` pairs (sent as strings)."),
+			Long:    bartolocli.Markdown("Creates a model response for the given chat conversation with support for retries, fallbacks, prompts, and variables.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `audio` (object | null)\n- `cache` (object)\n- `cache_control` (object)\n- `fallback_on_codes` (array)\n- `fallbacks` (array)\n- `frequency_penalty` (number | null)\n- `guardrails` (array)\n- `load_balancer` (oneOf)\n- ... and 31 more fields\n\nRequired fields: `messages`, `model`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -277,7 +277,7 @@ func registerchatCommands(root *cobra.Command) {
 						{
 							Name:        "variables",
 							FlagName:    "variables",
-							Type:        "json-map",
+							Type:        "string-map",
 							Description: "Variables to substitute in message templates. Uses f-string syntax ({{variableName}}) by default. For advanced templating with Jinja or Mustache syntax, use in conjunction with `template_engine`.",
 						},
 						{
@@ -305,6 +305,7 @@ func registerchatCommands(root *cobra.Command) {
 
 			},
 		}
+		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -545,7 +546,7 @@ func registerchatCommands(root *cobra.Command) {
 				{
 					Name:        "variables",
 					FlagName:    "variables",
-					Type:        "json-map",
+					Type:        "string-map",
 					Description: "Variables to substitute in message templates. Uses f-string syntax ({{variableName}}) by default. For advanced templating with Jinja or Mustache syntax, use in conjunction with `template_engine`.",
 				},
 				{
