@@ -123,7 +123,7 @@ func resolveAntigravity(ctx *AgentContext) (*LaunchPlan, error) {
 			"ORQ_API_KEY":             ctx.Creds.APIKey,
 			"ORQ_SERVER":              ctx.Creds.APIBaseURL,
 			// The plugin uses ORQ_API_KEY only together with this endpoint;
-			// without it orq.json wins and facts can go to another workspace.
+			// without it the stored key file wins and facts can go to another workspace.
 			"ORQ_OTLP_ENDPOINT": OTLPEndpoint(ctx.Creds.APIBaseURL),
 			"ORQ_TRACE_MODE":    "facts",
 			// ORQ_THREAD_ID is what orq's git hooks link commits to; the
