@@ -4,6 +4,8 @@ import (
 	"embed"
 	"fmt"
 	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -144,10 +146,26 @@ func resolveAntigravity(ctx *AgentContext) (*LaunchPlan, error) {
 	plan.Capture = CaptureMode(ctx.Flags)
 	if plan.Capture == CaptureOff {
 		plan.Env["ORQ_TRACE_DISABLED"] = "1"
+	} else if !antigravityTracePluginInstalled(ctx.Getenv) {
+		plan.Warnings = append(plan.Warnings, "Run `orq connect antigravity capture` to send session facts and commit links for Antigravity launches.")
 	}
 	if mcpURL(ctx) != "" {
 		plan.Warnings = append(plan.Warnings, "the orq MCP server is not added for Antigravity launches; add it to agy's own MCP settings to use orq tools")
 	}
 	plan.Warnings = append(plan.Warnings, resolved.ModelWarnings...)
 	return plan, nil
+}
+
+// antigravityTracePluginInstalled reports whether agy has the
+// orq-trace-antigravity plugin, which sends a launch's facts and links.
+func antigravityTracePluginInstalled(getenv func(string) string) bool {
+	home := strings.TrimSpace(getenv("HOME"))
+	if home == "" {
+		var err error
+		if home, err = os.UserHomeDir(); err != nil {
+			return false
+		}
+	}
+	_, err := os.Stat(filepath.Join(home, ".gemini", "config", "plugins", "orq-trace-antigravity", "hooks.json"))
+	return err == nil
 }
