@@ -81,7 +81,11 @@ func useFakeClaudePlugins(t *testing.T, f *fakeClaudePlugins) {
 func connectClaudeOtel(t *testing.T, extra ...string) (string, error) {
 	t.Helper()
 	var err error
-	out := captureOutput(t, func() {
+	capture := captureOutput
+	if slices.Contains(extra, "--status") {
+		capture = captureStatus
+	}
+	out := capture(t, func() {
 		c := NewConnectCommand()
 		c.SetArgs(append([]string{"claude", "otel"}, extra...))
 		err = c.Execute()
