@@ -300,3 +300,17 @@ func TestCommandIndexFromTheBinary(t *testing.T) {
 		}
 	})
 }
+
+func TestARunnableParentKeepsItsFullIndexEntry(t *testing.T) {
+	connect, _, err := buildRoot(t).Find([]string{"connect"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := commands.CommandIndex(connect, false).Commands
+	if len(entries) != 2 || entries[0].Args == "" || len(entries[0].Flags) == 0 {
+		t.Fatalf("index of orq connect = %+v, want its full entry and one subcommand", entries)
+	}
+	if status := entries[1]; status.Path != "orq connect status" || status.Flags != nil {
+		t.Errorf("subcommand entry = %+v, want the slim one", status)
+	}
+}

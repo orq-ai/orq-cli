@@ -1296,8 +1296,8 @@ func helpInvocation(cmd *cobra.Command, args []string) bool {
 var acceptsAnyArgs = map[string]bool{
 	// A group that prints help; its agent subcommands are passthroughs.
 	"launch": true,
-	// Any number of agent and capability names.
-	"connect":    true,
+	// Any number of agent and capability names. connect states this on the
+	// command itself.
 	"disconnect": true,
 }
 

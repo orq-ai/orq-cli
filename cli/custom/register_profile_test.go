@@ -234,40 +234,38 @@ func TestConnectStatusDoesNotWarnAboutCredentialPrecedence(t *testing.T) {
 	}
 }
 
-func TestConnectStatusSubcommand(t *testing.T) {
-	profileHarness(t, `{"profiles":{"acme":{"api_key":"sk-orq-profile","type":"apikey"}}}`)
-	t.Setenv("CODEX_HOME", "")
-	t.Setenv("ORQ_API_KEY", "sk-orq-environment")
-	viper.Set("profile", "acme")
-	root := buildRoot(t)
-	// Positionals must still be accepted: rejectUnexpectedArgs would refuse them.
-	root.SetArgs([]string{"connect", "status", "claude", "mcp"})
-
-	var runErr error
-	_, stderr := captureOutput(t, func() { runErr = root.Execute() })
-	if runErr != nil {
-		t.Fatalf("connect status: %v", runErr)
-	}
-	if strings.Contains(stderr, "ignoring ORQ_API_KEY") || strings.Contains(stderr, "deprecated") {
-		t.Errorf("connect status printed a warning: %q", stderr)
-	}
-}
-
-func TestConnectStatusFlagWarnsDeprecated(t *testing.T) {
+// Both spellings print the same scoped report; only the old one warns. The
+// report is a reporter's, so it is on stderr with the warning.
+func TestConnectStatusSubcommandMatchesTheDeprecatedFlag(t *testing.T) {
 	profileHarness(t, `{}`)
 	t.Setenv("CODEX_HOME", "")
-	root := buildRoot(t)
-	root.SetArgs([]string{"connect", "--status"})
+	run := func(args ...string) (string, string) {
+		t.Helper()
+		root := buildRoot(t)
+		root.SetArgs(args)
+		var runErr error
+		stdout, stderr := captureOutput(t, func() { runErr = root.Execute() })
+		if runErr != nil {
+			t.Fatalf("%v: %v", args, runErr)
+		}
+		return stdout, stderr
+	}
+	run("connect", "claude", "codex", "mcp")
 
-	var runErr error
-	stdout, stderr := captureOutput(t, func() { runErr = root.Execute() })
-	if runErr != nil {
-		t.Fatalf("connect --status: %v", runErr)
+	_, report := run("connect", "status", "claude", "mcp", "--global")
+	stdout, old := run("connect", "--status", "claude", "mcp", "--global")
+
+	if !strings.Contains(report, "claude") || strings.Contains(report, "codex") {
+		t.Errorf("connect status claude mcp = %q, want claude's row only", report)
 	}
-	if !strings.Contains(stderr, "use `orq connect status` instead") {
-		t.Errorf("stderr = %q, want the deprecation notice", stderr)
+	if strings.Contains(report, "deprecated") {
+		t.Errorf("connect status warned: %q", report)
 	}
-	if strings.Contains(stdout, "deprecated") {
-		t.Errorf("deprecation notice reached stdout: %q", stdout)
+	notice, rest, _ := strings.Cut(old, "\n")
+	if !strings.Contains(notice, "use `orq connect status` instead") || rest != report {
+		t.Errorf("--status stderr = %q, want the notice then the report %q", old, report)
+	}
+	if stdout != "" {
+		t.Errorf("--status stdout = %q, want nothing", stdout)
 	}
 }

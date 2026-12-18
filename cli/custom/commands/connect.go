@@ -80,7 +80,7 @@ func partitionConnectArgs(args []string) (agents, caps []string, err error) {
 // availableCapabilities is what a bare `orq connect`, `connect status` or
 // `orq disconnect` covers: every capability that is actually built. Naming no
 // capability asks about the machine, not about the gateway — a bare
-// `--status` that reports only the gateway makes a false statement about a
+// status that reports only the gateway makes a false statement about a
 // machine carrying installed skills, and a bare `disconnect` that removes only
 // the gateway cannot undo what a bare `connect` wrote.
 //
@@ -144,7 +144,7 @@ func agentsToConnect(caps []string) []string {
 	return out
 }
 
-// agentsToInspect is the agent set a bare `--status` or `disconnect` acts on:
+// agentsToInspect is the agent set a bare `connect status` or `disconnect` acts on:
 // what agentsToConnect would write to, plus what the manifest says was already
 // written. Detection answers "what can I add to"; only the manifest answers
 // "what have I got", and an agent that received skills and was then
@@ -412,7 +412,7 @@ Agents: ` + strings.Join(agentIDs(), ", ") + `.`),
 
 func newConnectStatusCommand() *cobra.Command {
 	opts := setupOptions{}
-	return &cobra.Command{
+	cmd := &cobra.Command{
 		Use:          "status [agent...] [capability...]",
 		Short:        "Show what is wired on this machine, change nothing",
 		Args:         cobra.ArbitraryArgs,
@@ -421,6 +421,12 @@ func newConnectStatusCommand() *cobra.Command {
 			return runConnectStatus(&opts, args)
 		},
 	}
+	// Accepted so that `connect --status --local` still parses in its new
+	// spelling. Neither filters the report, so help does not offer them.
+	addScopeFlags(cmd.Flags(), &opts)
+	_ = cmd.Flags().MarkHidden("global")
+	_ = cmd.Flags().MarkHidden("local")
+	return cmd
 }
 
 // addScopeFlags declares --global/--local once for both verbs. The mcp
@@ -485,7 +491,7 @@ func runConnectStatus(opts *setupOptions, args []string) error {
 		byAgent[key] = append(byAgent[key], w)
 	}
 	printWiredTable(rep, order, byAgent)
-	// Scoped like the rest of this function: `--status kimi` naming only
+	// Scoped like the rest of this function: `connect status kimi` naming only
 	// kimi, or a run that never asked about skills at all, must not surface
 	// another agent's or another capability's broken links.
 	if hasCap(caps, capSkills) {
@@ -511,7 +517,7 @@ func runConnectStatus(opts *setupOptions, args []string) error {
 			}
 		}
 	}
-	// Scoped to what was asked about: `--status codex` reporting on kimi is an
+	// Scoped to what was asked about: `connect status codex` reporting on kimi is an
 	// answer to a question nobody asked.
 	var unwired []string
 	for _, id := range agents {
@@ -951,7 +957,7 @@ func envFileExports(sh shellSetup) bool {
 }
 
 // otelResult is one agent's native telemetry outcome for `-o json`. Path is the
-// settings file the agent reads, which is also what `--status` inspects.
+// settings file the agent reads, which is also what `connect status` inspects.
 type otelResult struct {
 	Agent string `json:"agent"`
 	Path  string `json:"path,omitempty"`
@@ -1172,7 +1178,7 @@ func durableCredential(opts *setupOptions) (credential, error) {
 }
 
 // mcpEntryPresent answers launch's "is this agent already wired?" from the
-// registry, across both scopes — the same reader `--status`, `doctor` and
+// registry, across both scopes — the same reader `connect status`, `doctor` and
 // `disconnect` use, so launch cannot disagree with them about what is on disk.
 func mcpEntryPresent(agent string) bool {
 	spec, ok := lookupAgent(agent)
