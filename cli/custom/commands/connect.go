@@ -389,7 +389,7 @@ Agents: ` + strings.Join(agentIDs(), ", ") + `.`),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if status {
 				Warn("`orq connect --status` is deprecated and will be removed in a future release; use `orq connect status` instead")
-				return runConnectStatus(&opts, args)
+				return runConnectStatus(cmd, &opts, args)
 			}
 			opts.capSel = capSel
 			return runConnect(cmd, &opts, args, dryRun)
@@ -413,12 +413,18 @@ Agents: ` + strings.Join(agentIDs(), ", ") + `.`),
 func newConnectStatusCommand() *cobra.Command {
 	opts := setupOptions{}
 	cmd := &cobra.Command{
-		Use:          "status [agent...] [capability...]",
-		Short:        "Show what is wired on this machine, change nothing",
+		Use:   "status [agent...] [capability...]",
+		Short: "Show what is wired on this machine, change nothing",
+		Long: bartolocli.Markdown(`Shows which coding agents orq is wired into, from both scopes. Name agents or ` +
+			`capabilities to narrow it: ` + "`orq connect status claude mcp`" + `.
+
+With ` + "`-o json`" + `, or off a terminal, the result is ` +
+			"`{\"wired\": [{agent, capability, scope, workspace, path, status, warning}], \"unwired\": [agent]}`" + `. ` +
+			`status is pass or warn, and empty fields are left out. Warnings go to stderr.`),
 		Args:         cobra.ArbitraryArgs,
 		SilenceUsage: true,
-		RunE: func(_ *cobra.Command, args []string) error {
-			return runConnectStatus(&opts, args)
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return runConnectStatus(cmd, &opts, args)
 		},
 	}
 	// Accepted so that `connect --status --local` still parses in its new
@@ -443,9 +449,29 @@ func addScopeFlags(f *pflag.FlagSet, opts *setupOptions) {
 	f.Lookup("local").NoOptDefVal = "true"
 }
 
+// statusEntry is one row of `connect status -o json`. Agent is "shared" for the
+// agents-spec skills directory, which no single agent owns.
+type statusEntry struct {
+	Agent      string `json:"agent"`
+	Capability string `json:"capability"`
+	Scope      string `json:"scope,omitempty"`
+	Workspace  string `json:"workspace,omitempty"`
+	Path       string `json:"path"`
+	Status     string `json:"status"`
+	Warning    string `json:"warning,omitempty"`
+}
+
+type statusReport struct {
+	Wired   []statusEntry `json:"wired"`
+	Unwired []string      `json:"unwired"`
+}
+
 // runConnectStatus is the read-only view of on-disk wiring. It never prompts and
 // never authenticates; it exits non-zero only on an argument it cannot parse.
-func runConnectStatus(opts *setupOptions, args []string) error {
+//
+// A person gets the report on stdout. A script gets statusReport there instead,
+// and only the warnings, on stderr.
+func runConnectStatus(cmd *cobra.Command, opts *setupOptions, args []string) error {
 	if err := applyGlobalFlags(opts); err != nil {
 		return err
 	}
@@ -458,13 +484,22 @@ func runConnectStatus(opts *setupOptions, args []string) error {
 	if len(caps) == 0 {
 		caps = availableCapabilities()
 	}
+	// Before the report moves to stdout: a complaint about a flag is not part of it.
 	if err := checkScopeFlags(rep, opts, caps); err != nil {
 		return err
 	}
+	human := wantsHumanView(cmd)
+	if human {
+		rep.w = bartolocli.Stdout
+	}
+	report := statusReport{Wired: []statusEntry{}, Unwired: []string{}}
 	named := len(agents) > 0
 	if !named {
 		agents = agentsToInspect(caps)
 	} else if agents = reportUnwirableAgents(rep, agents, caps); len(agents) == 0 {
+		if !human {
+			return emit(report)
+		}
 		return nil
 	}
 	// Status is a read operation: report entries from both scopes regardless of
@@ -473,7 +508,7 @@ func runConnectStatus(opts *setupOptions, args []string) error {
 	statusOpts := *opts
 	statusOpts.scope = scopeUnset
 	wired := wiredTargets(agents, caps, &statusOpts)
-	if len(wired) == 0 {
+	if len(wired) == 0 && human {
 		rep.info(nothingWired(named, agents))
 	}
 	byAgent := map[string][]wiredTarget{}
@@ -489,13 +524,19 @@ func runConnectStatus(opts *setupOptions, args []string) error {
 			order = append(order, key)
 		}
 		byAgent[key] = append(byAgent[key], w)
+		report.Wired = append(report.Wired, statusEntry{Agent: key, Capability: w.capability, Scope: w.scope,
+			Workspace: w.workspace, Path: w.path, Status: w.status, Warning: w.warning})
 	}
-	printWiredTable(rep, order, byAgent)
+	if human {
+		printWiredTable(rep, order, byAgent)
+	}
 	// Scoped like the rest of this function: `connect status kimi` naming only
 	// kimi, or a run that never asked about skills at all, must not surface
 	// another agent's or another capability's broken links.
 	if hasCap(caps, capSkills) {
-		reportSkillsVersion(rep, agents)
+		if human {
+			reportSkillsVersion(rep, agents)
+		}
 		reportBrokenSkillLinks(rep, agents)
 	}
 	if hasCap(caps, capGateway) {
@@ -524,6 +565,10 @@ func runConnectStatus(opts *setupOptions, args []string) error {
 		if !isWired[id] {
 			unwired = append(unwired, id)
 		}
+	}
+	if !human {
+		report.Unwired = append(report.Unwired, unwired...)
+		return emit(report)
 	}
 	if len(unwired) > 0 {
 		if len(wired) > 0 {
