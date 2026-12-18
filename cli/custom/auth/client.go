@@ -1170,25 +1170,22 @@ func errorFieldMessage(raw json.RawMessage) string {
 	return nested.Message
 }
 
-// errorFieldExtras reads what an `error` object carries beside its message: the
-// string code, and every other non-empty field (param, type, the router's
-// failures) as a "name: value" line, so reading the message loses nothing.
-func errorFieldExtras(raw json.RawMessage) (code string, lines []string) {
+// errorFieldExtras reads an `error` object: its string code, and every non-empty
+// field (code, param, type, the router's failures) as a "name: value" line. The
+// message is left out only when it is already the summary.
+func errorFieldExtras(raw json.RawMessage, summary string) (code string, lines []string) {
 	var fields map[string]json.RawMessage
 	if json.Unmarshal(raw, &fields) != nil {
 		return "", nil
 	}
 	_ = json.Unmarshal(fields["code"], &code)
 	for name, value := range fields {
-		if name == "message" || name == "code" {
-			continue
-		}
 		text := string(value)
 		var s string
 		if json.Unmarshal(value, &s) == nil {
 			text = s // also turns null into ""
 		}
-		if strings.TrimSpace(text) != "" {
+		if strings.TrimSpace(text) != "" && !(name == "message" && text == summary) {
 			lines = append(lines, name+": "+boundedText(text))
 		}
 	}
@@ -1269,7 +1266,7 @@ func ParseAPIErrorBody(status int, raw []byte) APIErrorBody {
 	if !parsed && trimmed != "" {
 		out.Details = append(out.Details, boundedText(trimmed))
 	}
-	errorCode, errorLines := errorFieldExtras(body.Error)
+	errorCode, errorLines := errorFieldExtras(body.Error, firstNonEmpty(body.Message, errorFieldMessage(body.Error)))
 	if parsed {
 		out.Details = append(out.Details, errorLines...)
 	}

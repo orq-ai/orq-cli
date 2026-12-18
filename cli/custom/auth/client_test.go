@@ -448,24 +448,31 @@ func TestParseAPIErrorBodyKeepsTheErrorObjectFields(t *testing.T) {
 			name:    "code becomes the code and the rest are details",
 			body:    `{"error":{"message":"Invalid value","type":"invalid_request_error","param":"input_file_id","code":"invalid_file"}}`,
 			summary: "Invalid value", code: "invalid_file",
-			details: []string{"param: input_file_id", "type: invalid_request_error"},
+			details: []string{"code: invalid_file", "param: input_file_id", "type: invalid_request_error"},
 		},
 		{
 			name:    "structured fields stay JSON; null and empty ones are left out",
 			body:    `{"error":{"message":"All models failed","type":"","param":null,"code":502,"failures":[{"model":"a"}]}}`,
 			summary: "All models failed",
-			details: []string{`failures: [{"model":"a"}]`},
+			details: []string{"code: 502", `failures: [{"model":"a"}]`},
 		},
 		{
 			name:    "an error object beside a message is kept",
 			body:    `{"message":"Bad","error":{"code":"x","detail":"y"}}`,
 			summary: "Bad", code: "x",
-			details: []string{"detail: y"},
+			details: []string{"code: x", "detail: y"},
 		},
 		{
 			name:    "a top-level code wins",
 			body:    `{"code":"outer","error":{"message":"Bad","code":"inner"}}`,
 			summary: "Bad", code: "outer",
+			details: []string{"code: inner"},
+		},
+		{
+			name:    "an inner message that is not the summary is kept",
+			body:    `{"message":"Bad","error":{"message":"upstream quota exceeded","type":"x"}}`,
+			summary: "Bad",
+			details: []string{"message: upstream quota exceeded", "type: x"},
 		},
 	}
 	for _, tc := range cases {

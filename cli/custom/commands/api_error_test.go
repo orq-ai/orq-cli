@@ -101,10 +101,10 @@ func TestExplainAPIError(t *testing.T) {
 			absent: []string{"Usual causes"},
 		},
 		{
-			name:   "the lowercase common.missing_permission message counts by its reason",
+			name:   "the common.missing_permission reason counts",
 			apiKey: true,
-			in:     "error calling operation: HTTP 403:\n" + `{"code":7,"message":"missing permission: workspace.delete","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"COMMON_MISSING_PERMISSION","domain":"orq.ai"}]}`,
-			want:   []string{"missing permission: workspace.delete", "The API key lacks the permission this error names", "projects the key covers"},
+			in:     "error calling operation: HTTP 403:\n" + `{"code":7,"message":"permissão ausente: workspace.delete","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"COMMON_MISSING_PERMISSION","domain":"orq.ai"}]}`,
+			want:   []string{"permissão ausente: workspace.delete", "The API key lacks the permission this error names", "projects the key covers"},
 			absent: []string{"Usual causes"},
 		},
 		{
