@@ -532,7 +532,7 @@ func applyStoredAPIKeyLogin() bool {
 var quietCredentialCommands = []string{
 	"version", "commands", "help", "help-config", "help-input", "default-format", "completion",
 	"__complete", "__completeNoDesc", "man-pages",
-	"auth profile", "auth sessions", "server", "update", "disconnect", "threads git",
+	"auth profile", "auth sessions", "server", "update", "connect status", "disconnect", "threads git",
 }
 
 func credentialIrrelevant(cmd *cobra.Command) bool {

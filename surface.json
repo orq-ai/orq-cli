@@ -2550,6 +2550,10 @@
       ]
     },
     {
+      "path": "orq connect status",
+      "use": "status [agent...] [capability...]"
+    },
+    {
       "path": "orq datasets",
       "use": "datasets"
     },

@@ -77,7 +77,7 @@ func partitionConnectArgs(args []string) (agents, caps []string, err error) {
 	return agents, caps, nil
 }
 
-// availableCapabilities is what a bare `orq connect`, `--status` or
+// availableCapabilities is what a bare `orq connect`, `connect status` or
 // `orq disconnect` covers: every capability that is actually built. Naming no
 // capability asks about the machine, not about the gateway — a bare
 // `--status` that reports only the gateway makes a false statement about a
@@ -382,9 +382,13 @@ Reuses the credential from ` + "`orq setup`" + ` when there is one. With no cred
 			`For a single throwaway session, use ` + "`orq launch`" + `.
 
 Agents: ` + strings.Join(agentIDs(), ", ") + `.`),
+		// Stated because of the status subcommand: run as a root, cobra would
+		// otherwise read an agent name as an unknown subcommand.
+		Args:         cobra.ArbitraryArgs,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if status {
+				Warn("`orq connect --status` is deprecated and will be removed in a future release; use `orq connect status` instead")
 				return runConnectStatus(&opts, args)
 			}
 			opts.capSel = capSel
@@ -398,10 +402,25 @@ Agents: ` + strings.Join(agentIDs(), ", ") + `.`),
 	f.BoolVarP(&opts.yes, "yes", "y", false, "Answer yes to every confirmation instead of being asked")
 	f.BoolVar(&opts.useLoginToken, "use-login-token", false, "capture: with no durable API key, write the login token instead (traces stop when it expires, in about an hour)")
 	f.BoolVar(&dryRun, "dry-run", false, "Show the files that would change, write nothing")
-	f.BoolVar(&status, "status", false, "Show what is wired on this machine, change nothing")
+	f.BoolVar(&status, "status", false, "Deprecated: use `orq connect status`")
+	_ = f.MarkHidden("status")
 	f.BoolVar(&opts.subscription, "subscription", false, subscriptionFlagHelp)
 	addScopeFlags(f, &opts)
+	cmd.AddCommand(newConnectStatusCommand())
 	return cmd
+}
+
+func newConnectStatusCommand() *cobra.Command {
+	opts := setupOptions{}
+	return &cobra.Command{
+		Use:          "status [agent...] [capability...]",
+		Short:        "Show what is wired on this machine, change nothing",
+		Args:         cobra.ArbitraryArgs,
+		SilenceUsage: true,
+		RunE: func(_ *cobra.Command, args []string) error {
+			return runConnectStatus(&opts, args)
+		},
+	}
 }
 
 // addScopeFlags declares --global/--local once for both verbs. The mcp

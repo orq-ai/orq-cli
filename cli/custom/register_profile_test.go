@@ -233,3 +233,41 @@ func TestConnectStatusDoesNotWarnAboutCredentialPrecedence(t *testing.T) {
 		t.Errorf("connect --status printed a credential warning: %q", stderr)
 	}
 }
+
+func TestConnectStatusSubcommand(t *testing.T) {
+	profileHarness(t, `{"profiles":{"acme":{"api_key":"sk-orq-profile","type":"apikey"}}}`)
+	t.Setenv("CODEX_HOME", "")
+	t.Setenv("ORQ_API_KEY", "sk-orq-environment")
+	viper.Set("profile", "acme")
+	root := buildRoot(t)
+	// Positionals must still be accepted: rejectUnexpectedArgs would refuse them.
+	root.SetArgs([]string{"connect", "status", "claude", "mcp"})
+
+	var runErr error
+	_, stderr := captureOutput(t, func() { runErr = root.Execute() })
+	if runErr != nil {
+		t.Fatalf("connect status: %v", runErr)
+	}
+	if strings.Contains(stderr, "ignoring ORQ_API_KEY") || strings.Contains(stderr, "deprecated") {
+		t.Errorf("connect status printed a warning: %q", stderr)
+	}
+}
+
+func TestConnectStatusFlagWarnsDeprecated(t *testing.T) {
+	profileHarness(t, `{}`)
+	t.Setenv("CODEX_HOME", "")
+	root := buildRoot(t)
+	root.SetArgs([]string{"connect", "--status"})
+
+	var runErr error
+	stdout, stderr := captureOutput(t, func() { runErr = root.Execute() })
+	if runErr != nil {
+		t.Fatalf("connect --status: %v", runErr)
+	}
+	if !strings.Contains(stderr, "use `orq connect status` instead") {
+		t.Errorf("stderr = %q, want the deprecation notice", stderr)
+	}
+	if strings.Contains(stdout, "deprecated") {
+		t.Errorf("deprecation notice reached stdout: %q", stdout)
+	}
+}
