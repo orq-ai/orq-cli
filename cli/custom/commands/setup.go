@@ -1866,7 +1866,7 @@ func writeAgentProvider(rep *reporter, client *auth.Client, state *authState, op
 				if spec.writeSubscriptionProvider != nil {
 					writeProvider = spec.writeSubscriptionProvider
 				} else {
-					rep.warn("%-8s provider  --subscription is not supported for this agent yet; its usage bills to the workspace", id)
+					rep.warn("%-8s provider  --subscription only applies to agents with a supported subscription (claude, codex); this agent bills to the orq workspace", id)
 				}
 			}
 			written, werr := writeProvider(path, client.RouterBaseURL(), state.bearer, models, defaultModel)
@@ -2524,4 +2524,4 @@ func padLabel(s string) string {
 	return paint(ansiDim, pad(s, labelWidth))
 }
 
-const subscriptionFlagHelp = "Bill routed model calls to your own subscription instead of the workspace: codex keeps its ChatGPT login (openai/ models), claude its Claude login (anthropic/ models). Implies the gateway"
+const subscriptionFlagHelp = "Bill routed model calls to your own subscription for agents that support one: codex keeps its ChatGPT login (openai/ models), claude its Claude login (anthropic/ models). Other agents bill to the orq workspace. Implies the gateway"

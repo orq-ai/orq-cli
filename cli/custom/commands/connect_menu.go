@@ -162,7 +162,7 @@ func promptConnectCapabilities(rep *reporter, opts *setupOptions, agents []strin
 		if subs := subscriptionAgents(gatewayAgents(agents, opts)); len(subs) > 0 {
 			options := []string{
 				"orq workspace: the API key's workspace pays for model calls",
-				"my own subscription (" + strings.Join(subs, ", ") + "): orq routes and traces, the subscription pays",
+				"my own subscription (" + strings.Join(subs, ", ") + "): the subscription pays for those agents; other agents bill to the workspace",
 			}
 			switch opts.choose("Who pays for routed model calls?", options) {
 			case 1:
