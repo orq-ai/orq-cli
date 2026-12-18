@@ -1,0 +1,132 @@
+name: Storq gate
+
+# Moves the npm `storq` dist-tag, the release Storq work units install at boot,
+# to a new stable release once it passes in a container laid out like the
+# storq-exec runtime. Rolling units back is a dispatch with the older version;
+# it holds until the next stable release passes.
+#
+# Its own workflow rather than a job in Release: npm trusted publishing binds an
+# entry to one workflow file, so this file gets an entry that may only move
+# dist-tags, and the release workflow gains no tag rights. A failed gate leaves
+# the release green and can be re-run alone.
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release to verify and tag, e.g. 12.24.0"
+        type: string
+        required: true
+      dry_run:
+        description: "Verify only, leave the storq tag where it is"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: storq-gate
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+      current: ${{ steps.resolve.outputs.current }}
+      skip: ${{ steps.resolve.outputs.skip }}
+    steps:
+      - id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          skip() {
+            echo "$1"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            version="${INPUT_VERSION#v}"
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+              { echo "::error::version must be an exact stable release such as 12.24.0"; exit 1; }
+          else
+            # Only a run that published a stable release to npm moves the tag, so
+            # an unrelated merge never re-promotes a version someone rolled back.
+            published="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" --paginate \
+              --jq '[.jobs[] | select(.name == "Stable / publish-npm / publish packages" and .conclusion == "success")] | length')"
+            [ "$published" -gt 0 ] || skip "the Release run published no stable release"
+            version="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+            version="${version#v}"
+          fi
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            npm view "@orq-ai/cli@$version" version >/dev/null 2>&1 && break
+            [ "$attempt" = 10 ] && { echo "::error::@orq-ai/cli@$version is not on npm"; exit 1; }
+            sleep 30
+          done
+          current="$(npm view @orq-ai/cli dist-tags.storq 2>/dev/null || true)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ] && [ -n "$current" ]; then
+            [ "$version" != "$current" ] || skip "storq already points at $version"
+            newest="$(printf '%s\n%s\n' "$current" "$version" | sort -V | tail -n 1)"
+            [ "$newest" = "$version" ] || skip "storq points at $current, newer than $version; not moving it back"
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+          echo "storq: ${current:-unset} -> $version"
+
+  verify:
+    needs: resolve
+    if: needs.resolve.outputs.skip == 'false'
+    strategy:
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: install and check in debian:trixie-slim as uid 1000
+        env:
+          VERSION: ${{ needs.resolve.outputs.version }}
+          CURRENT: ${{ needs.resolve.outputs.current }}
+        run: |
+          docker run --rm -v "$PWD/scripts/storq-gate-check.sh:/gate.sh:ro" debian:trixie-slim sh -c '
+            set -e
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends curl ca-certificates >/dev/null
+            useradd --uid 1000 --home-dir /workspace/home --no-create-home agent
+            mkdir -p /workspace/home
+            chown -R agent:agent /workspace
+            exec setpriv --reuid=1000 --regid=1000 --init-groups env HOME=/workspace/home sh /gate.sh "$1" "$2"
+          ' gate "$VERSION" "$CURRENT"
+
+  promote:
+    needs: [resolve, verify]
+    if: needs.resolve.outputs.skip == 'false' && !inputs.dry_run
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      # Moving a dist-tag over OIDC needs npm 11.21.0 or later.
+      - run: npm install -g npm@11.21.3
+      - name: move the storq tag
+        env:
+          VERSION: ${{ needs.resolve.outputs.version }}
+        run: |
+          set -euo pipefail
+          npm dist-tag add "@orq-ai/cli@$VERSION" storq
+          npm dist-tag ls @orq-ai/cli

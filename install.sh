@@ -8,7 +8,8 @@
 #
 # Options:
 #   --version <v>        Pin a specific release (e.g. v0.1.0). Default: latest.
-#   --channel <c>        stable (default) or rc, the pre-release line.
+#   --channel <c>        stable (default), rc (the pre-release line) or storq
+#                        (the release verified for Storq work units).
 #   --install-dir <dir>  Install directory. Default: $HOME/.orq/bin.
 #   --no-modify-path     Do not touch the shell profile.
 #   --no-setup           Do not run 'orq setup' after installing.
@@ -82,7 +83,8 @@ Usage:
 
 Options:
   --version <v>        Pin a specific release (e.g. v0.1.0). Default: latest.
-  --channel <c>        stable (default) or rc, the pre-release line.
+  --channel <c>        stable (default), rc (the pre-release line) or storq
+                       (the release verified for Storq work units).
   --install-dir <dir>  Install directory. Default: $HOME/.orq/bin.
   --no-modify-path     Do not touch the shell profile.
   --no-setup           Do not run 'orq setup' after installing.
@@ -132,12 +134,13 @@ binary_version() {
   printf '%s\n' "$_bv_out" | head -n 1 | tr -d '\n'
 }
 
-rc_version_from_dist_tags() {
-  # Take the value after the "rc" KEY, requiring the next field to start
-  # with a colon, or a dist-tag whose *value* is "rc" matches and installs
-  # "vrc".
+# dist_tag_version <tag>: the release an npm dist-tag points at, as vX.Y.Z.
+dist_tag_version() {
+  # Take the value after the tag's KEY, requiring the next field to start
+  # with a colon, or a dist-tag whose *value* is the tag name would be read
+  # as the version.
   # No `exit` in the body: it closes the pipe and curl fails on every retry.
-  awk -F '"' '{for (i = 2; i < NF; i += 2) if ($i == "rc" && $(i + 1) ~ /^:/ && !v) v = $(i + 2)} END {if (v != "") print "v" v}'
+  awk -F '"' -v tag="$1" '{for (i = 2; i < NF; i += 2) if ($i == tag && $(i + 1) ~ /^:/ && !v) v = $(i + 2)} END {if (v != "") print "v" v}'
 }
 
 if [ "${ORQ_CLI_LIB_ONLY:-}" = "1" ]; then return 0; fi
@@ -182,8 +185,8 @@ while [ $# -gt 0 ]; do
 done
 
 case "$CHANNEL" in
-  stable|rc) ;;
-  *) err "unknown channel: $CHANNEL (expected 'stable' or 'rc')"; exit 1 ;;
+  stable|rc|storq) ;;
+  *) err "unknown channel: $CHANNEL (expected 'stable', 'rc' or 'storq')"; exit 1 ;;
 esac
 
 # A pinned version names one exact release, leaving the channel nothing to
@@ -299,20 +302,21 @@ version_label="$VERSION"
 version_pinned=1
 if [ -z "$VERSION" ]; then
   version_pinned=0
-  if [ "$CHANNEL" = "rc" ]; then
+  if [ "$CHANNEL" != "stable" ]; then
     # The rc line is a GitHub pre-release, which /releases/latest deliberately
     # skips, so it is resolved from the npm dist-tag instead - the same source
     # `orq update` uses, so the two never disagree about what "rc" means.
+    # storq is the stable release storq-gate.yml verified for Storq work units.
     api_url="https://registry.npmjs.org/-/package/@orq-ai/cli/dist-tags"
     if ! dist_tags="$(fetch -fsS "$api_url")"; then
-      err "failed to fetch rc release metadata from $api_url"
-      err "check your network connection and try again, or use --version <version> to skip rc resolution"
+      err "failed to fetch $CHANNEL release metadata from $api_url"
+      err "check your network connection and try again, or use --version <version> to skip $CHANNEL resolution"
       exit 1
     fi
-    VERSION="$(printf '%s\n' "$dist_tags" | rc_version_from_dist_tags)"
+    VERSION="$(printf '%s\n' "$dist_tags" | dist_tag_version "$CHANNEL")"
     if [ -z "$VERSION" ]; then
-      err "no rc release is published at $api_url"
-      err "wait for an rc release, or use --version <version> for a known release"
+      err "no $CHANNEL release is published at $api_url"
+      err "wait for a $CHANNEL release, or use --version <version> for a known release"
       exit 1
     fi
   else

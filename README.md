@@ -644,7 +644,7 @@ so and stops.
 | `ORQ_V1_BASE_URL` | Override v1 API base URL (advanced/local dev) |
 | `ORQ_PROFILE_BASE_URL` | Override profile endpoint (advanced/local dev) |
 | `ORQ_CLI_VERSION` | Version to install via `install.sh` |
-| `ORQ_CLI_CHANNEL` | Release line for `install.sh`: `stable` (default) or `rc` |
+| `ORQ_CLI_CHANNEL` | Release line for `install.sh`: `stable` (default), `rc`, or `storq` (the stable release `storq-gate.yml` verified for Storq work units; `install.sh` only) |
 | `ORQ_CLI_INSTALL_DIR` | Install directory for `install.sh` |
 | `ORQ_CLI_QUIET` | Set to `1` to run `install.sh` without its banner, info block, progress bar and next-steps epilogue. Its `!` warnings and errors still print. What `orq update` uses |
 | `ORQ_WEB_BASE_URL` | Web app base URL used for the links `orq setup` prints |
@@ -817,6 +817,13 @@ to `main`, releases when something that reaches a binary is unreleased —
    because GitHub does not start a workflow run from an event raised with
    `GITHUB_TOKEN`; its `workflow_dispatch` is the manual retry. The npm
    dist-tags are what `install.sh --channel rc` resolves a version from.
+7. Once a stable release is on npm, `storq-gate.yml` (started by `workflow_run`,
+   because it needs its own npm trusted publisher entry that may only move
+   dist-tags) installs it in `debian:trixie-slim` as uid 1000 with the
+   installer of the release Storq units have now, checks the binary and the
+   skills it extracts, and moves the `storq` dist-tag that
+   `install.sh --channel storq` resolves. A failed gate leaves the release
+   green; a manual dispatch re-runs it, or rolls the tag back.
 
 `.github/workflows/**` is deliberately not a release trigger: a change to the
 pipeline itself ships with the next release that has something to ship.

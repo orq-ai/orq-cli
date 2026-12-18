@@ -305,7 +305,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: parse under dash
         run: dash -n install.sh
-      - name: test rc resolver fixtures under dash
+      - name: test dist-tag resolver fixtures under dash
         run: |
           dash <<'SH'
           set -eu
@@ -314,8 +314,9 @@ jobs:
           assert_fixture() {
             input="$1"
             expected="$2"
-            actual="$(printf '%s' "$input" | rc_version_from_dist_tags)"
-            printf 'input: %s\n' "$input"
+            tag="${3:-rc}"
+            actual="$(printf '%s' "$input" | dist_tag_version "$tag")"
+            printf 'input: %s (%s)\n' "$input" "$tag"
             printf 'output: %s\n' "${actual:-<empty>}"
             if [ "$actual" != "$expected" ]; then
               printf 'expected: %s\n' "${expected:-<empty>}" >&2
@@ -327,6 +328,8 @@ jobs:
           assert_fixture '{"stable":"rc","rc":"5.1.0-rc.1"}' 'v5.1.0-rc.1'
           assert_fixture '{"latest":"4.14.3"}' ''
           assert_fixture '' ''
+          assert_fixture '{"latest":"12.24.0","storq":"12.23.9","rc":"12.25.0-rc.2"}' 'v12.23.9' storq
+          assert_fixture '{"latest":"12.24.0","rc":"storq"}' '' storq
           SH
       - name: install with no controlling terminal
         # setsid = no controlling terminal (the CI/Docker/ssh case), which fails only at runtime.
