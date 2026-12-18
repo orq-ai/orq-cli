@@ -159,10 +159,15 @@ func promptConnectCapabilities(rep *reporter, opts *setupOptions, agents []strin
 		}
 	}
 	if opts.gatewayExplicit && !opts.subscription {
-		if subs := subscriptionAgents(gatewayAgents(agents, opts)); len(subs) > 0 {
+		routed := gatewayAgents(agents, opts)
+		if subs := subscriptionAgents(routed); len(subs) > 0 {
+			workspace := "orq workspace: the API key's workspace pays for model calls"
+			if len(routed) > len(subs) {
+				workspace += " — agents without a supported subscription bill here"
+			}
 			options := []string{
-				"orq workspace: the API key's workspace pays for model calls",
-				"my own subscription (" + strings.Join(subs, ", ") + "): the subscription pays for those agents; other agents bill to the workspace",
+				workspace,
+				"my own subscription (" + strings.Join(subs, ", ") + "): orq routes and traces, the subscription pays",
 			}
 			switch opts.choose("Who pays for routed model calls?", options) {
 			case 1:
@@ -178,15 +183,10 @@ func promptConnectCapabilities(rep *reporter, opts *setupOptions, agents []strin
 // subscriptionAgents names the agents among these that can bill routed calls
 // to their own subscription, with the models that subscription serves.
 func subscriptionAgents(agents []string) []string {
-	serves := map[string]string{"claude": "Claude: anthropic/ models", "codex": "ChatGPT: openai/ models"}
 	var out []string
 	for _, id := range agents {
 		if spec, ok := lookupAgent(id); ok && spec.writeSubscriptionProvider != nil {
-			if s := serves[id]; s != "" {
-				out = append(out, s)
-			} else {
-				out = append(out, id)
-			}
+			out = append(out, spec.subscriptionLabel())
 		}
 	}
 	return out

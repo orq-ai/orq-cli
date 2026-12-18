@@ -375,8 +375,8 @@ Claude's gateway is never part of the default set. It writes the routing
 ` + "`orq launch claude`" + ` sets per session into ~/.claude/settings.json, which every
 Claude Code session reads, so it is wired only when asked for. With
 ` + "`--subscription`" + ` Claude keeps its own login and its subscription pays; without
-it, the API key's workspace does. Only agents with a supported subscription
-(claude and codex) honor ` + "`--subscription`" + `; every other agent bills to the workspace.
+it, the API key's workspace does. Only agents with a supported subscription (` + subscriptionAgentList() + `)
+honor ` + "`--subscription`" + `; every other agent bills to the orq workspace.
 
 Reuses the credential from ` + "`orq setup`" + ` when there is one. With no credential at all, an ` +
 			`interactive run offers to log in and mint one. Undo with ` + "`orq disconnect`" + `. ` +
@@ -400,7 +400,7 @@ Agents: ` + strings.Join(agentIDs(), ", ") + `.`),
 	f.BoolVar(&opts.useLoginToken, "use-login-token", false, "capture: with no durable API key, write the login token instead (traces stop when it expires, in about an hour)")
 	f.BoolVar(&dryRun, "dry-run", false, "Show the files that would change, write nothing")
 	f.BoolVar(&status, "status", false, "Show what is wired on this machine, change nothing")
-	f.BoolVar(&opts.subscription, "subscription", false, subscriptionFlagHelp)
+	f.BoolVar(&opts.subscription, "subscription", false, subscriptionFlagHelp())
 	addScopeFlags(f, &opts)
 	return cmd
 }
@@ -1043,9 +1043,11 @@ func connectOtel(rep *reporter, opts *setupOptions, agents []string) (results []
 			}
 		}
 		if spec.connectTracePlugin != nil {
-			stop := rep.busy("%-8s %-9s %s plugin…", id, capCapture, spec.tracePluginName)
-			plugin := spec.connectTracePlugin(path, cred.key, endpoint, cred.source == sessionTokenSource)
-			stop()
+			plugin := func() tracePluginOutcome {
+				stop := rep.busy("%-8s %-9s %s plugin", id, capCapture, spec.tracePluginName)
+				defer stop()
+				return spec.connectTracePlugin(path, cred.key, endpoint, cred.source == sessionTokenSource)
+			}()
 			result.Plugin, result.PluginVersion, result.PluginNoKey = plugin.State, plugin.Version, plugin.NoKey
 			result.PluginSkipped, result.PluginError = plugin.Skipped, plugin.Error
 			switch {

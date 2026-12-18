@@ -168,11 +168,14 @@ func addMetadata(flags *GatewayFlags, pair string) error {
 // is an error rather than passthrough: handed to the agent it may be ignored,
 // and the run fails much later with no orq tools or no tags. Someone who means
 // the agent's own flag of that name writes it after --.
-func checkSessionFlags(flags GatewayFlags, mcpAuthGiven bool, opts ParseArgvOptions) error {
+func checkSessionFlags(flags GatewayFlags, mcpAuthGiven, subscriptionGiven bool, opts ParseArgvOptions) error {
 	// Any value, oauth too: a flag help does not list for this agent is more
 	// likely the agent's own flag of that name than a no-op.
 	if mcpAuthGiven && !opts.AllowMCPAuth {
 		return fmt.Errorf("--mcp-auth is not supported for this agent; the agent's own flag of that name goes after --")
+	}
+	if subscriptionGiven && !opts.AllowSubscription {
+		return fmt.Errorf("--subscription is not supported for this agent; the agent's own flag of that name goes after --")
 	}
 	if flags.MCPEnvAuth {
 		if !flags.MCP {
