@@ -298,15 +298,26 @@ var validateReusableKey = func(client *auth.Client, key string) error {
 	return err
 }
 
-// reuseAfterCheck uses the same rejection rule as setup and doctor. The
-// workspace-settings route can reject valid project-scoped keys with 403;
-// only a 401 proves the key invalid. Every inconclusive check carries a warning.
+// reasonNeedsReadPermission is the API's reason for refusing a route to a
+// credential that lacks read access (orquesta-web message id
+// authz.not_authorized_requires_read_permission). The API sends it only after
+// it has authenticated the key.
+const reasonNeedsReadPermission = "AUTHZ_NOT_AUTHORIZED_REQUIRES_READ_PERMISSION"
+
+// reuseAfterCheck uses the same rejection rule as setup and doctor. Only a 401
+// proves the key invalid. A 403 carrying the read-permission reason means the
+// key is valid but this route is outside its scope (a project-scoped or
+// invocation-only key), which is expected for a key that can still infer:
+// reuse silently. Every other inconclusive check carries a warning.
 func reuseAfterCheck(err error) (reuse bool, warn string) {
 	if err == nil {
 		return true, ""
 	}
 	if auth.Unauthorized(err) {
 		return false, ""
+	}
+	if auth.Forbidden(err) && auth.Reason(err) == reasonNeedsReadPermission {
+		return true, ""
 	}
 	return true, fmt.Sprintf("could not verify the saved key (%v)", err)
 }
