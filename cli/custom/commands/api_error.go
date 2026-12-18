@@ -71,7 +71,7 @@ func ExplainAPIError(err error) error {
 		out += ": " + msg
 	}
 	out += suffix
-	fix := apiErrorFix(status, body)
+	fix := apiErrorFix(status, body, parsed)
 	if fix != "" {
 		if !strings.HasSuffix(out, "\n") {
 			out += "\n"
@@ -103,7 +103,7 @@ func splitAPIErrorBody(raw string) (body, suffix string) {
 
 // apiErrorFix is the one next step for a status. 404 is left to
 // NotFoundScopeHint, which knows the project the read was scoped to.
-func apiErrorFix(status int, body string) string {
+func apiErrorFix(status int, body string, parsed auth.APIErrorBody) string {
 	switch {
 	case status == http.StatusUnauthorized && strings.Contains(strings.ToLower(body), "not authorized"):
 		return forbiddenGuidance()
@@ -115,6 +115,10 @@ func apiErrorFix(status int, body string) string {
 		return "The credential was rejected. `orq doctor` shows which one is in use; run `orq auth login` or replace the key."
 	case status == http.StatusForbidden && explicitAPIKey && strings.Contains(strings.ToLower(body), "out of scope"):
 		return "The API key is limited to other projects. Use a key that covers this one; `orq doctor` shows the key in use."
+	case status == http.StatusForbidden && explicitAPIKey && namesMissingPermission(parsed):
+		return "The API key lacks the permission this error names. Add it to the key, or use a key that has it; `orq doctor` shows the key in use. If the key already has it, check which projects the key covers. A permission the key settings do not offer may need a management key."
+	case status == http.StatusForbidden && namesMissingPermission(parsed):
+		return "Your login lacks the permission this error names. Ask a workspace admin to add it to your role or, if your role has it, to give you access to the project; `orq doctor` shows the credential in use."
 	case status == http.StatusForbidden:
 		return forbiddenGuidance()
 	case status == http.StatusTooManyRequests:
@@ -123,6 +127,33 @@ func apiErrorFix(status int, body string) string {
 		return "The orq.ai API failed on its side. Retry; if it keeps failing, run `orq doctor` and report the output."
 	}
 	return ""
+}
+
+// The API's reasons for its two "missing permission: <verb>" messages
+// (orquesta-web message ids common.missing_permission and
+// middleware.missing_permission).
+const (
+	reasonCommonMissingPermission     = "COMMON_MISSING_PERMISSION"
+	reasonMiddlewareMissingPermission = "MIDDLEWARE_MISSING_PERMISSION"
+)
+
+const missingPermissionPrefix = "missing permission: "
+
+// namesMissingPermission reports whether a 403 names the permission the
+// credential lacks: the insufficient_scope code with details.required, one of
+// the API's permission reasons, or, for routes that send no reason, a message
+// starting with "Missing permission: " in either case. The CLI sends no
+// Accept-Language, so that message arrives as its English source.
+func namesMissingPermission(parsed auth.APIErrorBody) bool {
+	if parsed.Code == "insufficient_scope" && parsed.Required != "" {
+		return true
+	}
+	switch parsed.Reason {
+	case reasonNeedsReadPermission, reasonNeedsWritePermission,
+		reasonCommonMissingPermission, reasonMiddlewareMissingPermission:
+		return true
+	}
+	return strings.HasPrefix(strings.ToLower(parsed.Summary), missingPermissionPrefix)
 }
 
 // forbiddenGuidance explains a 403 the API gave no usable detail for. The API

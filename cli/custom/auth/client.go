@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -1089,7 +1090,7 @@ func (c *Client) jsonRequest(method, url, bearer string, body any, out any) erro
 	raw, _ := io.ReadAll(res.Body)
 	if res.StatusCode >= 400 {
 		body := ParseAPIErrorBody(res.StatusCode, raw)
-		return &APIError{Status: res.StatusCode, Msg: body.String(), Reason: apiErrorReason(raw), Body: body}
+		return &APIError{Status: res.StatusCode, Msg: body.String(), Reason: body.Reason, Body: body}
 	}
 	if out != nil && len(raw) > 0 {
 		if err := json.Unmarshal(raw, out); err != nil {
@@ -1116,14 +1117,14 @@ func unreadableCredential(status int, message string) bool {
 // cannot-parse-the-credential 401.
 func IsUnreadableCredential(status int, raw []byte) bool {
 	var body struct {
-		Message string `json:"message"`
-		Error   string `json:"error"`
-		Detail  string `json:"detail"`
+		Message string          `json:"message"`
+		Error   json.RawMessage `json:"error"`
+		Detail  string          `json:"detail"`
 	}
 	if json.Unmarshal(raw, &body) != nil {
 		return false
 	}
-	return unreadableCredential(status, firstNonEmpty(body.Message, body.Error, body.Detail))
+	return unreadableCredential(status, firstNonEmpty(body.Message, errorFieldMessage(body.Error), body.Detail))
 }
 
 // DescribeAPIError turns an error response into something actionable. A bare
@@ -1143,9 +1144,61 @@ type APIErrorBody struct {
 	Details   []string
 	DocURL    string
 	RequestID string
-	// Code is the API's error code: the body's string `code`, else the slug of
-	// a docs.orq.ai/errors/<code> link. Empty when the response named none.
+	// Code is the API's error code: the body's string `code`, else the one in
+	// its `error` object, else the slug of a docs.orq.ai/errors/<code> link.
+	// Empty when the response named none.
 	Code string
+	// Reason is the machine-readable details reason, such as
+	// AUTHZ_NOT_AUTHORIZED_REQUIRES_READ_PERMISSION. Empty when none was sent.
+	Reason string
+	// Required is details.required of an insufficient_scope error: the
+	// permission the credential lacks.
+	Required string
+}
+
+// errorFieldMessage reads `error` as a string, or as the OpenAI-compatible
+// routes' {"error": {"message": ...}} object.
+func errorFieldMessage(raw json.RawMessage) string {
+	var text string
+	if json.Unmarshal(raw, &text) == nil {
+		return text
+	}
+	var nested struct {
+		Message string `json:"message"`
+	}
+	_ = json.Unmarshal(raw, &nested)
+	return nested.Message
+}
+
+// errorFieldExtras reads an `error` object: its string code, and every non-empty
+// field (code, param, type, the router's failures) as a "name: value" line. The
+// message is left out only when it is already the summary.
+func errorFieldExtras(raw json.RawMessage, summary string) (code string, lines []string) {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(raw, &fields) != nil {
+		return "", nil
+	}
+	_ = json.Unmarshal(fields["code"], &code)
+	for name, value := range fields {
+		text := string(value)
+		var s string
+		if json.Unmarshal(value, &s) == nil {
+			text = s // also turns null into ""
+		}
+		if strings.TrimSpace(text) != "" && !(name == "message" && text == summary) {
+			lines = append(lines, name+": "+boundedText(text))
+		}
+	}
+	sort.Strings(lines)
+	return strings.TrimSpace(code), lines
+}
+
+// boundedText caps response text so it cannot flood the terminal.
+func boundedText(text string) string {
+	if len(text) > 400 {
+		return text[:400] + "…"
+	}
+	return text
 }
 
 // DefaultAPIDocURL is the docs link shown when the response carried none.
@@ -1167,20 +1220,23 @@ func ParseAPIErrorBody(status int, raw []byte) APIErrorBody {
 		Code      json.RawMessage `json:"code"`
 		Message   string          `json:"message"`
 		Param     string          `json:"param"`
-		Error     string          `json:"error"`
+		Error     json.RawMessage `json:"error"`
 		Detail    string          `json:"detail"`
 		RequestID string          `json:"request_id"`
 		DocURL    string          `json:"doc_url"`
 		Issues    []issue         `json:"issues"`
 		Errors    []issue         `json:"errors"`
 		Details   struct {
-			Issues []issue `json:"issues"`
-			Reason string  `json:"reason"`
+			Issues   []issue `json:"issues"`
+			Reason   string  `json:"reason"`
+			Required string  `json:"required"`
 		} `json:"details"`
 	}
 	parsed := json.Unmarshal(raw, &body) == nil
-
-	out := APIErrorBody{Summary: firstNonEmpty(body.Message, body.Error, body.Detail)}
+	out := APIErrorBody{Summary: firstNonEmpty(body.Message, errorFieldMessage(body.Error), body.Detail)}
+	if out.Summary == "" && len(body.Error) > 0 && string(body.Error) != "null" {
+		parsed = false
+	}
 	if out.Summary == "" {
 		out.Summary = fmt.Sprintf("request failed with status %d", status)
 	}
@@ -1208,22 +1264,27 @@ func ParseAPIErrorBody(status int, raw []byte) APIErrorBody {
 	// a bounded copy of its response rather than flooding the terminal.
 	trimmed := strings.TrimSpace(string(raw))
 	if !parsed && trimmed != "" {
-		if len(trimmed) > 400 {
-			trimmed = trimmed[:400] + "…"
-		}
-		out.Details = append(out.Details, trimmed)
+		out.Details = append(out.Details, boundedText(trimmed))
+	}
+	errorCode, errorLines := errorFieldExtras(body.Error, firstNonEmpty(body.Message, errorFieldMessage(body.Error)))
+	if parsed {
+		out.Details = append(out.Details, errorLines...)
 	}
 	out.DocURL = body.DocURL
 	if out.DocURL == "" {
 		out.DocURL = DefaultAPIDocURL
 	}
 	out.RequestID = body.RequestID
+	out.Reason = apiErrorReason(raw)
+	out.Required = body.Details.Required
 
 	// `code` is a string slug on current endpoints and a number on older ones;
 	// only the slug is a code a program can branch on.
 	var code string
 	if json.Unmarshal(body.Code, &code) == nil && strings.TrimSpace(code) != "" {
 		out.Code = strings.TrimSpace(code)
+	} else if errorCode != "" {
+		out.Code = errorCode
 	} else if m := errorDocSlug.FindStringSubmatch(body.DocURL); m != nil {
 		out.Code = m[1]
 	}
