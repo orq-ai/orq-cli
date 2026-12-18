@@ -106,6 +106,7 @@ func ParseArgv(argv []string, opts ParseArgvOptions) (GatewayFlags, []string, er
 	}
 
 	mcpAuthGiven := false
+	subscriptionGiven := false
 	captureGiven := ""
 	var otelGiven *bool
 	linkCommits := true
@@ -221,6 +222,10 @@ scan:
 			linkCommits = false
 		case opts.AllowSubscription && arg == "--subscription":
 			flags.Subscription = true
+		case arg == "--subscription":
+			// An agent without subscription support gets an orq-owned refusal
+			// instead of the flag being forwarded to an agent CLI that rejects it.
+			subscriptionGiven = true
 		case opts.Prompt != nil && slices.Contains(opts.Prompt.Flags, arg):
 			v, err := takeValue(arg, &i)
 			if err != nil {
@@ -243,7 +248,7 @@ scan:
 
 	// Help wins over a conflict between flags; a bad flag value has already failed above.
 	if !flags.Help {
-		if err := checkSessionFlags(flags, mcpAuthGiven, opts); err != nil {
+		if err := checkSessionFlags(flags, mcpAuthGiven, subscriptionGiven, opts); err != nil {
 			return flags, nil, err
 		}
 	}

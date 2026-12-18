@@ -15,6 +15,18 @@ import (
 	"orq/cli/custom/launch"
 )
 
+// subscriptionAuthAgents names the agents whose launch accepts --subscription,
+// derived from the launch registry so the help cannot drift from the parsers.
+func subscriptionAuthAgents() []string {
+	var ids []string
+	for _, def := range launch.Agents() {
+		if def.SubscriptionAuth {
+			ids = append(ids, def.Name)
+		}
+	}
+	return ids
+}
+
 // NewLaunchCommand builds `orq launch` with one subcommand per agent. Agent
 // subcommands disable cobra flag parsing so arbitrary agent flags pass
 // through; parsing happens in launch.ParseArgv.
@@ -37,7 +49,11 @@ Credentials are resolved in this order, first match wins:
      workspace shown by 'orq workspace'.
 
 Unset ORQ_API_KEY to launch against the workspace you selected at login.
-Session tokens expire after an hour; run 'orq setup' to mint a durable key.`,
+Session tokens expire after an hour; run 'orq setup' to mint a durable key.
+
+Only ` + proseAgentList(subscriptionAuthAgents()) + ` accept ` + "`--subscription`" + `, which keeps
+the agent's own subscription login as the model credential and bills its
+calls there. Every other agent bills routed model calls to the orq workspace.`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return cmd.Help()
 		},

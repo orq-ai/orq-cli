@@ -57,6 +57,11 @@ type agentSpec struct {
 	providerWarning func(path string) string
 	// providerSubscription reports whether the wired provider config bills to the agent's own subscription.
 	providerSubscription func(path string) bool
+	// subscriptionName and subscriptionServes name the agent's own subscription
+	// and the model prefix it serves, for help and the billing picker. Set only
+	// where writeSubscriptionProvider is set; the writer is the capability.
+	subscriptionName   string
+	subscriptionServes string
 	// removeProvider is writeProvider's inverse; required whenever the writer is set.
 	removeProvider func(path string) (bool, error)
 	// gatewayOptIn keeps the gateway off this agent unless the run asked for it
@@ -137,6 +142,8 @@ func agentRegistry() []agentSpec {
 			providerPresent:           claudeGatewayPresent,
 			providerWarning:           claudeGatewayWarning,
 			providerSubscription:      claudeGatewaySubscription,
+			subscriptionName:          "Claude",
+			subscriptionServes:        "anthropic/",
 			removeProvider:            removeClaudeGateway,
 			providerEmbedsKey:         true,
 			providerKey:               claudeGatewayKey,
@@ -163,6 +170,8 @@ func agentRegistry() []agentSpec {
 			providerConfig:            codexPath(codexProfileName + ".config.toml"),
 			writeProvider:             writeCodexProviderTOML,
 			writeSubscriptionProvider: writeCodexChatGPTProviderTOML,
+			subscriptionName:          "ChatGPT",
+			subscriptionServes:        "openai/",
 			removeProvider:            removeCodexProfile,
 			providerPresent:           tomlTablePresent("model_providers." + launch.CodexProvider),
 			// The base config.toml, not the orq.config.toml profile: MCP servers are
@@ -323,6 +332,58 @@ func agentIDs() []string {
 	}
 	return ids
 }
+
+// subscriptionCapableIDs lists the agents whose provider config can bill to
+// their own subscription, in registry order. The writer is the capability, so
+// help and behaviour cannot disagree about who is on the list.
+func subscriptionCapableIDs() []string {
+	var ids []string
+	for _, a := range agentRegistry() {
+		if a.writeSubscriptionProvider != nil {
+			ids = append(ids, a.ID)
+		}
+	}
+	return ids
+}
+
+// subscriptionLabel is what the agent's subscription pays for, in the billing
+// picker's wording: "Claude: anthropic/ models".
+func (s agentSpec) subscriptionLabel() string {
+	if s.subscriptionName == "" {
+		return s.ID
+	}
+	return s.subscriptionName + ": " + s.subscriptionServes + " models"
+}
+
+// subscriptionSummary names each subscription-capable agent, the login it
+// keeps and the models that subscription serves, in registry order.
+func subscriptionSummary() string {
+	var parts []string
+	for _, a := range agentRegistry() {
+		if a.writeSubscriptionProvider == nil {
+			continue
+		}
+		parts = append(parts, fmt.Sprintf("%s keeps its %s login (%s models)", a.ID, a.subscriptionName, a.subscriptionServes))
+	}
+	return strings.Join(parts, ", ")
+}
+
+// proseAgentList joins agent ids as English: "claude and codex",
+// "claude, codex and kimi". Help and warnings name the registry's set this
+// way so a third capable agent cannot be left out of the copy.
+func proseAgentList(ids []string) string {
+	switch len(ids) {
+	case 0:
+		return "no agent"
+	case 1:
+		return ids[0]
+	default:
+		return strings.Join(ids[:len(ids)-1], ", ") + " and " + ids[len(ids)-1]
+	}
+}
+
+// subscriptionAgentList names the subscription-capable agents in prose.
+func subscriptionAgentList() string { return proseAgentList(subscriptionCapableIDs()) }
 
 func alwaysGlobalPath(rel string) func(bool) (string, error) {
 	return func(bool) (string, error) {

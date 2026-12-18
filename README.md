@@ -119,7 +119,7 @@ An interactive `orq setup` ends by offering to connect the agents it detects, so
 
 Between signing in and creating the key, setup asks which project to work in. It skips itself automatically at zero or one project — there is nothing to choose — and never offers to create one. `--project <id|key|name>` pre-answers it for a non-interactive run; `--no-project` skips it and leaves the session unscoped. An `--api-key` run skips it entirely, since there is no session for a project choice to narrow.
 
-Supported coding agents: `codex`, `opencode`, `kimi`, `kilo`, `pi`, `omp`. `claude` is not offered persistent gateway wiring: it has no provider config and routes purely through environment variables, so `orq launch claude` routes its model calls for that session. It also receives `skills`, `mcp` and `otel`. `cursor` receives `skills` and `mcp` only: `orq connect cursor` writes the orq MCP server into `~/.cursor/mcp.json` and installs the skills where Cursor reads them. Gateway routing for Cursor is not wired. Cursor shares `.agents/skills` with the other agents that read it, so `orq disconnect cursor` without a capability removes those skills for all of them, as `orq disconnect codex` does; use `orq disconnect cursor mcp` to drop only the MCP entry.
+Supported coding agents: `codex`, `opencode`, `kimi`, `kilo`, `pi`, `omp`. `claude` also gets persistent gateway wiring, opt-in: its gateway is never part of the default set, and `orq connect claude --gateway` writes the routing `orq launch claude` sets per session into `~/.claude/settings.json`, which every Claude Code session reads. It also receives `skills`, `mcp` and `capture`. `cursor` receives `skills` and `mcp` only: `orq connect cursor` writes the orq MCP server into `~/.cursor/mcp.json` and installs the skills where Cursor reads them. Gateway routing for Cursor is not wired. Cursor shares `.agents/skills` with the other agents that read it, so `orq disconnect cursor` without a capability removes those skills for all of them, as `orq disconnect codex` does; use `orq disconnect cursor mcp` to drop only the MCP entry.
 
 Connect handles four capabilities: `gateway`, `otel`, `skills` and `mcp`. Name none and it writes the ones the agent can take. `orq connect claude mcp` writes the orq MCP server's URL into the agent's own config and **nothing else** — no key, no header, no bearer variable — and the agent logs in to that server itself; the command prints its login step. `pi` has no MCP support at all and says so rather than reporting a wire.
 
@@ -137,7 +137,7 @@ in the current global or local view. `orq doctor` shows the same version in its
 skills check, and `orq doctor -o json` returns the full value at
 `checks[id=skills].details.version`.
 
-**Connect also registers orq as a model provider** for kimi, codex, opencode, kilo, pi and omp, so their own LLM calls can route through the orq AI Gateway and show up in your traces. The provider is registered as an **available option, never the agent's default** — setup cannot guarantee `ORQ_API_KEY` is exported in every future shell, and an agent whose default points at a provider with no credential fails on every run. The exception is kimi, which fills its `default_model` only when the config has none. `orq launch <agent>` remains the way to get orq as the default for a session.
+**Connect also registers orq as a model provider** for kimi, codex, opencode, kilo, pi, omp and claude, so their own LLM calls can route through the orq AI Gateway and show up in your traces. The provider is registered as an **available option, never the agent's default** — setup cannot guarantee `ORQ_API_KEY` is exported in every future shell, and an agent whose default points at a provider with no credential fails on every run. The exception is kimi, which fills its `default_model` only when the config has none. `orq launch <agent>` remains the way to get orq as the default for a session.
 
 | Agent | Connect writes | Route through orq by |
 |---|---|---|
@@ -147,7 +147,7 @@ skills check, and `orq doctor -o json` returns the full value at
 | `kilo` | `provider` blocks merged into `~/.config/kilo/kilo.json` | picking an **Orq AI Gateway** model in the picker |
 | `pi` | an `orq` provider merged into `$PI_CODING_AGENT_DIR/models.json` (default `~/.pi/agent/`) | `pi --model orq/<model>`, or the `/model` picker |
 | `omp` | `providers.orq` merged into `$PI_CODING_AGENT_DIR/models.yml` (default `~/.omp/agent/`), and the `orq-workspace` MCP entry into `$PI_CODING_AGENT_DIR/mcp.json` | `omp --model orq/<model>`, or the model picker |
-| `claude` | nothing — claude has no provider concept, only all-or-nothing env routing | `orq launch claude` |
+| `claude` | the gateway routing (`ANTHROPIC_BASE_URL` and credential) in `~/.claude/settings.json`, only with `--gateway` | every `claude` session once connected |
 | `copilot` | nothing — copilot's BYOK provider is env-only, one model per session | `orq launch copilot` |
 | `gemini` | nothing — gemini reads a config home, not a provider registry | `orq launch gemini` |
 
@@ -163,13 +163,14 @@ The exception is kimi: version 0.34 reads a provider credential only as a litera
 
 The key setup mints is scoped to the project you chose in the step above. That is what the coding agents use for model calls, so a config file another program reads — `~/.kimi-code/config.toml` included — can no longer reach the rest of the workspace. It does not scope the agents' MCP tools: those authenticate to the orq MCP server over OAuth, independent of the API key.
 
-Setup flags: `--workspace <key>` (activate a workspace), `--project <id|key|name>` (pre-answer the project step), `--no-project` (skip the project step, leave the session unscoped), `--api-key <key>` (use this key instead of logging in and creating one), `-i` (revisit inferred workspace and API-key choices), `--no-input` (never prompt; missing values become errors).
+Setup flags: `--workspace <key>` (activate a workspace), `--project <id|key|name>` (pre-answer the project step), `--no-project` (skip the project step, leave the session unscoped), `--api-key <key>` (use this key instead of logging in and creating one), `--subscription` (bill routed model calls to your own subscription where one is supported; every other agent bills to the orq workspace), `-i` (revisit inferred workspace and API-key choices), `--no-input` (never prompt; missing values become errors).
 
 Connect and disconnect take agents and capabilities as arguments, plus:
 
 | Flag | Effect |
 |---|---|
 | `--api-key <key>` | Use this key instead of the selected credential. Gateway wiring may save a copy for the agent. |
+| `--subscription` | Bill routed model calls to your own subscription where one is supported (`claude` keeps its Claude login, `codex` keeps its ChatGPT login); every other agent bills to the orq workspace. Implies `--gateway` (connect only) |
 | `--dry-run` | Show the files that would change, write nothing (connect only) |
 | `--yes` | Act on every detected agent without asking |
 | `--status` | Print what is wired on this machine and exit (connect only) |
@@ -542,7 +543,7 @@ orq's skills are linked into the agent's skills directory under the directory yo
 
 `orq launch claude` routes Claude Code's model calls through the orq AI Router and picks no model for it, so a `/model` choice survives a restart. Gateway routing and session tracing are on, like MCP and skills:
 
-- Tracing turns on Claude Code's metrics and logs export to `<host>/v2/otel` and loads the `orq-trace` plugin for that session only, through `--plugin-dir`. The plugin ships inside the binary and writes the session's spans; Claude Code's own trace exporter stays off so it does not create duplicate session spans. The plugin itself is never installed into `~/.claude`, and its hooks need `node` on PATH. If you already have `orq-trace` installed and enabled, the launcher uses your copy instead of loading a second one. `--capture off` (or `--no-otel`) loads no plugin and leaves Claude Code's own telemetry off, so the session is uncaptured. `--capture local` is reserved until the local catalog exists. `orq connect claude otel` configures native metrics and logs for sessions started directly with `claude`; it does not install the trace plugin. A separately installed trace plugin remains under Claude Code's plugin manager.
+- Tracing turns on Claude Code's metrics and logs export to `<host>/v2/otel` and loads the `orq-trace` plugin for that session only, through `--plugin-dir`. The plugin ships inside the binary and writes the session's spans; Claude Code's own trace exporter stays off so it does not create duplicate session spans. The plugin itself is never installed into `~/.claude`, and its hooks need `node` on PATH. If you already have `orq-trace` installed and enabled, the launcher uses your copy instead of loading a second one. `--capture off` (or `--no-otel`) loads no plugin and leaves Claude Code's own telemetry off, so the session is uncaptured. `--capture local` is reserved until the local catalog exists. `orq connect claude otel` configures native metrics and logs for sessions started directly with `claude` **and** installs the `orq-trace` plugin through Claude's plugin manager, so sessions started with plain `claude` are captured too. A separately installed trace plugin remains under Claude Code's plugin manager.
 - `--gateway` explicitly selects the default routing through `<host>/v3/anthropic`, where usage bills to the workspace the launcher names. `--no-gateway` keeps model calls on your own Anthropic login. No model is forced, and the launcher sets no `ANTHROPIC_DEFAULT_*_MODEL` tier: Claude Code resolves `/model opus|sonnet|haiku` to current model ids itself and the gateway serves them. This was checked with Claude Code 2.1.330. An older Claude Code resolves the tiers to older models without an error (2.1.281 sends haiku as `claude-haiku-4-5-20251001` and sonnet as `claude-sonnet-5`); update it, or export the tier variable with a bare id such as `claude-opus-5-5` to pin a model.
 
 With default routing and capture the plugin records the session's events and the AI Router records each model call, and the router's calls attach to the events. `--capture off` leaves the router's record only.
@@ -563,6 +564,7 @@ With default routing and capture the plugin records the session's events and the
 | `--no-skills` | Do not link orq's skills into the agent for this session |
 | `--gateway` | claude only: route model calls through the orq AI Router, onto workspace billing — the default |
 | `--no-gateway` | claude only: keep model calls on your own Anthropic login |
+| `--subscription` | claude and codex only: bill routed model calls to your own subscription login (Claude, ChatGPT) instead of the orq workspace; only models that subscription serves (`anthropic/`, `openai/`) are used. Other agents refuse the flag; the agent's own flag of that name goes after `--` |
 | `--capture <mode>` | claude only: `workspace` captures the session in your workspace — the default; `off` does not capture it |
 | `-p, --prompt <text>` | One-shot prompt, mapped to the agent's own syntax |
 | `--dry-run` | Print the resolved command and env (key redacted) without launching |
