@@ -85,6 +85,8 @@ func Register(root *cobra.Command) {
 	registerclassifyCommands(root)
 	registerdecisionsCommands(root)
 	registerliveCommands(root)
+	registerrealtimeModelsCommands(root)
+	registersandboxesCommands(root)
 	registertelemetryDestinationsCommands(root)
 	registertelemetryCommands(root)
 	registerusersCommands(root)
