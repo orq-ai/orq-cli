@@ -99,8 +99,9 @@ func codexTraceKeyPath(configPath string) string {
 	return filepath.Join(filepath.Dir(configPath), "orq", "orq-trace-codex.json")
 }
 
-func writeCodexTraceKey(configPath, key, endpoint string) error {
-	path := codexTraceKeyPath(configPath)
+// writeTraceKeyFile stores a trace plugin's key with the endpoint it belongs
+// to, in a file only the owner can read. The plugin reads the two together.
+func writeTraceKeyFile(path, key, endpoint string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
@@ -168,7 +169,7 @@ func connectCodexTracePlugin(configPath, key, endpoint string, loginToken bool) 
 		outcome.NoKey = true
 		return outcome
 	}
-	if err := writeCodexTraceKey(configPath, key, endpoint); err != nil {
+	if err := writeTraceKeyFile(codexTraceKeyPath(configPath), key, endpoint); err != nil {
 		outcome.Error = "could not store the plugin's API key: " + err.Error()
 		return outcome
 	}

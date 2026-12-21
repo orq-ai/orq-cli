@@ -280,8 +280,7 @@ func agentRegistry() []agentSpec {
 			tracePluginWired:   piSessionPluginWired,
 			tracePluginName:    piSessionPluginName,
 			tracePluginRef:     piSessionPluginName,
-			tracePluginHint:    "The extension reads ORQ_API_KEY from the environment, like the orq provider.",
-			tracePluginDryRun:  "installs the " + piSessionPluginName + " extension with 'pi install'",
+			tracePluginDryRun:  "installs the " + piSessionPluginName + " extension with 'pi install' and stores its API key in pi's agent dir",
 		},
 		{
 			ID:     "omp",

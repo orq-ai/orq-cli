@@ -25,11 +25,12 @@ const (
 
 var errPiCLIMissing = errors.New("the pi binary is not on PATH")
 
-// piSessionOwnership records the package connect installed, so disconnect
-// removes only that: a package the user installed stays.
+// piSessionOwnership records what connect added, so disconnect removes only
+// that. An empty Source means the user installed the package, which stays; the
+// record then stands for the key file alone.
 type piSessionOwnership struct {
 	Version int    `json:"version"`
-	Source  string `json:"source"`
+	Source  string `json:"source,omitempty"`
 }
 
 // piSessionSource is the pi package that carries the extension: the plugins
@@ -45,8 +46,8 @@ func piSessionOwnershipPath(configPath string) string {
 	return configPath + piSessionOwnershipLabel
 }
 
-// piSessionSettingsPath is the file the extension reads its endpoint from. It
-// sits in pi's agent dir and not in the package, which pi owns and resets on
+// piSessionSettingsPath is the file the extension reads its key and endpoint
+// from. It sits in pi's agent dir and not in the package, which pi owns and resets on
 // update.
 func piSessionSettingsPath(configPath string) string {
 	return filepath.Join(filepath.Dir(configPath), "orq", piSessionPluginName+".json")
@@ -58,13 +59,29 @@ func readPiSessionOwnership(configPath string) (*piSessionOwnership, error) {
 		return nil, err
 	}
 	var owned piSessionOwnership
-	if err := json.Unmarshal(raw, &owned); err != nil || owned.Version != 1 || owned.Source == "" {
+	if err := json.Unmarshal(raw, &owned); err != nil || owned.Version != 1 {
 		return nil, fmt.Errorf("%s: invalid orq ownership file", piSessionOwnershipPath(configPath))
 	}
 	return &owned, nil
 }
 
-func runPiPackage(args ...string) error {
+func writePiSessionOwnership(configPath string, owned *piSessionOwnership) error {
+	raw, err := json.MarshalIndent(owned, "", "  ")
+	if err != nil {
+		return err
+	}
+	return auth.WriteSecretFile(piSessionOwnershipPath(configPath), raw)
+}
+
+// probePiVersion runs `pi --version`. Tests replace it, so no test depends on
+// an installed pi.
+var probePiVersion = func() (string, error) { return execBinaryVersion("pi") }
+
+// runPiPackage runs pi's package manager. Tests replace it, so no test
+// reaches a real pi.
+var runPiPackage = execPiPackage
+
+func execPiPackage(args ...string) error {
 	bin, err := exec.LookPath("pi")
 	if err != nil {
 		return errPiCLIMissing
@@ -113,16 +130,22 @@ func piPackageConfigured(configPath string) (bool, error) {
 }
 
 // connectPiSessionPlugin installs the orq-trace-pi extension through pi's own
-// package manager, so pi loads and updates it in every session, and writes the
-// endpoint the extension sends to. The extension reads ORQ_API_KEY from the
-// environment: no key is stored.
-func connectPiSessionPlugin(configPath, _, endpoint string, _ bool) tracePluginOutcome {
+// package manager, so pi loads and updates it in every session, and gives it
+// the key and the endpoint in its own file under pi's agent dir. The key never
+// goes on argv. A pi too old for the extension is skipped before anything is
+// installed or written.
+func connectPiSessionPlugin(configPath, key, endpoint string, loginToken bool) tracePluginOutcome {
+	if output, err := probePiVersion(); err == nil {
+		if version, tooOld := launch.PiSessionTooOld(output); tooOld {
+			return tracePluginOutcome{Skipped: launch.PiSessionTooOldWarning(version)}
+		}
+	}
 	owned, err := readPiSessionOwnership(configPath)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return tracePluginOutcome{Error: err.Error()}
 	}
 	outcome := tracePluginOutcome{State: tracePluginAlready}
-	if owned == nil {
+	if owned == nil || owned.Source == "" {
 		configured, err := piPackageConfigured(configPath)
 		if err != nil {
 			return tracePluginOutcome{Error: err.Error()}
@@ -138,34 +161,34 @@ func connectPiSessionPlugin(configPath, _, endpoint string, _ bool) tracePluginO
 			if err != nil {
 				return tracePluginOutcome{Error: err.Error()}
 			}
-			raw, err := json.MarshalIndent(&piSessionOwnership{Version: 1, Source: source}, "", "  ")
-			if err != nil {
-				return tracePluginOutcome{Error: err.Error()}
-			}
-			if err := auth.WriteSecretFile(piSessionOwnershipPath(configPath), raw); err != nil {
+			owned = &piSessionOwnership{Version: 1, Source: source}
+			if err := writePiSessionOwnership(configPath, owned); err != nil {
 				return tracePluginOutcome{Error: err.Error()}
 			}
 			outcome.State = tracePluginInstalled
 		}
 	}
-	settings, err := json.MarshalIndent(map[string]string{"endpoint": endpoint}, "", "  ")
-	if err != nil {
-		outcome.Error = err.Error()
+	if key == "" || loginToken {
+		outcome.NoKey = true
 		return outcome
 	}
-	path := piSessionSettingsPath(configPath)
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		outcome.Error = err.Error()
-		return outcome
+	// The record goes first, so a key file never exists without the record
+	// disconnect needs to find it.
+	if owned == nil {
+		if err := writePiSessionOwnership(configPath, &piSessionOwnership{Version: 1}); err != nil {
+			outcome.Error = err.Error()
+			return outcome
+		}
 	}
-	if err := os.WriteFile(path, settings, 0o600); err != nil {
-		outcome.Error = err.Error()
+	if err := writeTraceKeyFile(piSessionSettingsPath(configPath), key, endpoint); err != nil {
+		outcome.Error = "could not store the extension's API key: " + err.Error()
 	}
 	return outcome
 }
 
-// removePiSessionPlugin undoes connectPiSessionPlugin. A missing sidecar
-// removes nothing, and the sidecar is deleted last.
+// removePiSessionPlugin undoes connectPiSessionPlugin: the key file first, so
+// a failing pi never leaves it behind, then the package when connect installed
+// it. A missing sidecar removes nothing, and the sidecar is deleted last.
 func removePiSessionPlugin(configPath string) (bool, error) {
 	owned, err := readPiSessionOwnership(configPath)
 	if errors.Is(err, os.ErrNotExist) {
@@ -174,18 +197,25 @@ func removePiSessionPlugin(configPath string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if err := runPiPackage("remove", owned.Source); err != nil {
+	removed := false
+	settings := piSessionSettingsPath(configPath)
+	switch err := os.Remove(settings); {
+	case err == nil:
+		removed = true
+		_ = os.Remove(filepath.Dir(settings))
+	case !errors.Is(err, os.ErrNotExist):
 		return false, err
 	}
-	settings := piSessionSettingsPath(configPath)
-	if err := os.Remove(settings); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return true, err
+	if owned.Source != "" {
+		if err := runPiPackage("remove", owned.Source); err != nil {
+			return removed, err
+		}
+		removed = true
 	}
-	_ = os.Remove(filepath.Dir(settings))
 	if err := os.Remove(piSessionOwnershipPath(configPath)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return true, err
+		return removed, err
 	}
-	return true, nil
+	return removed, nil
 }
 
 // piSessionPluginWired reports a package connect installed. A sidecar is the

@@ -23,10 +23,11 @@ const (
 
 // probeOpenCodeVersion runs `opencode --version`. Tests replace it, so no
 // test depends on an installed OpenCode.
-var probeOpenCodeVersion = execOpenCodeVersion
+var probeOpenCodeVersion = func() (string, error) { return execBinaryVersion("opencode") }
 
-func execOpenCodeVersion() (string, error) {
-	bin, err := exec.LookPath("opencode")
+// execBinaryVersion runs `<binary> --version` and returns what it printed.
+func execBinaryVersion(binary string) (string, error) {
+	bin, err := exec.LookPath(binary)
 	if err != nil {
 		return "", err
 	}

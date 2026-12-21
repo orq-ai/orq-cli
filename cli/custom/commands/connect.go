@@ -352,10 +352,11 @@ Capabilities:
             plugin; for Codex it installs the orq-trace-codex plugin and stores its
             API key under CODEX_HOME; for OpenCode it lists the orq-trace-opencode
             plugin in opencode.json; for Pi it installs the orq-trace-pi extension
-            with 'pi install'; for Antigravity it copies the
-            orq-trace-antigravity plugin into ~/.gemini/config/plugins and stores
-            its API key in ~/.gemini/orq. All five need a durable credential; without
-            one, nothing is written. Inside a git repository it also offers
+            with 'pi install' and stores its API key in pi's agent dir; for
+            Antigravity it copies the orq-trace-antigravity plugin into
+            ~/.gemini/config/plugins and stores its API key in ~/.gemini/orq. All
+            five need a durable credential; without one, nothing is written.
+            Inside a git repository it also offers
             'orq threads git setup', which links commits to the captured threads.
 
 ` + "`mcp`" + ` is written machine-wide by default. ` + "`--local`" + ` writes it into this project
