@@ -154,7 +154,7 @@ func resolveGemini(ctx *AgentContext) (*LaunchPlan, error) {
 	}
 	exported := ctx.Getenv(geminiHeadersEnv)
 	headers := threadHeaders(ctx.Flags)
-	if id := generatedGeminiThreadID(ctx.Flags, exported); id != "" {
+	if id := generatedThreadID(ctx.Flags, exported); id != "" {
 		headers = append(headers, RequestHeader{Name: threadIDHeader, Value: id})
 		// Printed because it is the only way to look this run up afterwards.
 		plan.Warnings = append(plan.Warnings, fmt.Sprintf(

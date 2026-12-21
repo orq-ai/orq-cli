@@ -328,7 +328,7 @@ left exported in your shell because setup writes persistent configuration.`),
 	// non-interactive run — install.sh, CI — names a scope at all.
 	addScopeFlags(f, &opts)
 	f.BoolVar(&opts.noProject, "no-project", false, "Skip the project step and leave the session unscoped")
-	f.BoolVar(&opts.subscription, "subscription", false, subscriptionFlagHelp)
+	f.BoolVar(&opts.subscription, "subscription", false, subscriptionFlagHelp())
 	return cmd
 }
 
@@ -1866,7 +1866,7 @@ func writeAgentProvider(rep *reporter, client *auth.Client, state *authState, op
 				if spec.writeSubscriptionProvider != nil {
 					writeProvider = spec.writeSubscriptionProvider
 				} else {
-					rep.warn("%-8s provider  --subscription is not supported for this agent yet; its usage bills to the workspace", id)
+					rep.warn("%-8s provider  --subscription only applies to agents with a supported subscription (%s); this agent bills to the orq workspace", id, subscriptionAgentList())
 				}
 			}
 			written, werr := writeProvider(path, client.RouterBaseURL(), state.bearer, models, defaultModel)
@@ -2485,7 +2485,7 @@ func printFinalScreen(rep *reporter, agents []agentResult, links map[string]stri
 	}
 	keyReferenced := false
 	for _, a := range agents {
-		if a.Error == "" && a.Provider != "" {
+		if a.Error == "" && a.Provider != "" && (a.Agent != "opencode" || a.OtelPlugin != "") {
 			keyReferenced = true
 		}
 	}
@@ -2524,4 +2524,10 @@ func padLabel(s string) string {
 	return paint(ansiDim, pad(s, labelWidth))
 }
 
-const subscriptionFlagHelp = "Bill routed model calls to your own subscription instead of the workspace: codex keeps its ChatGPT login (openai/ models), claude its Claude login (anthropic/ models). Implies the gateway"
+// subscriptionFlagHelp is the --subscription flag help for `orq setup` and
+// `orq connect`. The capable agents come from the registry, so the flag help
+// cannot drift from the agents that honor it.
+func subscriptionFlagHelp() string {
+	return "Bill routed model calls to your own subscription for agents that support one: " +
+		subscriptionSummary() + ". Other agents bill to the orq workspace. Implies the gateway"
+}

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 )
 
 // openCodeSessionPlugin is the orq-trace-opencode plugin vendored from
@@ -210,16 +211,54 @@ func openCodeVersion(ctx *AgentContext) (string, bool) {
 	return ParseOpenCodeVersion(out)
 }
 
+// OpenCode v2 accepts --standalone on the TUI and client commands.
+// Commands that manage or start a server can reject it even before --help.
+func openCodeNeedsStandalone(args []string) bool {
+	commandSeen := false
+	for i := 0; i < len(args); i++ {
+		name, _, inline := strings.Cut(args[i], "=")
+		switch name {
+		case "--":
+			return true
+		case "--standalone", "--server", "--completions":
+			return false
+		case "--log-level", "--session", "-s", "--prompt", "-p":
+			if !inline {
+				i++
+			}
+			continue
+		}
+		if commandSeen || strings.HasPrefix(name, "-") {
+			continue
+		}
+		commandSeen = true
+		switch name {
+		case "serve", "service", "acp", "upgrade", "update", "uninstall", "debug", "mcp", "plugin", "pair":
+			return false
+		}
+	}
+	return true
+}
+
 // wireOpenCodeSession returns the directory of the extracted orq-trace-opencode
 // plugin, or "" when the session is not captured: capture is off, or the
 // installed OpenCode cannot load it.
 func wireOpenCodeSession(ctx *AgentContext, plan *LaunchPlan) (string, error) {
 	plan.Capture = CaptureMode(ctx.Flags)
+	// V2's shared server can predate this launch and miss both ORQ_API_KEY
+	// and OPENCODE_CONFIG_CONTENT, even when capture is disabled.
+	version, ok := openCodeVersion(ctx)
+	if openCodeNeedsStandalone(ctx.Passthrough) {
+		if strings.HasPrefix(version, "2.") {
+			plan.PreArgs = append(plan.PreArgs, "--standalone")
+		} else if !ok && plan.Capture == CaptureOff {
+			plan.Warnings = append(plan.Warnings, "Could not read the OpenCode version. On v2, pass -- --standalone to use this launch's credentials.")
+		}
+	}
 	if plan.Capture == CaptureOff {
 		plan.Env["ORQ_TRACE_DISABLED"] = "1"
 		return "", nil
 	}
-	version, ok := openCodeVersion(ctx)
 	if !ok {
 		plan.Warnings = append(plan.Warnings, OpenCodeVersionUnreadableWarning)
 		return "", nil

@@ -2,6 +2,9 @@ package commands
 
 import (
 	"bytes"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -54,6 +57,11 @@ type agentSpec struct {
 	providerWarning func(path string) string
 	// providerSubscription reports whether the wired provider config bills to the agent's own subscription.
 	providerSubscription func(path string) bool
+	// subscriptionName and subscriptionServes name the agent's own subscription
+	// and the model prefix it serves, for help and the billing picker. Set only
+	// where writeSubscriptionProvider is set; the writer is the capability.
+	subscriptionName   string
+	subscriptionServes string
 	// removeProvider is writeProvider's inverse; required whenever the writer is set.
 	removeProvider func(path string) (bool, error)
 	// gatewayOptIn keeps the gateway off this agent unless the run asked for it
@@ -134,6 +142,8 @@ func agentRegistry() []agentSpec {
 			providerPresent:           claudeGatewayPresent,
 			providerWarning:           claudeGatewayWarning,
 			providerSubscription:      claudeGatewaySubscription,
+			subscriptionName:          "Claude",
+			subscriptionServes:        "anthropic/",
 			removeProvider:            removeClaudeGateway,
 			providerEmbedsKey:         true,
 			providerKey:               claudeGatewayKey,
@@ -160,6 +170,8 @@ func agentRegistry() []agentSpec {
 			providerConfig:            codexPath(codexProfileName + ".config.toml"),
 			writeProvider:             writeCodexProviderTOML,
 			writeSubscriptionProvider: writeCodexChatGPTProviderTOML,
+			subscriptionName:          "ChatGPT",
+			subscriptionServes:        "openai/",
 			removeProvider:            removeCodexProfile,
 			providerPresent:           tomlTablePresent("model_providers." + launch.CodexProvider),
 			// The base config.toml, not the orq.config.toml profile: MCP servers are
@@ -183,11 +195,12 @@ func agentRegistry() []agentSpec {
 			ID:     "opencode",
 			Label:  "opencode",
 			detect: detectAny(".config/opencode"),
-			// Provider is global only: opencode and kilo reject {env:...} references in a project config.
+			// Keep the credential and its reference in the user config directory.
 			providerConfig:  alwaysGlobalPath(".config/opencode/opencode.json"),
 			writeProvider:   writeOpenCodeProviderJSON,
-			removeProvider:  removeOpenCodeProviders,
-			providerPresent: jsonProviderPresentAt("provider", launch.OpenCodeChatProvider),
+			removeProvider:  removeOpenCodeGateway,
+			providerPresent: openCodeProviderPresent,
+			providerWarning: openCodeCredentialWarning,
 			mcpConfig:       projectOrGlobalPath("opencode.json", ".config/opencode/opencode.json"),
 			writeMCP:        writeMCPJSON("mcp", remoteMCPEntry),
 			mcpPresent:      jsonProviderPresentAt("mcp", launch.MCPServerName),
@@ -200,8 +213,20 @@ func agentRegistry() []agentSpec {
 			tracePluginWired:   openCodeSessionPluginWired,
 			tracePluginName:    openCodeSessionPluginName,
 			tracePluginRef:     openCodeSessionPluginName,
-			tracePluginHint:    "The plugin reads ORQ_API_KEY from the environment, like the orq provider.",
+			tracePluginHint:    "The capture plugin reads ORQ_API_KEY from the environment.",
 			tracePluginDryRun:  "copies the " + openCodeSessionPluginName + " plugin next to opencode.json and lists it under plugins",
+		},
+		{
+			ID:                 "antigravity",
+			Label:              "Antigravity",
+			detect:             detectAntigravity,
+			otelConfig:         antigravityPluginPath,
+			connectTracePlugin: connectAntigravityTracePlugin,
+			removeTracePlugin:  removeAntigravityTracePlugin,
+			tracePluginWired:   antigravityTracePluginWired,
+			tracePluginName:    antigravityTracePluginName,
+			tracePluginRef:     antigravityTracePluginName,
+			tracePluginDryRun:  "copies the " + antigravityTracePluginName + " plugin here and stores its API key in ~/.gemini/orq/" + antigravityTracePluginName + ".json",
 		},
 		{
 			ID:     "kimi",
@@ -225,9 +250,9 @@ func agentRegistry() []agentSpec {
 			ID:     "kilo",
 			Label:  "Kilo Code",
 			detect: detectAny(".config/kilo"),
-			// Provider is global only — same env-reference restriction as opencode above.
+			// Kilo rejects environment references in project config.
 			providerConfig:  alwaysGlobalPath(".config/kilo/kilo.json"),
-			writeProvider:   writeOpenCodeProviderJSON,
+			writeProvider:   writeKiloProviderJSON,
 			removeProvider:  removeOpenCodeProviders,
 			providerPresent: jsonProviderPresentAt("provider", launch.OpenCodeChatProvider),
 			mcpConfig:       projectOrGlobalPath("kilo.json", ".config/kilo/kilo.json"),
@@ -316,6 +341,58 @@ func agentIDs() []string {
 	}
 	return ids
 }
+
+// subscriptionCapableIDs lists the agents whose provider config can bill to
+// their own subscription, in registry order. The writer is the capability, so
+// help and behaviour cannot disagree about who is on the list.
+func subscriptionCapableIDs() []string {
+	var ids []string
+	for _, a := range agentRegistry() {
+		if a.writeSubscriptionProvider != nil {
+			ids = append(ids, a.ID)
+		}
+	}
+	return ids
+}
+
+// subscriptionLabel is what the agent's subscription pays for, in the billing
+// picker's wording: "Claude: anthropic/ models".
+func (s agentSpec) subscriptionLabel() string {
+	if s.subscriptionName == "" {
+		return s.ID
+	}
+	return s.subscriptionName + ": " + s.subscriptionServes + " models"
+}
+
+// subscriptionSummary names each subscription-capable agent, the login it
+// keeps and the models that subscription serves, in registry order.
+func subscriptionSummary() string {
+	var parts []string
+	for _, a := range agentRegistry() {
+		if a.writeSubscriptionProvider == nil {
+			continue
+		}
+		parts = append(parts, fmt.Sprintf("%s keeps its %s login (%s models)", a.ID, a.subscriptionName, a.subscriptionServes))
+	}
+	return strings.Join(parts, ", ")
+}
+
+// proseAgentList joins agent ids as English: "claude and codex",
+// "claude, codex and kimi". Help and warnings name the registry's set this
+// way so a third capable agent cannot be left out of the copy.
+func proseAgentList(ids []string) string {
+	switch len(ids) {
+	case 0:
+		return "no agent"
+	case 1:
+		return ids[0]
+	default:
+		return strings.Join(ids[:len(ids)-1], ", ") + " and " + ids[len(ids)-1]
+	}
+}
+
+// subscriptionAgentList names the subscription-capable agents in prose.
+func subscriptionAgentList() string { return proseAgentList(subscriptionCapableIDs()) }
 
 func alwaysGlobalPath(rel string) func(bool) (string, error) {
 	return func(bool) (string, error) {
@@ -1014,7 +1091,66 @@ func nestedMap(cfg map[string]any, key string) (map[string]any, error) {
 }
 
 // writeOpenCodeProviderJSON never writes the top-level "model" key: that is the user's default, and there is no profile to scope a change to.
-func writeOpenCodeProviderJSON(path, routerURL, _ string, models []auth.RouterModel, defaultModel string) (int, error) {
+func writeOpenCodeProviderJSON(path, routerURL, key string, models []auth.RouterModel, defaultModel string) (int, error) {
+	return writeOpenCodeFamilyProvider(path, routerURL, key, models, defaultModel)
+}
+
+func writeKiloProviderJSON(path, routerURL, _ string, models []auth.RouterModel, defaultModel string) (int, error) {
+	return writeOpenCodeFamilyProvider(path, routerURL, "", models, defaultModel)
+}
+
+// Older builds derived the key filename from the router URL.
+func legacyOpenCodeKeyPath(path, routerURL string) string {
+	return filepath.Join(filepath.Dir(path), fmt.Sprintf("orq-gateway-%x.key", sha256.Sum256([]byte(routerURL))))
+}
+
+func openCodeProviderPresent(path string) bool {
+	return jsonProviderPresentAt("provider", launch.OpenCodeChatProvider)(path) ||
+		jsonProviderPresentAt("provider", launch.OpenCodeResponsesProvider)(path)
+}
+
+func openCodeKeyRef(keyPath string) string {
+	return "{file:./" + filepath.Base(keyPath) + "}"
+}
+
+func openCodeKeyPaths(cfg map[string]any, path string) []string {
+	providers, _ := cfg["provider"].(map[string]any)
+	var paths []string
+	for _, name := range []string{launch.OpenCodeChatProvider, launch.OpenCodeResponsesProvider} {
+		block, _ := providers[name].(map[string]any)
+		options, _ := block["options"].(map[string]any)
+		ref, _ := options["apiKey"].(string)
+		if base, _ := options["baseURL"].(string); base != "" {
+			legacy := legacyOpenCodeKeyPath(path, base)
+			if ref == openCodeKeyRef(legacy) {
+				paths = append(paths, legacy)
+				continue
+			}
+		}
+		name, ok := strings.CutPrefix(ref, "{file:./orq-gateway-")
+		if !ok {
+			continue
+		}
+		id, ok := strings.CutSuffix(name, ".key}")
+		if _, err := hex.DecodeString(id); ok && len(id) == 32 && err == nil {
+			paths = append(paths, filepath.Join(filepath.Dir(path), "orq-gateway-"+id+".key"))
+		}
+	}
+	return paths
+}
+
+func removeOpenCodeKeys(paths []string, keep string) error {
+	for _, path := range paths {
+		if path != keep {
+			if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func writeOpenCodeFamilyProvider(path, routerURL, key string, models []auth.RouterModel, defaultModel string) (int, error) {
 	if len(models) == 0 {
 		return 0, errNoModelsToOffer
 	}
@@ -1028,7 +1164,7 @@ func writeOpenCodeProviderJSON(path, routerURL, _ string, models []auth.RouterMo
 		return 0, err
 	}
 	var generated struct {
-		Provider map[string]any `json:"provider"`
+		Provider map[string]map[string]any `json:"provider"`
 	}
 	if err := json.Unmarshal([]byte(built), &generated); err != nil {
 		return 0, err
@@ -1038,14 +1174,39 @@ func writeOpenCodeProviderJSON(path, routerURL, _ string, models []auth.RouterMo
 	if err != nil {
 		return 0, err
 	}
+	var oldPaths []string
+	var keyPath string
+	if key != "" {
+		oldPaths = openCodeKeyPaths(cfg, path)
+		// Keep the current key intact until the new config lands.
+		var id [16]byte
+		rand.Read(id[:])
+		keyPath = filepath.Join(filepath.Dir(path), fmt.Sprintf("orq-gateway-%x.key", id))
+		if err := os.MkdirAll(filepath.Dir(keyPath), 0o700); err != nil {
+			return 0, err
+		}
+		if err := auth.WriteSecretFile(keyPath, []byte(key)); err != nil {
+			return 0, err
+		}
+	}
 	// Drop ours first so a provider that lost all its models leaves no stale entry.
 	for _, name := range []string{launch.OpenCodeChatProvider, launch.OpenCodeResponsesProvider} {
 		delete(providers, name)
 	}
 	for name, block := range generated.Provider {
+		if keyPath != "" {
+			options := block["options"].(map[string]any)
+			options["apiKey"] = openCodeKeyRef(keyPath)
+		}
 		providers[name] = block
 	}
-	return len(refs), writeJSONConfig(path, cfg)
+	if err := writeJSONConfig(path, cfg); err != nil {
+		if keyPath != "" {
+			return 0, errors.Join(err, removeOpenCodeKeys([]string{keyPath}, ""))
+		}
+		return 0, err
+	}
+	return len(refs), removeOpenCodeKeys(oldPaths, keyPath)
 }
 
 // writePiProviderJSON registers the gateway in pi's models.json, the durable
@@ -1496,7 +1657,14 @@ func codingAgentChecks(activeWorkspace string) []doctorCheck {
 			detected--
 			continue
 		}
+		var credentialWarning string
+		if wired && spec.ID == "opencode" {
+			credentialWarning = openCodeCredentialWarning(path)
+		}
 		switch {
+		case credentialWarning != "":
+			check.Status = "warn"
+			check.Message = credentialWarning + wsNote
 		case !wired:
 			check.Status = "info"
 			check.Message = spec.Label + " detected but not wired — run 'orq connect " + spec.ID + "'"
@@ -1510,7 +1678,7 @@ func codingAgentChecks(activeWorkspace string) []doctorCheck {
 			check.Message = spec.Label + " holds an older key than the one saved — it will stop authenticating. " +
 				"Run 'orq connect " + spec.ID + "' to rewire it" + wsNote
 		// kimi's provider TOML holds the key literally, so an unexported ORQ_API_KEY breaks nothing.
-		case keyExported || spec.providerEmbedsKey:
+		case keyExported || spec.providerEmbedsKey || (spec.ID == "opencode" && openCodeHasSavedKey(path)):
 			check.Status = "pass"
 			check.Message = spec.Label + " is wired to orq" + wsNote
 		default:
@@ -1744,6 +1912,49 @@ func removeTOMLTables(path string, owned func(header string) bool) (bool, error)
 	}
 	kept = strings.TrimRight(kept, "\n") + "\n"
 	return true, writeTOMLConfig(path, kept)
+}
+
+func openCodeCredentialWarning(path string) string {
+	cfg, err := readJSONConfig(path)
+	if err != nil {
+		return ""
+	}
+	for _, keyPath := range openCodeKeyPaths(cfg, path) {
+		info, err := os.Stat(keyPath)
+		if err != nil || !info.Mode().IsRegular() {
+			return "OpenCode gateway key file is missing or unreadable. Run 'orq connect opencode gateway' to restore it."
+		}
+		key, err := os.ReadFile(keyPath)
+		if err != nil || len(bytes.TrimSpace(key)) == 0 {
+			return "OpenCode gateway key file is missing or unreadable. Run 'orq connect opencode gateway' to restore it."
+		}
+	}
+	return ""
+}
+
+func openCodeHasSavedKey(path string) bool {
+	cfg, err := readJSONConfig(path)
+	if err != nil {
+		return false
+	}
+	for _, keyPath := range openCodeKeyPaths(cfg, path) {
+		if info, err := os.Stat(keyPath); err == nil && info.Mode().IsRegular() && info.Size() > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func removeOpenCodeGateway(path string) (bool, error) {
+	cfg, err := readJSONConfig(path)
+	if err != nil {
+		return false, err
+	}
+	removed, err := removeOpenCodeProviders(path)
+	if err != nil {
+		return removed, err
+	}
+	return removed, removeOpenCodeKeys(openCodeKeyPaths(cfg, path), "")
 }
 
 func removeOpenCodeProviders(path string) (bool, error) {

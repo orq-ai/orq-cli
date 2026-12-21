@@ -31,7 +31,7 @@ func registeragentsResponsesCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "create agent-key",
 			Short:   "Create response",
-			Long:    bartolocli.Markdown("Create an agent response for a given message. Return the complete conversation including messages, tool interactions, and token usage.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `background` (boolean)\n- `configuration` (object)\n- `contact` (object)\n- `conversation` (object)\n- `engine` (string)\n- `identity` (object)\n- `memory` (object)\n- `message` (object, required)\n- ... and 5 more fields\n\nRequired fields: `message`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `agent-key` — The unique key of identifier of the agent to invoke"),
+			Long:    bartolocli.Markdown("Create an agent response for a given message. Return the complete conversation including messages, tool interactions, and token usage.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `background` (boolean)\n- `configuration` (object)\n- `contact` (object)\n- `conversation` (object)\n- `engine` (string)\n- `identity` (object)\n- `memory` (object)\n- `message` (object, required)\n- ... and 5 more fields\n\nRequired fields: `message`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`). Map fields whose values are not always strings accept either a JSON object (keeps value types) or `key=value` pairs (sent as strings).\n\n## Arguments\n\n- `agent-key` — The unique key of identifier of the agent to invoke"),
 			Hidden:  true,
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
@@ -99,7 +99,7 @@ func registeragentsResponsesCommands(root *cobra.Command) {
 						{
 							Name:        "metadata",
 							FlagName:    "metadata",
-							Type:        "string-map",
+							Type:        "json-map",
 							Description: "Optional metadata for the agent invocation as key-value pairs that will be included in traces",
 						},
 						{
@@ -123,7 +123,7 @@ func registeragentsResponsesCommands(root *cobra.Command) {
 						{
 							Name:        "variables",
 							FlagName:    "variables",
-							Type:        "string-map",
+							Type:        "json-map",
 							Description: "Optional variables for template replacement in system prompt, instructions, and messages",
 						},
 					},
@@ -145,7 +145,6 @@ func registeragentsResponsesCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "Managed agents")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -207,7 +206,7 @@ func registeragentsResponsesCommands(root *cobra.Command) {
 				{
 					Name:        "metadata",
 					FlagName:    "metadata",
-					Type:        "string-map",
+					Type:        "json-map",
 					Description: "Optional metadata for the agent invocation as key-value pairs that will be included in traces",
 				},
 				{
@@ -231,7 +230,7 @@ func registeragentsResponsesCommands(root *cobra.Command) {
 				{
 					Name:        "variables",
 					FlagName:    "variables",
-					Type:        "string-map",
+					Type:        "json-map",
 					Description: "Optional variables for template replacement in system prompt, instructions, and messages",
 				},
 			},

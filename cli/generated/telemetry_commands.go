@@ -49,12 +49,11 @@ func registertelemetryCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 
-		cmd.Flags().String("source", "", " (one of: TELEMETRY_SOURCE_TRACES, TELEMETRY_SOURCE_METRICS, TELEMETRY_SOURCE_LOGS)")
+		cmd.Flags().String("source", "", " (one of: traces, metrics, logs)")
 		_ = cmd.RegisterFlagCompletionFunc("source", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
-			return []string{"TELEMETRY_SOURCE_TRACES", "TELEMETRY_SOURCE_METRICS", "TELEMETRY_SOURCE_LOGS"}, cobra.ShellCompDirectiveNoFileComp
+			return []string{"traces", "metrics", "logs"}, cobra.ShellCompDirectiveNoFileComp
 		})
 		cmd.Flags().String("project-id", "", "Restricts discovered runtime metrics to records attributed to this exact project. Projectless workspace metrics are excluded.")
 		cmd.Flags().Bool("workspace-wide", false, "Discovers runtime metrics across the complete workspace, including project-attributed and projectless records. Workspace-admin only.")
@@ -162,7 +161,6 @@ func registertelemetryCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -395,7 +393,6 @@ func registertelemetryCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "Observability")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)

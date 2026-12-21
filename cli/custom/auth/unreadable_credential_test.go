@@ -19,6 +19,7 @@ func TestDescribeAPIErrorNamesAnUnreadableCredential(t *testing.T) {
 	}{
 		{"401 JWT wording is replaced", http.StatusUnauthorized, jwtFormatBody, UnreadableCredentialSummary},
 		{"the wording under error is replaced too", http.StatusUnauthorized, `{"error":"Expected a valid JWT token"}`, UnreadableCredentialSummary},
+		{"the wording under an error object is replaced too", http.StatusUnauthorized, `{"error":{"message":"Expected a valid JWT token"}}`, UnreadableCredentialSummary},
 		{"other 401s keep the API's message", http.StatusUnauthorized, `{"message":"Token invalid."}`, "Token invalid."},
 		{"the same text on a 400 is left alone", http.StatusBadRequest, jwtFormatBody, "Authorization token format is invalid"},
 	}

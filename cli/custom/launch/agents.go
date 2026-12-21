@@ -2,16 +2,18 @@ package launch
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
 // AgentContext is everything an agent's Resolve needs, with injectable seams
 // for environment, home, filesystem, and network behavior.
 type AgentContext struct {
-	Creds  *Credentials
-	Getenv func(string) string
-	Flags  GatewayFlags
-	Fetch  ModelFetcher // nil → FetchEnabledModels
+	Creds       *Credentials
+	Getenv      func(string) string
+	Flags       GatewayFlags
+	Passthrough []string     // arguments forwarded to the agent
+	Fetch       ModelFetcher // nil → FetchEnabledModels
 
 	// ExecProbe runs a helper command and returns its stdout (codex model
 	// catalog).
@@ -63,7 +65,10 @@ func (p *LaunchPlan) AddCleanup(fn func()) {
 
 // AgentDef describes one launchable coding agent.
 type AgentDef struct {
-	Name        string
+	Name string
+	// Aliases are other names the agent answers to in launch and connect,
+	// such as its binary's name.
+	Aliases     []string
 	Binary      string
 	Label       string
 	InstallHint string
@@ -84,6 +89,9 @@ type AgentDef struct {
 	CaptureHelp string
 	// SubscriptionAuth agents accept --subscription: the agent keeps its own subscription login (ChatGPT, Claude) as the model credential and calls still go through the gateway.
 	SubscriptionAuth bool
+	// SubscriptionServes is the model prefix that subscription can bill, for
+	// the --subscription help of a SubscriptionAuth agent.
+	SubscriptionServes string
 	// MCPEnvAuth agents accept --mcp-auth env: launch can write their session MCP entry with a reference to ORQ_API_KEY.
 	MCPEnvAuth bool
 	// RequestHeaders agents accept --thread-id and --metadata: launch can make them send those headers on their model calls.
@@ -131,13 +139,14 @@ func Agents() []AgentDef {
 		ompAgent(),
 		copilotAgent(),
 		geminiAgent(),
+		antigravityAgent(),
 	}
 }
 
 // FindAgent looks up an agent by name.
 func FindAgent(name string) *AgentDef {
 	for _, def := range Agents() {
-		if def.Name == name {
+		if def.Name == name || slices.Contains(def.Aliases, name) {
 			return &def
 		}
 	}

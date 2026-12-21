@@ -68,12 +68,13 @@ func Run(def *AgentDef, argv []string, hooks Hooks) (int, error) {
 	}
 
 	plan, err := def.Resolve(&AgentContext{
-		Creds:     creds,
-		Getenv:    os.Getenv,
-		Flags:     flags,
-		ExecProbe: hostExecProbe,
-		Hooks:     hooks,
-		GitRemote: func() string { return gitlink.RepoURL(context.Background(), "") },
+		Creds:       creds,
+		Getenv:      os.Getenv,
+		Flags:       flags,
+		Passthrough: passthrough,
+		ExecProbe:   hostExecProbe,
+		Hooks:       hooks,
+		GitRemote:   func() string { return gitlink.RepoURL(context.Background(), "") },
 	})
 	if err != nil {
 		return 1, err
@@ -206,7 +207,7 @@ Flags:
                         --capture keeps Claude Code's own session id
 `)
 		}
-		if def.Name == "gemini" {
+		if def.Name == "gemini" || def.Name == "antigravity" {
 			fmt.Print(`                        With no thread id, launch generates one and prints it
 `)
 		}
@@ -220,7 +221,7 @@ Flags:
 	if def.SubscriptionAuth {
 		fmt.Print(`  --subscription        Bill model calls to your own subscription: the agent keeps
                         its own login and orq traces the calls. Only the models
-                        that subscription serves (codex: openai/, claude: anthropic/)
+                        that subscription serves (` + def.SubscriptionServes + `).
 `)
 	}
 	if def.Prompt != nil {
@@ -268,7 +269,7 @@ func printDryRun(def *AgentDef, args []string, plan *LaunchPlan, apiKey string) 
 }
 
 // headerListEnvs are the env values --dry-run prints through redactHeaderList.
-var headerListEnvs = map[string]rune{claudeHeadersEnv: '\n', geminiHeadersEnv: ','}
+var headerListEnvs = map[string]rune{claudeHeadersEnv: '\n', geminiHeadersEnv: ',', antigravityHeadersEnv: ','}
 
 // reportCredentialNotices prints the auth surprises worth interrupting for.
 func reportCredentialNotices(def *AgentDef, creds *Credentials, flags GatewayFlags) {

@@ -31,7 +31,7 @@ func registeranthropicCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "count-tokens",
 			Short:   "Count message tokens",
-			Long:    bartolocli.Markdown("Counts the input tokens a Messages request consumes, so a caller can size a request before sending it. A model that cannot count tokens answers 400 invalid_request_error.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `cache_control` (object)\n- `messages` (array, required)\n- `model` (string, required)\n- `output_config` (object)\n- `system` (anyOf)\n- `thinking` (oneOf)\n- `tool_choice` (oneOf)\n- `tools` (array)\n\nRequired fields: `messages`, `model`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
+			Long:    bartolocli.Markdown("Counts the input tokens a Messages request consumes, so a caller can size a request before sending it. A model that cannot count tokens answers 400 invalid_request_error.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `cache_control` (object)\n- `messages` (array, required)\n- `model` (string, required)\n- `output_config` (object)\n- `system` (anyOf)\n- `thinking` (oneOf)\n- `tool_choice` (oneOf)\n- `tools` (array)\n\nRequired fields: `messages`, `model`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`). Map fields whose values are not always strings accept either a JSON object (keeps value types) or `key=value` pairs (sent as strings)."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -63,7 +63,7 @@ func registeranthropicCommands(root *cobra.Command) {
 						{
 							Name:        "output_config",
 							FlagName:    "output-config",
-							Type:        "string-map",
+							Type:        "json-map",
 							Description: "Output shaping for the request.",
 						},
 						{
@@ -109,7 +109,6 @@ func registeranthropicCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -136,7 +135,7 @@ func registeranthropicCommands(root *cobra.Command) {
 				{
 					Name:        "output_config",
 					FlagName:    "output-config",
-					Type:        "string-map",
+					Type:        "json-map",
 					Description: "Output shaping for the request.",
 				},
 				{
@@ -186,7 +185,7 @@ func registeranthropicCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "create",
 			Short:   "Create a message",
-			Long:    bartolocli.Markdown("Creates a model response in the Anthropic Messages format. Returns a message object, or a stream of server-sent events when stream is true.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `cache_control` (object)\n- `context_management` (object)\n- `max_tokens` (integer, required)\n- `messages` (array, required)\n- `metadata` (object)\n- `model` (string, required)\n- `output_config` (object)\n- `plugins` (array | null)\n- ... and 10 more fields\n\nRequired fields: `max_tokens`, `messages`, `model`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
+			Long:    bartolocli.Markdown("Creates a model response in the Anthropic Messages format. Returns a message object, or a stream of server-sent events when stream is true.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `cache_control` (object)\n- `context_management` (object)\n- `max_tokens` (integer, required)\n- `messages` (array, required)\n- `metadata` (object)\n- `model` (string, required)\n- `output_config` (object)\n- `plugins` (array | null)\n- ... and 10 more fields\n\nRequired fields: `max_tokens`, `messages`, `model`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`). Map fields whose values are not always strings accept either a JSON object (keeps value types) or `key=value` pairs (sent as strings)."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -206,7 +205,7 @@ func registeranthropicCommands(root *cobra.Command) {
 						{
 							Name:        "context_management",
 							FlagName:    "context-management",
-							Type:        "string-map",
+							Type:        "json-map",
 							Description: "Anthropic context management edits.",
 						},
 						{
@@ -236,7 +235,7 @@ func registeranthropicCommands(root *cobra.Command) {
 						{
 							Name:        "output_config",
 							FlagName:    "output-config",
-							Type:        "string-map",
+							Type:        "json-map",
 							Description: "Output shaping for the request: an effort level, a JSON schema format, or a task budget.",
 						},
 						{
@@ -328,7 +327,6 @@ func registeranthropicCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -343,7 +341,7 @@ func registeranthropicCommands(root *cobra.Command) {
 				{
 					Name:        "context_management",
 					FlagName:    "context-management",
-					Type:        "string-map",
+					Type:        "json-map",
 					Description: "Anthropic context management edits.",
 				},
 				{
@@ -373,7 +371,7 @@ func registeranthropicCommands(root *cobra.Command) {
 				{
 					Name:        "output_config",
 					FlagName:    "output-config",
-					Type:        "string-map",
+					Type:        "json-map",
 					Description: "Output shaping for the request: an effort level, a JSON schema format, or a task budget.",
 				},
 				{
@@ -467,7 +465,7 @@ func registeranthropicCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "list",
 			Short:   "List models",
-			Long:    bartolocli.Markdown("Lists the Anthropic-format models available to the workspace, in the Anthropic models list shape."),
+			Long:    bartolocli.Markdown("Lists the Anthropic-format models available to the workspace. Only models shared with the caller's **Project** are returned, in the Anthropic models list shape."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -487,7 +485,6 @@ func registeranthropicCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 
 		cmd.Flags().Int64("limit", 0, "Number of models to return.")
@@ -532,7 +529,6 @@ func registeranthropicCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 
 		bartolocli.SetCustomFlags(cmd)

@@ -15,19 +15,20 @@ const (
 
 func claudeAgent() AgentDef {
 	return AgentDef{
-		Name:             "claude",
-		Binary:           "claude",
-		Label:            "Claude Code",
-		InstallHint:      "npm install -g @anthropic-ai/claude-code",
-		AllowModels:      false,
-		Traceable:        true,
-		SubscriptionAuth: true,
-		MCPEnvAuth:       true,
-		RequestHeaders:   true,
-		HelpRoute:        helpRoute("Anthropic", DefaultClaudeGatewayURL),
-		HelpModel:        "Model to start with (with gateway routing, a gateway ref: provider/model_id)",
-		Prompt:           nil, // claude's own -p passes through untouched
-		Resolve:          resolveClaude,
+		Name:               "claude",
+		Binary:             "claude",
+		Label:              "Claude Code",
+		InstallHint:        "npm install -g @anthropic-ai/claude-code",
+		AllowModels:        false,
+		Traceable:          true,
+		SubscriptionAuth:   true,
+		SubscriptionServes: "anthropic/",
+		MCPEnvAuth:         true,
+		RequestHeaders:     true,
+		HelpRoute:          helpRoute("Anthropic", DefaultClaudeGatewayURL),
+		HelpModel:          "Model to start with (with gateway routing, a gateway ref: provider/model_id)",
+		Prompt:             nil, // claude's own -p passes through untouched
+		Resolve:            resolveClaude,
 	}
 }
 
