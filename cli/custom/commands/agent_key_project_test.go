@@ -1,0 +1,301 @@
+package commands
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+
+	"orq/cli/custom/auth"
+
+	"github.com/spf13/cobra"
+	"github.com/spf13/viper"
+)
+
+const (
+	oldAgentKey = "sk-orq-OLDPROJECT"
+	newAgentKey = "sk-orq-NEWPROJECT"
+)
+
+// agentKeyServer records every api-key call: the mints (with the projects each
+// asked for) and anything that would revoke a key. mintStatus lets a test make
+// the mint fail.
+type agentKeyServer struct {
+	*httptest.Server
+	mu         sync.Mutex
+	mintedFor  [][]string
+	revokes    int
+	mintStatus int
+}
+
+func newAgentKeyServer(t *testing.T, projectRows string) *agentKeyServer {
+	t.Helper()
+	s := &agentKeyServer{mintStatus: http.StatusOK}
+	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.Contains(r.URL.Path, "ProfileService"):
+			fmt.Fprint(w, `{"profile":{"id":"u1","email":"user@example.com","workspaces":[{"key":"acme","name":"acme"}]}}`)
+		case r.URL.Path == "/v2/projects":
+			fmt.Fprintf(w, `{"data":[%s],"has_more":false}`, projectRows)
+		case r.Method == http.MethodPost && r.URL.Path == "/v2/api-keys":
+			var body struct {
+				Projects []string `json:"projects"`
+			}
+			raw, _ := io.ReadAll(r.Body)
+			_ = json.Unmarshal(raw, &body)
+			s.mu.Lock()
+			s.mintedFor = append(s.mintedFor, body.Projects)
+			status := s.mintStatus
+			s.mu.Unlock()
+			if status != http.StatusOK {
+				w.WriteHeader(status)
+				fmt.Fprint(w, `{"error":"mint refused"}`)
+				return
+			}
+			fmt.Fprintf(w, `{"token":%q,"id":"key-new"}`, newAgentKey)
+		case r.Method == http.MethodDelete && strings.Contains(r.URL.Path, "api-keys"):
+			s.mu.Lock()
+			s.revokes++
+			s.mu.Unlock()
+			fmt.Fprint(w, `{}`)
+		case strings.Contains(r.URL.Path, "model"):
+			fmt.Fprint(w, codingModelCatalogueJSON)
+		default:
+			fmt.Fprint(w, `{}`)
+		}
+	}))
+	t.Cleanup(s.Close)
+	return s
+}
+
+func (s *agentKeyServer) mints() [][]string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([][]string(nil), s.mintedFor...)
+}
+
+const agentKeyProjects = `{"project_id":"id-1","key":"banking","name":"Banking"},{"project_id":"id-2","key":"other","name":"Other","is_default":true}`
+
+// agentKeyHarness is a machine set up by an earlier `orq setup`: logged in to
+// acme with project Banking active, a gateway key minted for Banking, kimi wired
+// with that key, and (when withEnv) the env file exporting it. Returns $HOME.
+func agentKeyHarness(t *testing.T, srv *agentKeyServer, withEnv bool) string {
+	t.Helper()
+	home := connectHarness(t, srv.Server)
+	resetSetupMemos(t)
+	prevNoInput := viper.GetBool("no-input")
+	viper.Set("no-input", true)
+	t.Cleanup(func() { viper.Set("no-input", prevNoInput) })
+	saveConnectSession(t, srv.URL, "acme", oldAgentKey, "acme")
+	session, err := auth.ReadSession()
+	if err != nil {
+		t.Fatal(err)
+	}
+	session.ActiveProjectID, session.ActiveProjectName, session.GatewayProject = "id-1", "Banking", "id-1"
+	if err := auth.SaveSession(session); err != nil {
+		t.Fatal(err)
+	}
+
+	connect := NewConnectCommand()
+	connect.SetArgs([]string{"kimi"})
+	captureOutput(t, func() {
+		if err := connect.Execute(); err != nil {
+			t.Fatalf("wiring kimi for the fixture: %v", err)
+		}
+	})
+	if !strings.Contains(kimiConfig(t, home), oldAgentKey) {
+		t.Fatal("fixture: kimi was not wired with the old key")
+	}
+	resetSetupMemos(t)
+	if withEnv {
+		if err := os.WriteFile(envFilePath(t), []byte("export ORQ_API_KEY="+oldAgentKey+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return home
+}
+
+func kimiConfig(t *testing.T, home string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(home, ".kimi-code", "config.toml"))
+	if err != nil {
+		t.Fatalf("kimi config: %v", err)
+	}
+	return string(data)
+}
+
+func envFilePath(t *testing.T) string {
+	t.Helper()
+	return detectShell(viper.GetString("config-directory")).EnvFile
+}
+
+func runSwitch(t *testing.T, args ...string) string {
+	t.Helper()
+	cmd := NewSwitchCommand()
+	cmd.SetArgs(args)
+	return captureOutput(t, func() {
+		if err := cmd.Execute(); err != nil {
+			t.Fatalf("switch %v: %v", args, err)
+		}
+	})
+}
+
+// The point of the change: after `orq switch` to another project, a new agent
+// session must run in that project. That needs a key scoped to it, in every
+// place the old key was written — and only there.
+func TestSwitchMovesTheAgentKeyToTheNewProject(t *testing.T) {
+	srv := newAgentKeyServer(t, agentKeyProjects)
+	home := agentKeyHarness(t, srv, true)
+
+	out := runSwitch(t, "acme", "other")
+
+	mints := srv.mints()
+	if len(mints) != 1 || len(mints[0]) != 1 || mints[0][0] != "id-2" {
+		t.Fatalf("mints = %v, want one key scoped to id-2\n%s", mints, out)
+	}
+	if cfg := kimiConfig(t, home); !strings.Contains(cfg, newAgentKey) || strings.Contains(cfg, oldAgentKey) {
+		t.Errorf("kimi config was not moved to the new key:\n%s", cfg)
+	}
+	env, err := os.ReadFile(envFilePath(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(env), newAgentKey) {
+		t.Errorf("env file still exports the old key:\n%s", env)
+	}
+	session, err := auth.ReadSession()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if session.GatewayKey != newAgentKey || session.GatewayProject != "id-2" {
+		t.Errorf("session gateway key = %q for project %q, want %q for id-2", session.GatewayKey, session.GatewayProject, newAgentKey)
+	}
+	// Running sessions hold the old key; revoking it would kill them.
+	if srv.revokes != 0 {
+		t.Errorf("the previous key was revoked %d times", srv.revokes)
+	}
+	// Nothing that was not wired gets wired.
+	if _, err := os.Stat(filepath.Join(home, ".codex")); !os.IsNotExist(err) {
+		t.Error("a key change wired codex, which was never connected")
+	}
+}
+
+// Staying on the key's own project changes nothing and mints nothing.
+func TestSwitchToTheKeysOwnProjectKeepsTheKey(t *testing.T) {
+	srv := newAgentKeyServer(t, agentKeyProjects)
+	home := agentKeyHarness(t, srv, true)
+
+	runSwitch(t, "acme", "banking")
+
+	if mints := srv.mints(); len(mints) != 0 {
+		t.Fatalf("minted %v for a switch that did not change the key's project", mints)
+	}
+	if cfg := kimiConfig(t, home); !strings.Contains(cfg, oldAgentKey) {
+		t.Errorf("kimi config changed:\n%s", cfg)
+	}
+}
+
+// A machine where nothing carries the key gets no new key: it would be minted
+// for nobody, and would linger on the platform until it expired.
+func TestSwitchWithNothingWiredMintsNothing(t *testing.T) {
+	srv := newAgentKeyServer(t, agentKeyProjects)
+	connectHarness(t, srv.Server)
+	resetSetupMemos(t)
+	prevNoInput := viper.GetBool("no-input")
+	viper.Set("no-input", true)
+	t.Cleanup(func() { viper.Set("no-input", prevNoInput) })
+	saveConnectSession(t, srv.URL, "acme", oldAgentKey, "acme")
+	session, err := auth.ReadSession()
+	if err != nil {
+		t.Fatal(err)
+	}
+	session.ActiveProjectID, session.ActiveProjectName, session.GatewayProject = "id-1", "Banking", "id-1"
+	if err := auth.SaveSession(session); err != nil {
+		t.Fatal(err)
+	}
+
+	runSwitch(t, "acme", "other")
+
+	if mints := srv.mints(); len(mints) != 0 {
+		t.Fatalf("minted %v with no agent and no env file to give it to", mints)
+	}
+}
+
+// The project change is the command's job; the key following it is a courtesy.
+// A refused mint must leave the switch in place, the agents on their old,
+// still-valid key, and say how to finish the move.
+func TestSwitchStandsWhenTheKeyCannotFollow(t *testing.T) {
+	srv := newAgentKeyServer(t, agentKeyProjects)
+	srv.mintStatus = http.StatusForbidden
+	home := agentKeyHarness(t, srv, false)
+
+	out := runSwitch(t, "acme", "other")
+
+	session, err := auth.ReadSession()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if session.ActiveProjectID != "id-2" {
+		t.Errorf("active project = %q, want the switch to stand at id-2", session.ActiveProjectID)
+	}
+	if cfg := kimiConfig(t, home); !strings.Contains(cfg, oldAgentKey) {
+		t.Errorf("kimi config lost its working key after a failed mint:\n%s", cfg)
+	}
+	if !strings.Contains(out, "orq connect") {
+		t.Errorf("a failed key move did not point at `orq connect`:\n%s", out)
+	}
+}
+
+// `orq projects use` changes the project the same way, so the key follows it too.
+func TestProjectsUseMovesTheAgentKey(t *testing.T) {
+	srv := newAgentKeyServer(t, agentKeyProjects)
+	home := agentKeyHarness(t, srv, false)
+
+	cmd := NewProjectsUseCommand()
+	cmd.SetArgs([]string{"other"})
+	out := captureOutput(t, func() {
+		if err := cmd.Execute(); err != nil {
+			t.Fatalf("projects use: %v", err)
+		}
+	})
+
+	if mints := srv.mints(); len(mints) != 1 || mints[0][0] != "id-2" {
+		t.Fatalf("mints = %v, want one key scoped to id-2\n%s", mints, out)
+	}
+	if cfg := kimiConfig(t, home); !strings.Contains(cfg, newAgentKey) {
+		t.Errorf("kimi config was not moved to the new key:\n%s", cfg)
+	}
+}
+
+// A login that lands on another project than the agents' key moves them too.
+func TestLoginProjectStepMovesTheAgentKey(t *testing.T) {
+	srv := newAgentKeyServer(t, agentKeyProjects)
+	home := agentKeyHarness(t, srv, false)
+	setProjectFlag(t, "other")
+	loginPromptSeams(t, false, pickerMustNotRun(t))
+
+	session, err := auth.ReadSession()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := &cobra.Command{}
+	cmd.SetContext(context.Background())
+	if _, err := loginProjectStep(cmd, session, false); err != nil {
+		t.Fatalf("loginProjectStep: %v", err)
+	}
+
+	if mints := srv.mints(); len(mints) != 1 || mints[0][0] != "id-2" {
+		t.Fatalf("mints = %v, want one key scoped to id-2", mints)
+	}
+	if cfg := kimiConfig(t, home); !strings.Contains(cfg, newAgentKey) {
+		t.Errorf("kimi config was not moved to the new key:\n%s", cfg)
+	}
+}

@@ -127,6 +127,9 @@ func loginProjectStep(cmd *cobra.Command, session *auth.Session, noProject bool)
 	}); err != nil {
 		return session, err
 	}
+	// A login that landed on another project (or workspace) than the coding
+	// agents' key belongs to moves the agents along, as switch does.
+	followProjectWithAgentKey(cmd.Context(), rep)
 	// recordActiveProject writes the file, not this copy.
 	if current, err := auth.ReadSession(); err == nil && current != nil {
 		session = current

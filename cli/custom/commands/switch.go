@@ -127,6 +127,11 @@ func NewSwitchCommand() *cobra.Command {
 				out["active_project_name"] = chosen.Name
 				out["active_project_key"] = chosen.Key
 			}
+			// After both halves are saved: a key that cannot follow does not
+			// undo the switch.
+			if agents := followProjectWithAgentKey(cmd.Context(), newReporter(false)); len(agents) > 0 {
+				out["coding_agents"] = agents
+			}
 			if wantsHumanView(cmd) {
 				if chosen != nil {
 					success("Active: %s / %s", workspaceKey, chosen.Name)
