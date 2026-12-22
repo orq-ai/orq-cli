@@ -77,7 +77,6 @@ func Register(root *cobra.Command) {
 	registeranthropicCommands(root)
 	registerauditLogDestinationsCommands(root)
 	registeragentDeploymentsCommands(root)
-	registerenvironmentsCommands(root)
 	registerexperimentsCommands(root)
 	registerlogsCommands(root)
 	registermodelFusionsCommands(root)
