@@ -22,9 +22,14 @@ func usePiVersion(t *testing.T, output string) {
 	t.Cleanup(func() { probePiVersion = previous })
 }
 
+// fakePiPackages stands in for pi's package manager and keeps pi's
+// settings.json the way pi does: install lists the source, a folder as a path
+// relative to the agent dir, and remove takes it out and fails when it is not
+// listed.
 type fakePiPackages struct {
-	calls  [][]string
-	failOn string
+	agentDir string
+	calls    [][]string
+	failOn   string
 }
 
 func (f *fakePiPackages) run(args ...string) error {
@@ -32,25 +37,81 @@ func (f *fakePiPackages) run(args ...string) error {
 	if f.failOn != "" && args[0] == f.failOn {
 		return errors.New("pi " + args[0] + ": exit status 1")
 	}
-	return nil
+	if len(args) < 2 {
+		return nil
+	}
+	command, source := args[0], args[1]
+	entry := source
+	if filepath.IsAbs(source) {
+		rel, err := filepath.Rel(f.agentDir, source)
+		if err != nil {
+			return err
+		}
+		entry = rel
+	}
+	settingsPath := filepath.Join(f.agentDir, "settings.json")
+	var settings struct {
+		Packages []string `json:"packages"`
+	}
+	if raw, err := os.ReadFile(settingsPath); err == nil {
+		if err := json.Unmarshal(raw, &settings); err != nil {
+			return err
+		}
+	}
+	at := slices.Index(settings.Packages, entry)
+	switch {
+	case command == "install" && at < 0:
+		settings.Packages = append(settings.Packages, entry)
+	case command == "remove" && at < 0:
+		return errors.New("pi remove " + source + ": exit status 1: No matching package found for " + source)
+	case command == "remove":
+		settings.Packages = slices.Delete(settings.Packages, at, at+1)
+	}
+	raw, err := json.Marshal(settings)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(settingsPath, raw, 0o600)
 }
 
-// piCaptureMachine gives a pi agent dir in a temp home and a fake pi package
-// manager. userPackage lists the plugins repo in pi's settings.json, as a
-// package the user installed by hand does.
+func (f *fakePiPackages) ran(verb string) int {
+	count := 0
+	for _, call := range f.calls {
+		if call[0] == verb {
+			count++
+		}
+	}
+	return count
+}
+
+// removeByHand is the user running 'pi remove' themselves, outside orq.
+func (f *fakePiPackages) removeByHand(t *testing.T, source string) {
+	t.Helper()
+	if err := f.run("remove", source); err != nil {
+		t.Fatal(err)
+	}
+	f.calls = nil
+}
+
+// piCaptureMachine gives a pi agent dir in a temp home, the one pi's
+// environment variable names, and a fake pi package manager. userPackage lists
+// the plugins repo in pi's settings.json, as a package the user installed by
+// hand does.
 func piCaptureMachine(t *testing.T, userPackage bool) (configPath string, fake *fakePiPackages) {
 	t.Helper()
 	agentDir := filepath.Join(t.TempDir(), ".pi", "agent")
 	if err := os.MkdirAll(agentDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv("PI_CODING_AGENT_DIR", agentDir)
+	t.Setenv(piSessionSourceEnv, "")
 	if userPackage {
 		settings := `{"packages": ["git:github.com/orq-ai/assistant-plugins"]}`
 		if err := os.WriteFile(filepath.Join(agentDir, "settings.json"), []byte(settings), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	fake = &fakePiPackages{}
+	fake = &fakePiPackages{agentDir: agentDir}
 	previous := runPiPackage
 	runPiPackage = fake.run
 	t.Cleanup(func() { runPiPackage = previous })
@@ -184,5 +245,133 @@ func TestConnectPiCaptureSkipsAPiTooOldForTheExtension(t *testing.T) {
 	usePiVersion(t, "0.80.4\n")
 	if outcome := connectPiSessionPlugin(config, "sk-live", "https://api.example.test/v2/otel", false); outcome.Skipped != "" || outcome.Error != "" {
 		t.Fatalf("pi 0.80.4: outcome = %+v", outcome)
+	}
+}
+
+func TestPiCaptureNoticesAPackageRemovedByHand(t *testing.T) {
+	for name, source := range map[string]func(t *testing.T) string{
+		"git source": func(*testing.T) string { return "" },
+		// Named relative to the working directory, as a checkout usually is.
+		"local folder": func(t *testing.T) string {
+			checkout := t.TempDir()
+			t.Chdir(filepath.Dir(checkout))
+			return filepath.Base(checkout)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			config, fake := piCaptureMachine(t, false)
+			t.Setenv(piSessionSourceEnv, source(t))
+			pluginRows := func() []wiredTarget {
+				return wiredTargets([]string{"pi"}, []string{capCapture}, &setupOptions{})
+			}
+
+			if outcome := connectPiSessionPlugin(config, "sk-live", "https://api.example.test/v2/otel", false); outcome.Error != "" || outcome.State != tracePluginInstalled {
+				t.Fatalf("connect: %+v", outcome)
+			}
+			if rows := pluginRows(); len(rows) != 1 || rows[0].status != "pass" {
+				t.Fatalf("status rows after connect = %+v, want one pass row", rows)
+			}
+			owned, err := readPiSessionOwnership(config)
+			if err != nil {
+				t.Fatal(err)
+			}
+			fake.removeByHand(t, owned.Source)
+
+			if wired, err := piSessionPluginWired(config); wired || !errors.Is(err, errPiCaptureWithoutPackage) {
+				t.Fatalf("wired = %v, %v; want the missing package reported", wired, err)
+			}
+			if rows := pluginRows(); len(rows) != 1 || rows[0].status != "warn" {
+				t.Fatalf("status rows with the package gone = %+v, want one warn row", rows)
+			}
+
+			again := connectPiSessionPlugin(config, "sk-live", "https://api.example.test/v2/otel", false)
+			if again.Error != "" || again.State != tracePluginInstalled || fake.ran("install") != 1 {
+				t.Fatalf("second connect: outcome = %+v, pi calls = %v; want the package installed again", again, fake.calls)
+			}
+			if rows := pluginRows(); len(rows) != 1 || rows[0].status != "pass" {
+				t.Fatalf("status rows after the second connect = %+v, want one pass row", rows)
+			}
+		})
+	}
+}
+
+func TestDisconnectPiCaptureFinishesWhenThePackageIsAlreadyGone(t *testing.T) {
+	config, fake := piCaptureMachine(t, false)
+	if outcome := connectPiSessionPlugin(config, "sk-live", "https://api.example.test/v2/otel", false); outcome.Error != "" {
+		t.Fatalf("connect: %+v", outcome)
+	}
+	owned, err := readPiSessionOwnership(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake.removeByHand(t, owned.Source)
+
+	removed, err := removePiSessionPlugin(config)
+	if err != nil || !removed {
+		t.Fatalf("remove = %v, %v; want the key file removed and no error", removed, err)
+	}
+	if len(fake.calls) != 0 {
+		t.Fatalf("disconnect asked pi to remove a package it does not list: %v", fake.calls)
+	}
+	for _, path := range []string{piSessionSettingsPath(config), piSessionOwnershipPath(config)} {
+		if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("%s is still on disk: %v", filepath.Base(path), err)
+		}
+	}
+	if removed, err := removePiSessionPlugin(config); err != nil || removed {
+		t.Fatalf("second remove = %v, %v; want nothing left to do", removed, err)
+	}
+}
+
+func piCaptureCommand(t *testing.T, disconnect bool, extra ...string) (string, error) {
+	t.Helper()
+	var err error
+	out := captureOutput(t, func() {
+		command := NewConnectCommand()
+		if disconnect {
+			command = NewDisconnectCommand()
+		}
+		command.SetArgs(append([]string{"pi", capCapture}, extra...))
+		err = command.Execute()
+	})
+	return out, err
+}
+
+func TestPiCaptureConnectStatusAndDisconnectThroughTheCommand(t *testing.T) {
+	otelMachine(t)
+	config, fake := piCaptureMachine(t, false)
+	usePiVersion(t, "1.8.0\n")
+
+	out, err := piCaptureCommand(t, false)
+	if err != nil {
+		t.Fatalf("connect: %v\n%s", err, out)
+	}
+	if fake.ran("install") != 1 || !strings.Contains(out, piSessionPluginName) {
+		t.Fatalf("connect did not install the extension: pi calls = %v\n%s", fake.calls, out)
+	}
+	stored := piStoredKey(t, config)
+	if stored["api_key"] != "sk-live" || !strings.HasSuffix(stored["endpoint"], "/v2/otel") {
+		t.Fatalf("key file holds %d fields, endpoint %q", len(stored), stored["endpoint"])
+	}
+
+	out, err = piCaptureCommand(t, false, "--status")
+	if err != nil {
+		t.Fatalf("status: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, piSessionPluginName) {
+		t.Fatalf("status omitted the extension connect installed:\n%s", out)
+	}
+
+	out, err = piCaptureCommand(t, true, "--yes")
+	if err != nil {
+		t.Fatalf("disconnect: %v\n%s", err, out)
+	}
+	if fake.ran("remove") != 1 || !strings.Contains(out, piSessionPluginName) {
+		t.Fatalf("disconnect did not remove the extension: pi calls = %v\n%s", fake.calls, out)
+	}
+	for _, path := range []string{piSessionSettingsPath(config), piSessionOwnershipPath(config)} {
+		if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("%s is still on disk: %v", filepath.Base(path), err)
+		}
 	}
 }

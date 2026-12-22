@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -34,12 +35,20 @@ type piSessionOwnership struct {
 }
 
 // piSessionSource is the pi package that carries the extension: the plugins
-// repo, whose root package.json lists it under pi.extensions.
+// repo, whose root package.json lists it under pi.extensions. A folder is
+// named by its absolute path, so the install, the record and a later remove
+// mean the same place whatever directory orq runs from.
 func piSessionSource() string {
-	if source := strings.TrimSpace(os.Getenv(piSessionSourceEnv)); source != "" {
-		return source
+	source := strings.TrimSpace(os.Getenv(piSessionSourceEnv))
+	if source == "" {
+		return "git:github.com/" + launch.TraceMarketplaceRepo
 	}
-	return "git:github.com/" + launch.TraceMarketplaceRepo
+	if info, err := os.Stat(source); err == nil && info.IsDir() {
+		if abs, err := filepath.Abs(source); err == nil {
+			return abs
+		}
+	}
+	return source
 }
 
 func piSessionOwnershipPath(configPath string) string {
@@ -95,22 +104,23 @@ func execPiPackage(args ...string) error {
 	return nil
 }
 
-// piPackageConfigured reports whether pi's settings.json, next to models.json,
-// lists a package from the plugins repo.
-func piPackageConfigured(configPath string) (bool, error) {
+// piPackages lists the package sources in pi's settings.json, next to
+// models.json.
+func piPackages(configPath string) ([]string, error) {
 	raw, err := os.ReadFile(filepath.Join(filepath.Dir(configPath), "settings.json"))
 	if errors.Is(err, os.ErrNotExist) {
-		return false, nil
+		return nil, nil
 	}
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	var settings struct {
 		Packages []json.RawMessage `json:"packages"`
 	}
 	if err := json.Unmarshal(raw, &settings); err != nil {
-		return false, err
+		return nil, err
 	}
+	var sources []string
 	for _, entry := range settings.Packages {
 		var source string
 		if json.Unmarshal(entry, &source) != nil {
@@ -122,18 +132,53 @@ func piPackageConfigured(configPath string) (bool, error) {
 			}
 			source = object.Source
 		}
-		if strings.Contains(source, launch.TraceMarketplaceRepo) {
-			return true, nil
-		}
+		sources = append(sources, source)
 	}
-	return false, nil
+	return sources, nil
+}
+
+// piPackageConfigured reports whether pi lists a package from the plugins
+// repo, whoever installed it.
+func piPackageConfigured(configPath string) (bool, error) {
+	sources, err := piPackages(configPath)
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(sources, func(source string) bool {
+		return strings.Contains(source, launch.TraceMarketplaceRepo)
+	}), nil
+}
+
+// piPackageListed reports whether pi still lists the package connect
+// installed. The record alone does not say so: a 'pi remove' run by hand
+// leaves it behind. pi stores a git or npm source as it was given, and a
+// folder as a path relative to its agent dir.
+func piPackageListed(configPath, source string) (bool, error) {
+	sources, err := piPackages(configPath)
+	if err != nil {
+		return false, err
+	}
+	agentDir := filepath.Dir(configPath)
+	return slices.ContainsFunc(sources, func(entry string) bool {
+		if entry == source {
+			return true
+		}
+		if !filepath.IsAbs(source) {
+			return false
+		}
+		if !filepath.IsAbs(entry) {
+			entry = filepath.Join(agentDir, entry)
+		}
+		return filepath.Clean(entry) == filepath.Clean(source)
+	}), nil
 }
 
 // connectPiSessionPlugin installs the orq-trace-pi extension through pi's own
 // package manager, so pi loads and updates it in every session, and gives it
 // the key and the endpoint in its own file under pi's agent dir. The key never
 // goes on argv. A pi too old for the extension is skipped before anything is
-// installed or written.
+// installed or written. A package connect installed and pi no longer lists is
+// installed again.
 func connectPiSessionPlugin(configPath, key, endpoint string, loginToken bool) tracePluginOutcome {
 	if output, err := probePiVersion(); err == nil {
 		if version, tooOld := launch.PiSessionTooOld(output); tooOld {
@@ -145,7 +190,14 @@ func connectPiSessionPlugin(configPath, key, endpoint string, loginToken bool) t
 		return tracePluginOutcome{Error: err.Error()}
 	}
 	outcome := tracePluginOutcome{State: tracePluginAlready}
-	if owned == nil || owned.Source == "" {
+	install := false
+	if owned != nil && owned.Source != "" {
+		listed, err := piPackageListed(configPath, owned.Source)
+		if err != nil {
+			return tracePluginOutcome{Error: err.Error()}
+		}
+		install = !listed
+	} else {
 		configured, err := piPackageConfigured(configPath)
 		if err != nil {
 			return tracePluginOutcome{Error: err.Error()}
@@ -153,20 +205,23 @@ func connectPiSessionPlugin(configPath, key, endpoint string, loginToken bool) t
 		if configured {
 			outcome.State = tracePluginUsers
 		} else {
-			source := piSessionSource()
-			err := runPiPackage("install", source)
-			if errors.Is(err, errPiCLIMissing) {
-				return tracePluginOutcome{Skipped: err.Error()}
-			}
-			if err != nil {
-				return tracePluginOutcome{Error: err.Error()}
-			}
-			owned = &piSessionOwnership{Version: 1, Source: source}
-			if err := writePiSessionOwnership(configPath, owned); err != nil {
-				return tracePluginOutcome{Error: err.Error()}
-			}
-			outcome.State = tracePluginInstalled
+			install = true
 		}
+	}
+	if install {
+		source := piSessionSource()
+		err := runPiPackage("install", source)
+		if errors.Is(err, errPiCLIMissing) {
+			return tracePluginOutcome{Skipped: err.Error()}
+		}
+		if err != nil {
+			return tracePluginOutcome{Error: err.Error()}
+		}
+		owned = &piSessionOwnership{Version: 1, Source: source}
+		if err := writePiSessionOwnership(configPath, owned); err != nil {
+			return tracePluginOutcome{Error: err.Error()}
+		}
+		outcome.State = tracePluginInstalled
 	}
 	if key == "" || loginToken {
 		outcome.NoKey = true
@@ -188,7 +243,9 @@ func connectPiSessionPlugin(configPath, key, endpoint string, loginToken bool) t
 
 // removePiSessionPlugin undoes connectPiSessionPlugin: the key file first, so
 // a failing pi never leaves it behind, then the package when connect installed
-// it. A missing sidecar removes nothing, and the sidecar is deleted last.
+// it and pi still lists it. pi fails a remove for a package it does not list,
+// which would keep the sidecar and fail every later disconnect the same way.
+// A missing sidecar removes nothing, and the sidecar is deleted last.
 func removePiSessionPlugin(configPath string) (bool, error) {
 	owned, err := readPiSessionOwnership(configPath)
 	if errors.Is(err, os.ErrNotExist) {
@@ -207,10 +264,16 @@ func removePiSessionPlugin(configPath string) (bool, error) {
 		return false, err
 	}
 	if owned.Source != "" {
-		if err := runPiPackage("remove", owned.Source); err != nil {
+		listed, err := piPackageListed(configPath, owned.Source)
+		if err != nil {
 			return removed, err
 		}
-		removed = true
+		if listed {
+			if err := runPiPackage("remove", owned.Source); err != nil {
+				return removed, err
+			}
+			removed = true
+		}
 	}
 	if err := os.Remove(piSessionOwnershipPath(configPath)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return removed, err
@@ -218,16 +281,31 @@ func removePiSessionPlugin(configPath string) (bool, error) {
 	return removed, nil
 }
 
-// piSessionPluginWired reports a package connect installed. A sidecar is the
-// record: pi rewrites a local source to a relative path in its settings, so
-// the settings entry cannot be matched back to it.
+var errPiCaptureWithoutPackage = errors.New("capture is set up but pi no longer lists the " + piSessionPluginName + " package")
+
+// piSessionPluginWired reports capture connect set up and that pi can still
+// load: the sidecar, and behind it the package in pi's settings, connect's own
+// or the user's. A sidecar with no package is an error, so status warns while
+// disconnect can still reach the key file.
 func piSessionPluginWired(configPath string) (bool, error) {
-	_, err := readPiSessionOwnership(configPath)
+	owned, err := readPiSessionOwnership(configPath)
 	if errors.Is(err, os.ErrNotExist) {
 		return false, nil
 	}
 	if err != nil {
 		return false, err
+	}
+	listed := false
+	if owned.Source != "" {
+		listed, err = piPackageListed(configPath, owned.Source)
+	} else {
+		listed, err = piPackageConfigured(configPath)
+	}
+	if err != nil {
+		return false, err
+	}
+	if !listed {
+		return false, errPiCaptureWithoutPackage
 	}
 	return true, nil
 }
