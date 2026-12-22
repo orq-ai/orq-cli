@@ -41,6 +41,15 @@ func followProjectWithAgentKey(ctx context.Context, rep *reporter) []agentResult
 		// Nothing carries the key, so a new one would be minted for nobody.
 		return nil
 	}
+	if strings.TrimSpace(session.ActiveProjectID) == "" {
+		// The agents' key is always scoped to one project, and there is none to
+		// scope it to: `orq workspace use` clears the project when it moves, and
+		// a workspace can have no projects at all. Minting here would hand the
+		// agents a key for the whole workspace. The key moves with the next
+		// project choice instead.
+		rep.warn("the coding agents still use the key for workspace %s — choose a project with `orq projects use` and the key moves with it", session.GatewayWorkspace)
+		return nil
+	}
 
 	client := auth.NewClient(sessionAPIBase(session)).WithContext(ctx)
 	token, err := client.GetActiveWorkspaceAccessToken()

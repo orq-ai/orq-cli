@@ -42,7 +42,7 @@ func newAgentKeyServer(t *testing.T, projectRows string) *agentKeyServer {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case strings.Contains(r.URL.Path, "ProfileService"):
-			fmt.Fprint(w, `{"profile":{"id":"u1","email":"user@example.com","workspaces":[{"key":"acme","name":"acme"}]}}`)
+			fmt.Fprint(w, `{"profile":{"id":"u1","email":"user@example.com","workspaces":[{"key":"acme","name":"acme"},{"key":"beta","name":"beta"}]}}`)
 		case r.URL.Path == "/v2/projects":
 			fmt.Fprintf(w, `{"data":[%s],"has_more":false}`, projectRows)
 		case r.Method == http.MethodPost && r.URL.Path == "/v2/api-keys":
@@ -269,6 +269,61 @@ func TestProjectsUseMovesTheAgentKey(t *testing.T) {
 
 	if mints := srv.mints(); len(mints) != 1 || mints[0][0] != "id-2" {
 		t.Fatalf("mints = %v, want one key scoped to id-2\n%s", mints, out)
+	}
+	if cfg := kimiConfig(t, home); !strings.Contains(cfg, newAgentKey) {
+		t.Errorf("kimi config was not moved to the new key:\n%s", cfg)
+	}
+}
+
+// `orq workspace use` moves workspace and clears the project. Agent keys are
+// always scoped to a project, so it mints nothing and says how to move the
+// agents; the next project choice in the new workspace then moves the key there.
+func TestWorkspaceUseDefersTheAgentKeyToTheProjectChoice(t *testing.T) {
+	srv := newAgentKeyServer(t, agentKeyProjects)
+	home := agentKeyHarness(t, srv, false)
+	// A cached token for beta, so the move needs no token exchange.
+	session, err := auth.ReadSession()
+	if err != nil {
+		t.Fatal(err)
+	}
+	session.WorkspaceTokens["beta"] = session.WorkspaceTokens["acme"]
+	if err := auth.SaveSession(session); err != nil {
+		t.Fatal(err)
+	}
+
+	use := newWorkspaceUseCommand()
+	use.SetArgs([]string{"beta"})
+	out := captureOutput(t, func() {
+		if err := use.Execute(); err != nil {
+			t.Fatalf("workspace use: %v", err)
+		}
+	})
+	if mints := srv.mints(); len(mints) != 0 {
+		t.Fatalf("workspace use minted %v with no project to scope the key to", mints)
+	}
+	if !strings.Contains(out, "orq projects use") {
+		t.Errorf("workspace use did not say how to move the agents:\n%s", out)
+	}
+	if cfg := kimiConfig(t, home); !strings.Contains(cfg, oldAgentKey) {
+		t.Errorf("kimi config changed without a new key:\n%s", cfg)
+	}
+
+	projects := NewProjectsUseCommand()
+	projects.SetArgs([]string{"other"})
+	captureOutput(t, func() {
+		if err := projects.Execute(); err != nil {
+			t.Fatalf("projects use: %v", err)
+		}
+	})
+	if mints := srv.mints(); len(mints) != 1 || mints[0][0] != "id-2" {
+		t.Fatalf("mints = %v, want one key scoped to id-2 in the new workspace", mints)
+	}
+	session, err = auth.ReadSession()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if session.GatewayWorkspace != "beta" || session.GatewayProject != "id-2" {
+		t.Errorf("gateway key is for %s/%s, want beta/id-2", session.GatewayWorkspace, session.GatewayProject)
 	}
 	if cfg := kimiConfig(t, home); !strings.Contains(cfg, newAgentKey) {
 		t.Errorf("kimi config was not moved to the new key:\n%s", cfg)

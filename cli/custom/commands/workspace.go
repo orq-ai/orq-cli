@@ -123,6 +123,9 @@ func newWorkspaceUseCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			// The workspace is saved; the agents' key can only follow once a
+			// project is chosen in it, and says so.
+			followProjectWithAgentKey(cmd.Context(), newReporter(false))
 			report := BuildIdentityReport(session, &client.URLs)
 			activeName := workspaceKey
 			for _, w := range report.Workspaces {
