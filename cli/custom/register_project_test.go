@@ -163,6 +163,43 @@ func TestNoProjectFlagsKeepTheActiveProject(t *testing.T) {
 	}
 }
 
+// `orq auth login --project banking` and `orq setup --project banking` answer
+// their own project step with the flag, after they sign in. PreRun resolving it
+// first looked the name up with the stored login, which for a login is usually
+// the expired one being replaced, and failed the command before it started. The
+// session here points at an unreachable server: any lookup would error.
+func TestProjectStepCommandsDoNotResolveTheirProjectFlag(t *testing.T) {
+	setProjectRef(t, "banking")
+	key := "acme"
+	session := &auth.Session{APIBaseURL: "http://127.0.0.1:1", ActiveWorkspaceKey: &key, ActiveProjectID: "kept-id"}
+
+	for _, path := range [][]string{{"auth", "login"}, {"setup"}, {"auth", "setup"}} {
+		root := &cobra.Command{Use: "orq"}
+		parent := root
+		for _, name := range path {
+			child := &cobra.Command{Use: name}
+			parent.AddCommand(child)
+			parent = child
+		}
+		got, err := resolveProjectID(parent, session, "")
+		if err != nil {
+			t.Errorf("%s: resolveProjectID looked --project up: %v", strings.Join(path, " "), err)
+			continue
+		}
+		if got != "kept-id" {
+			t.Errorf("%s: resolved %q, want the session's own project kept-id", strings.Join(path, " "), got)
+		}
+	}
+
+	// Every other command still resolves it.
+	root := &cobra.Command{Use: "orq"}
+	other := &cobra.Command{Use: "agents"}
+	root.AddCommand(other)
+	if _, err := resolveProjectID(other, session, ""); err == nil {
+		t.Error("an ordinary command stopped resolving --project")
+	}
+}
+
 // Resolving `--project <key-or-name>` has to authenticate with whatever
 // credential the user actually configured. It read ORQ_API_KEY and nothing
 // else, so an ORQ_TOKEN / ORQ_AUTHORIZATION / credentials-profile user got a
