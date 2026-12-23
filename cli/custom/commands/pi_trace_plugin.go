@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -154,35 +155,90 @@ func piPackageConfigured(configPath string) (bool, error) {
 	}), nil
 }
 
-// piGitRepo is the host and path of a git package source, without scheme,
-// user, ".git" or ref. pi identifies a git package by these alone, so the same
-// repo at another ref is the same package to it. False for any other source.
-func piGitRepo(source string) (string, bool) {
-	repo, git := strings.CutPrefix(strings.TrimSpace(source), "git:")
-	for _, scheme := range []string{"https://", "http://", "ssh://", "git://"} {
-		if rest, ok := strings.CutPrefix(repo, scheme); ok {
-			repo, git = rest, true
+var (
+	// piGitURL splits "scheme://[user@]host/path". A port does not match.
+	piGitURL   = regexp.MustCompile(`^(?:https?|ssh)://(?:[^/@#?\\\s]*@)?([^/:@#?\\\s]+)/(.*)$`)
+	piGitLabel = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
+	piGitName  = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+	// piGitOtherHosts are the hosts, besides github.com, that pi reads with
+	// rules of their own. Those rules put a ref with a slash into the package
+	// name on some of them, so their sources are compared as written.
+	piGitOtherHosts = []string{"gitlab.com", "bitbucket.org", "gist.github.com", "git.sr.ht"}
+)
+
+// piGitPlain reports whether every part between slashes is a plain name. pi
+// resolves "." and ".." in a URL and keeps them elsewhere, and it reads other
+// characters differently from one form to the next.
+func piGitPlain(path string) bool {
+	for _, part := range strings.Split(path, "/") {
+		if !piGitName.MatchString(part) || part == "." || part == ".." {
+			return false
 		}
 	}
-	if !git {
+	return true
+}
+
+// piGitHost reports whether pi keeps the host as written in every form: lower
+// case, no port, no address in digits, no "www." and none of the hosts pi has
+// rules of its own for.
+func piGitHost(host string) bool {
+	labels := strings.Split(host, ".")
+	for _, label := range labels {
+		if !piGitLabel.MatchString(label) {
+			return false
+		}
+	}
+	last := labels[len(labels)-1]
+	return last[0] >= 'a' && last[0] <= 'z' && labels[0] != "www" && !slices.Contains(piGitOtherHosts, host)
+}
+
+// piGitRepo is the name pi knows a git package by: host and path, without
+// scheme, user, ".git" or ref, so the same repo at another ref is the same
+// package. It answers only for a source spelled plainly, as a URL, as
+// "git:git@host:owner/repo" or as "git:host/owner/repo", and there it gives
+// what pi 1.8.0 gives. pi's own reading has a rule per host and per form, so
+// for any other spelling this is false and the caller compares the source as
+// written: a package taken for another one would be reported as wired and
+// fail its remove, while one not recognised is only installed again.
+func piGitRepo(source string) (string, bool) {
+	rest, prefixed := strings.CutPrefix(strings.Trim(source, " \t\r\n"), "git:")
+	rest = strings.Trim(rest, " \t\r\n")
+	var host, path string
+	switch {
+	case strings.Contains(rest, "://"):
+		parts := piGitURL.FindStringSubmatch(rest)
+		if parts == nil {
+			return "", false
+		}
+		host, path = parts[1], parts[2]
+		if end := strings.IndexAny(path, "?#"); end >= 0 {
+			path = path[:end]
+		}
+	case !prefixed:
+		return "", false
+	case strings.HasPrefix(rest, "git@"):
+		host, path, _ = strings.Cut(strings.TrimPrefix(rest, "git@"), ":")
+	default:
+		host, path, _ = strings.Cut(rest, "/")
+		if !strings.Contains(host, ".") && host != "localhost" {
+			return "", false
+		}
+	}
+	repo, ref, pinned := strings.Cut(path, "@")
+	if pinned && !piGitPlain(ref) {
 		return "", false
 	}
-	// User info ends at the last @ before the path: "git@", "deploy@" or
-	// "user:token@". Only after it is gone does an @ start the ref.
-	host := repo
-	if slash := strings.Index(repo, "/"); slash >= 0 {
-		host = repo[:slash]
+	// pi takes one ".git" off everywhere and a second one on github.com only.
+	repo = strings.TrimSuffix(repo, ".git")
+	parts := strings.Count(repo, "/") + 1
+	if !piGitHost(host) || !piGitPlain(repo) || parts < 2 || strings.HasSuffix(repo, ".git") {
+		return "", false
 	}
-	if at := strings.LastIndex(host, "@"); at >= 0 {
-		repo = repo[at+1:]
+	// On github.com pi reads a third part as a view of the repo, "tree/main".
+	if host == "github.com" && parts != 2 {
+		return "", false
 	}
-	if at := strings.IndexAny(repo, "@#"); at >= 0 {
-		repo = repo[:at]
-	}
-	if colon := strings.Index(repo, ":"); colon >= 0 && !strings.Contains(repo[:colon], "/") {
-		repo = repo[:colon] + "/" + repo[colon+1:]
-	}
-	return strings.TrimSuffix(strings.TrimSuffix(repo, "/"), ".git"), true
+	return host + "/" + repo, true
 }
 
 // piListedSource returns the entry in pi's settings for the package connect
@@ -245,6 +301,14 @@ func connectPiSessionPlugin(configPath, key, endpoint string, loginToken bool) t
 		return tracePluginOutcome{Error: err.Error()}
 	}
 	outcome := tracePluginOutcome{State: tracePluginAlready}
+	// fail adds to an earlier failure. Connect goes on after a failed update,
+	// and what fails next must not take its place.
+	fail := func(message string) {
+		if outcome.Error != "" {
+			message = outcome.Error + "; " + message
+		}
+		outcome.Error = message
+	}
 	install, upgrade := false, false
 	if owned != nil && owned.Source != "" {
 		entry, listed, err := piListedSource(configPath, owned.Source)
@@ -275,7 +339,7 @@ func connectPiSessionPlugin(configPath, key, endpoint string, loginToken bool) t
 		case err != nil && upgrade:
 			// The older release is still installed and still captures, so
 			// the key is stored all the same and the failure is reported.
-			outcome.Error = "could not update the extension to " + source + ": " + err.Error()
+			fail("could not update the extension to " + source + ": " + err.Error())
 		case errors.Is(err, errPiCLIMissing):
 			return tracePluginOutcome{Skipped: err.Error()}
 		case err != nil:
@@ -296,12 +360,12 @@ func connectPiSessionPlugin(configPath, key, endpoint string, loginToken bool) t
 	// disconnect needs to find it.
 	if owned == nil {
 		if err := writePiSessionOwnership(configPath, &piSessionOwnership{Version: 1}); err != nil {
-			outcome.Error = err.Error()
+			fail(err.Error())
 			return outcome
 		}
 	}
 	if err := writeTraceKeyFile(piSessionSettingsPath(configPath), key, endpoint); err != nil {
-		outcome.Error = "could not store the extension's API key: " + err.Error()
+		fail("could not store the extension's API key: " + err.Error())
 	}
 	return outcome
 }

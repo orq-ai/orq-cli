@@ -387,22 +387,69 @@ func TestPiCaptureConnectStatusAndDisconnectThroughTheCommand(t *testing.T) {
 	}
 }
 
-func TestPiGitRepoIgnoresTheRefAndTheURLForm(t *testing.T) {
-	for source, want := range map[string]string{
-		"git:github.com/orq-ai/assistant-plugins":                 "github.com/orq-ai/assistant-plugins",
-		"git:github.com/orq-ai/assistant-plugins@v6.11.1":         "github.com/orq-ai/assistant-plugins",
-		"git:github.com/orq-ai/assistant-plugins@feature/a-b":     "github.com/orq-ai/assistant-plugins",
-		"https://github.com/orq-ai/assistant-plugins.git":         "github.com/orq-ai/assistant-plugins",
-		"git:git@github.com:orq-ai/assistant-plugins@v6.11.1":     "github.com/orq-ai/assistant-plugins",
-		"ssh://git@github.com/orq-ai/assistant-plugins.git#v6.11": "github.com/orq-ai/assistant-plugins",
-		"ssh://deploy@host/o/r@v1":                                "host/o/r",
-		"https://x-access-token:abc@github.com/o/r":               "github.com/o/r",
-		"ssh://deploy@host/team/fork@v1":                          "host/team/fork",
-		"../../Projects/assistant-plugins":                        "",
-		"npm:@orq-ai/something":                                   "",
-	} {
-		if got, ok := piGitRepo(source); got != want || ok != (want != "") {
-			t.Errorf("piGitRepo(%q) = %q, %v; want %q", source, got, ok, want)
+// The pi column is what pi 1.8.0's own parser gives for the source, host and
+// path, and empty where pi does not take it for a git package. piGitRepo
+// answers only where it gives the same, so a row has pi's answer or none.
+func TestPiGitRepoAnswersAsPiOrNotAtAll(t *testing.T) {
+	rows := []struct{ source, pi, want string }{
+		// Spelled plainly: the answer is pi's.
+		{"git:github.com/orq-ai/assistant-plugins", "github.com/orq-ai/assistant-plugins", "github.com/orq-ai/assistant-plugins"},
+		{"git:github.com/orq-ai/assistant-plugins@v6.11.1", "github.com/orq-ai/assistant-plugins", "github.com/orq-ai/assistant-plugins"},
+		{"git:github.com/orq-ai/assistant-plugins@feature/a-b", "github.com/orq-ai/assistant-plugins", "github.com/orq-ai/assistant-plugins"},
+		{"https://github.com/orq-ai/assistant-plugins.git", "github.com/orq-ai/assistant-plugins", "github.com/orq-ai/assistant-plugins"},
+		{"http://github.com/orq-ai/assistant-plugins", "github.com/orq-ai/assistant-plugins", "github.com/orq-ai/assistant-plugins"},
+		{"git:https://github.com/o/r@v1", "github.com/o/r", "github.com/o/r"},
+		{"git:git@github.com:orq-ai/assistant-plugins@v6.11.1", "github.com/orq-ai/assistant-plugins", "github.com/orq-ai/assistant-plugins"},
+		{"ssh://git@github.com/orq-ai/assistant-plugins.git#v6.11", "github.com/orq-ai/assistant-plugins", "github.com/orq-ai/assistant-plugins"},
+		{"ssh://deploy@host/o/r@v1", "host/o/r", "host/o/r"},
+		{"ssh://deploy@host/team/fork@v1", "host/team/fork", "host/team/fork"},
+		{"https://x-access-token:abc@github.com/o/r", "github.com/o/r", "github.com/o/r"},
+		{"git:git@host:o/r@v1", "host/o/r", "host/o/r"},
+		{"git:host.example/g/s/r", "host.example/g/s/r", "host.example/g/s/r"},
+		{"https://host.example/o/r?x=1", "host.example/o/r", "host.example/o/r"},
+		{"https://host.example/o/r.git@v1#x", "host.example/o/r", "host.example/o/r"},
+		{"https://github.com/Orq-AI/Assistant-Plugins", "github.com/Orq-AI/Assistant-Plugins", "github.com/Orq-AI/Assistant-Plugins"},
+		{"git:git@host.example:2222/o/r", "host.example/2222/o/r", "host.example/2222/o/r"},
+
+		// Not a git package for pi either. It wants an owner and a repo, so
+		// a path of one part is none, whatever follows the @.
+		{"git:git@host:repo@v1", "", ""},
+		{"git:git@host:other@v1", "", ""},
+		{"git:host/o/r", "", ""},
+		{"git://host.example/o/r", "", ""},
+		{"git@github.com:o/r", "", ""},
+		{"HTTPS://host.example/o/r", "", ""},
+		{"git:git@host.example:/o/r", "", ""},
+		{"https://host.example/o/r@v1/../../x", "", ""},
+		{"../../Projects/assistant-plugins", "", ""},
+		{"npm:@orq-ai/something", "", ""},
+
+		// pi takes these for a git package by a rule of the host or the
+		// form. No answer here, and the source is compared as written.
+		{"https://github.com/orq-ai/assistant-plugins/", "github.com/orq-ai/assistant-plugins", ""},
+		{"https://github.com/orq-ai/assistant-plugins/tree/main", "github.com/orq-ai/assistant-plugins", ""},
+		{"https://www.github.com/orq-ai/assistant-plugins", "github.com/orq-ai/assistant-plugins", ""},
+		{"git:orq-ai/assistant-plugins", "github.com/orq-ai/assistant-plugins", ""},
+		{"git:deploy@github.com:o/r", "github.com/o/r", ""},
+		{"https://github.com/o/r.git.git", "github.com/o/r", ""},
+		{"git:github.com/o/r@", "github.com/o/r@", ""},
+		{"git:gitlab.com/o/r@feature/a-b", "gitlab.com/o/r@feature/a-b", ""},
+		{"https://host.example:8080/o/r", "host.example/o/r", ""},
+		{"git:host.example:8080/o/r", "host.example:8080/o/r", ""},
+		{"https://HOST.example/o/r", "host.example/o/r", ""},
+		{"git:HOST.example/o/r", "HOST.example/o/r", ""},
+		{"https://1.2/o/r", "1.0.0.2/o/r", ""},
+		{"git:host.example/o/r/", "host.example/o/r/", ""},
+		{"git:host.example/o/r#v1", "host.example/o/r#v1", ""},
+		{"https://host.example/o/../r/s", "host.example/r/s", ""},
+		{"https://host.example/o/%72", "host.example/o/%72", ""},
+	}
+	for _, row := range rows {
+		if row.want != "" && row.want != row.pi {
+			t.Errorf("the row for %q answers %q where pi gives %q", row.source, row.want, row.pi)
+		}
+		if got, ok := piGitRepo(row.source); got != row.want || ok != (row.want != "") {
+			t.Errorf("piGitRepo(%q) = %q, %v; want %q (pi gives %q)", row.source, got, ok, row.want, row.pi)
 		}
 	}
 }
@@ -482,6 +529,19 @@ func TestPiListedSourceTellsApartReposOfTheSameUser(t *testing.T) {
 	if listed, err := piPackageListed(config, "ssh://deploy@host/c/d@v2"); err != nil || !listed {
 		t.Fatalf("listed = %v, %v; want the same repo found at another ref", listed, err)
 	}
+
+	// With one path part pi has no git package, so the two are told apart by
+	// the whole text and the shared "@v1" does not make them one.
+	settings = `{"packages": ["git:git@host:other@v1"]}`
+	if err := os.WriteFile(filepath.Join(filepath.Dir(config), "settings.json"), []byte(settings), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if listed, err := piPackageListed(config, "git:git@host:repo@v1"); err != nil || listed {
+		t.Fatalf("listed = %v, %v; a source with another name is not this package", listed, err)
+	}
+	if listed, err := piPackageListed(config, "git:git@host:other@v1"); err != nil || !listed {
+		t.Fatalf("listed = %v, %v; want the source found as written", listed, err)
+	}
 }
 
 func TestPiCaptureInstallsTheVendoredRelease(t *testing.T) {
@@ -529,5 +589,31 @@ func TestConnectPiCaptureStoresTheKeyWhenTheUpdateFails(t *testing.T) {
 	}
 	if owned, err := readPiSessionOwnership(config); err != nil || owned.Source != repo+"@v1" {
 		t.Fatalf("record = %+v, %v; want the release that is still installed", owned, err)
+	}
+}
+
+func TestConnectPiCaptureReportsTheUpdateAndTheKeyFailureTogether(t *testing.T) {
+	const repo = "git:github.com/orq-ai/assistant-plugins"
+	config, fake := piCaptureMachine(t, false)
+	t.Setenv(piSessionSourceEnv, repo+"@v1")
+	if outcome := connectPiSessionPlugin(config, "sk-live", "https://api.example.test/v2/otel", false); outcome.Error != "" {
+		t.Fatalf("connect: %+v", outcome)
+	}
+	// A file where the key's folder belongs, so the key cannot be written.
+	folder := filepath.Dir(piSessionSettingsPath(config))
+	if err := os.RemoveAll(folder); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(folder, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv(piSessionSourceEnv, repo+"@v2")
+	fake.failOn = "install"
+	outcome := connectPiSessionPlugin(config, "sk-rotated", "https://api.example.test/v2/otel", false)
+	for _, want := range []string{"could not update the extension", "could not store the extension's API key"} {
+		if !strings.Contains(outcome.Error, want) {
+			t.Errorf("error = %q; want it to name %q", outcome.Error, want)
+		}
 	}
 }
