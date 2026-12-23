@@ -533,7 +533,7 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 							Name:        "sharing",
 							FlagName:    "sharing",
 							Type:        "json",
-							Description: "Which projects in the workspace may use this gateway. Defaults to every project.",
+							Description: "Which projects in the workspace may use this gateway. Omit to keep the current setting.",
 						},
 						{
 							Name:        "skill_ids",
@@ -673,7 +673,7 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 					Name:        "sharing",
 					FlagName:    "sharing",
 					Type:        "json",
-					Description: "Which projects in the workspace may use this gateway. Defaults to every project.",
+					Description: "Which projects in the workspace may use this gateway. Omit to keep the current setting.",
 				},
 				{
 					Name:        "skill_ids",

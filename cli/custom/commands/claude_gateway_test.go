@@ -432,7 +432,7 @@ func TestConnectStatusReportsUnrecordedClaudeRoute(t *testing.T) {
 	writeSettings(t, filepath.Join(dir, "settings.json"), map[string]any{"env": map[string]any{
 		"ANTHROPIC_BASE_URL": launch.DefaultClaudeGatewayURL, launch.ClaudeHeadersEnv: "x-orq-api-key: k",
 	}})
-	got := captureOutput(t, func() {
+	got := captureStatus(t, func() {
 		c := NewConnectCommand()
 		c.SetArgs([]string{"--status", "claude", "gateway"})
 		if err := c.Execute(); err != nil {
@@ -587,7 +587,7 @@ func TestConnectStatusWarnsOnProjectBaseURLOverride(t *testing.T) {
 		"ANTHROPIC_BASE_URL": launch.DefaultClaudeGatewayURL,
 	}})
 	t.Chdir(project)
-	got := captureOutput(t, func() {
+	got := captureStatus(t, func() {
 		c := NewConnectCommand()
 		c.SetArgs([]string{"--status", "claude", "gateway"})
 		if err := c.Execute(); err != nil {

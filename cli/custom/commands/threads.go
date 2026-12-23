@@ -120,7 +120,11 @@ func newThreadsGitStatusCommand(repo *string) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if !wantsHumanView(cmd) {
+				return emit(report)
+			}
 			rep := newReporter(false)
+			rep.w = bartolocli.Stdout
 			rep.info("hooks directory: %s", report.HooksDir)
 			if report.HooksPath != "" {
 				rep.info("core.hooksPath is set (%s); orq does not edit hooks there", report.HooksPath)
@@ -133,10 +137,7 @@ func newThreadsGitStatusCommand(repo *string) *cobra.Command {
 			} else {
 				rep.info("notes stay local (git config %s is off)", gitlink.PushNotesConfig)
 			}
-			if wantsHumanView(cmd) {
-				return nil
-			}
-			return emit(report)
+			return nil
 		},
 	}
 }

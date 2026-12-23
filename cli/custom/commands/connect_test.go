@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -361,7 +362,7 @@ func TestConnectStatusShowsWorkspaceColumn(t *testing.T) {
 	}
 	// opencode is wired but carries no record — the "no record" case.
 
-	out := captureOutput(t, func() {
+	out := captureStatus(t, func() {
 		cmd := NewConnectCommand()
 		cmd.SetArgs([]string{"--status"})
 		if err := cmd.Execute(); err != nil {
@@ -394,7 +395,7 @@ func TestConnectStatusOmitsWorkspaceColumnWithNoRecords(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	out := captureOutput(t, func() {
+	out := captureStatus(t, func() {
 		cmd := NewConnectCommand()
 		cmd.SetArgs([]string{"--status"})
 		if err := cmd.Execute(); err != nil {
@@ -578,9 +579,7 @@ func TestConnectStatusIsReadOnly(t *testing.T) {
 	resetSetupMemos(t)
 
 	var out strings.Builder
-	prev := bartolocli.Stderr
-	bartolocli.Stderr = &out
-	t.Cleanup(func() { bartolocli.Stderr = prev })
+	t.Cleanup(atTerminal(t, &out, &out))
 
 	// Bare and without a TTY, where plain connect refuses: status just answers.
 	cmd := NewConnectCommand()
@@ -926,9 +925,7 @@ func TestConnectStatusAppliesTheSameFiltersAsConnect(t *testing.T) {
 	}
 
 	var out strings.Builder
-	prev := bartolocli.Stderr
-	bartolocli.Stderr = &out
-	t.Cleanup(func() { bartolocli.Stderr = prev })
+	t.Cleanup(atTerminal(t, &out, &out))
 
 	run := func(args ...string) string {
 		out.Reset()
@@ -1208,9 +1205,7 @@ func TestConnectStatusReportsSkillsAlongsideAnUnwirableGateway(t *testing.T) {
 	}
 
 	var out strings.Builder
-	prev := bartolocli.Stderr
-	bartolocli.Stderr = &out
-	t.Cleanup(func() { bartolocli.Stderr = prev })
+	t.Cleanup(atTerminal(t, &out, &out))
 
 	status := NewConnectCommand()
 	status.SetArgs([]string{"--status", "claude", "gateway", "skills"})
@@ -1246,15 +1241,33 @@ func TestConnectSkillsDryRunWritesNothing(t *testing.T) {
 }
 
 // captureOutput collects what a command's reporter writes, so a test can
-// assert on the report rather than on the filesystem. The reporter writes to
-// bartolocli.Stderr (see splash.go's newReporter), not os.Stdout, so this
-// redirects that stream rather than piping the process's real stdout.
+// assert on the report rather than on the filesystem. connect and disconnect
+// report on bartolocli.Stderr (see splash.go's newReporter), so this redirects
+// that stream rather than piping the process's real stdout.
 func captureOutput(t *testing.T, fn func()) string {
 	t.Helper()
 	var out strings.Builder
 	prev := bartolocli.Stderr
 	bartolocli.Stderr = &out
 	t.Cleanup(func() { bartolocli.Stderr = prev })
+	fn()
+	return out.String()
+}
+
+// atTerminal reads the two streams as a person at a terminal would, with colour
+// off so a row can be matched on its glyph. It returns the undo.
+func atTerminal(t *testing.T, stdout, stderr io.Writer) (restore func()) {
+	t.Setenv("NO_COLOR", "1")
+	prevOut, prevErr, prevHuman := bartolocli.Stdout, bartolocli.Stderr, humanOutput
+	bartolocli.Stdout, bartolocli.Stderr, humanOutput = stdout, stderr, func() bool { return true }
+	return func() { bartolocli.Stdout, bartolocli.Stderr, humanOutput = prevOut, prevErr, prevHuman }
+}
+
+// captureStatus is captureOutput for a status report.
+func captureStatus(t *testing.T, fn func()) string {
+	t.Helper()
+	var out strings.Builder
+	defer atTerminal(t, &out, &out)()
 	fn()
 	return out.String()
 }
@@ -1290,7 +1303,7 @@ func TestConnectStatusGroupsByAgent(t *testing.T) {
 		wantVersion = wantVersion[:7]
 	}
 
-	out := captureOutput(t, func() {
+	out := captureStatus(t, func() {
 		s := NewConnectCommand()
 		// caps defaults to gateway alone when none are named (see
 		// runConnectStatus), so skills must be named explicitly to show up —
@@ -1328,7 +1341,7 @@ func TestConnectStatusOmitsSkillsVersionWhenSkillsWereNotRequested(t *testing.T)
 		t.Fatalf("connect: %v", err)
 	}
 
-	out := captureOutput(t, func() {
+	out := captureStatus(t, func() {
 		s := NewConnectCommand()
 		s.SetArgs([]string{"claude", "mcp", "--status"})
 		if err := s.Execute(); err != nil {
@@ -1372,7 +1385,7 @@ func TestConnectStatusWarnsAboutMissingSkillLinks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	out := captureOutput(t, func() {
+	out := captureStatus(t, func() {
 		s := NewConnectCommand()
 		s.SetArgs([]string{"claude", "skills", "--status"})
 		if err := s.Execute(); err != nil {
@@ -1453,7 +1466,7 @@ func TestConnectStatusWarnsAboutForeignSkillLinks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	out := captureOutput(t, func() {
+	out := captureStatus(t, func() {
 		s := NewConnectCommand()
 		s.SetArgs([]string{"--status"})
 		if err := s.Execute(); err != nil {
@@ -1479,7 +1492,7 @@ func TestConnectStatusWarnsAboutForeignSkillLinks(t *testing.T) {
 
 	// The foreign report is scoped like the missing one: kimi is not a shared
 	// reader, so naming it must not surface claude's broken link.
-	scoped := captureOutput(t, func() {
+	scoped := captureStatus(t, func() {
 		s := NewConnectCommand()
 		s.SetArgs([]string{"kimi", "skills", "--status"})
 		if err := s.Execute(); err != nil {
@@ -1522,7 +1535,7 @@ func TestConnectStatusWarnsAboutStaleSkillInstall(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	out := captureOutput(t, func() {
+	out := captureStatus(t, func() {
 		s := NewConnectCommand()
 		s.SetArgs([]string{"claude", "skills", "--status"})
 		if err := s.Execute(); err != nil {
@@ -1568,7 +1581,7 @@ func TestConnectStatusIgnoresMissingSessionLinks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	out := captureOutput(t, func() {
+	out := captureStatus(t, func() {
 		s := NewConnectCommand()
 		s.SetArgs([]string{"claude", "--status"})
 		if err := s.Execute(); err != nil {
@@ -1607,7 +1620,7 @@ func TestConnectStatusMissingLinkWarningsAreScoped(t *testing.T) {
 	}
 
 	// Naming only kimi, for skills, must report kimi's break and not claude's.
-	out := captureOutput(t, func() {
+	out := captureStatus(t, func() {
 		s := NewConnectCommand()
 		s.SetArgs([]string{"kimi", "skills", "--status"})
 		if err := s.Execute(); err != nil {
@@ -1626,7 +1639,7 @@ func TestConnectStatusMissingLinkWarningsAreScoped(t *testing.T) {
 	// `--status` now asks about every built capability, because a status that
 	// silently omits installed skills makes a false statement about the
 	// machine (see availableCapabilities).
-	out = captureOutput(t, func() {
+	out = captureStatus(t, func() {
 		s := NewConnectCommand()
 		s.SetArgs([]string{"kimi", "gateway", "--status"})
 		if err := s.Execute(); err != nil {
@@ -1660,7 +1673,7 @@ func TestConnectStatusCollapsesMissingLinksPerDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	out := captureOutput(t, func() {
+	out := captureStatus(t, func() {
 		s := NewConnectCommand()
 		s.SetArgs([]string{"claude", "skills", "--status"})
 		if err := s.Execute(); err != nil {
@@ -1760,7 +1773,7 @@ func TestBareStatusAndDisconnectSeeSkillsOnAClaudeOnlyMachine(t *testing.T) {
 		t.Fatalf("no skills installed: %v", err)
 	}
 
-	got := captureOutput(t, func() {
+	got := captureStatus(t, func() {
 		status := NewConnectCommand()
 		status.SetArgs([]string{"--status"})
 		if err := status.Execute(); err != nil {
@@ -2370,7 +2383,7 @@ func TestDisconnectRemovesMCPFromBothScopes(t *testing.T) {
 	local := filepath.Join(project, ".mcp.json")
 	global := filepath.Join(home, ".claude.json")
 
-	out := captureOutput(t, func() {
+	out := captureStatus(t, func() {
 		s := NewConnectCommand()
 		s.SetArgs([]string{"claude", "mcp", "--status"})
 		if err := s.Execute(); err != nil {
@@ -2572,7 +2585,7 @@ func TestStatusShowsSkillsScopeAndHidesOtherDirectories(t *testing.T) {
 	connect(other, "claude", "skills", "--local")
 
 	t.Chdir(project)
-	out := captureOutput(t, func() {
+	out := captureStatus(t, func() {
 		c := NewConnectCommand()
 		c.SetArgs([]string{"claude", "skills", "--status"})
 		if err := c.Execute(); err != nil {
@@ -2808,7 +2821,7 @@ func TestStatusCountsSharedSkillsAsWiredForEveryReader(t *testing.T) {
 	if err := c.Execute(); err != nil {
 		t.Fatalf("connect: %v", err)
 	}
-	out := captureOutput(t, func() {
+	out := captureStatus(t, func() {
 		s := NewConnectCommand()
 		s.SetArgs([]string{"codex", "skills", "--status"})
 		if err := s.Execute(); err != nil {
@@ -3245,7 +3258,7 @@ func TestStatusOtelWarnsOnUnreadableOrIncompleteConfig(t *testing.T) {
 	if err := os.WriteFile(settings, []byte("{not json"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	out := captureOutput(t, func() {
+	out := captureStatus(t, func() {
 		s := NewConnectCommand()
 		s.SetArgs([]string{"claude", "otel", "--status"})
 		if err := s.Execute(); err != nil {
@@ -3268,7 +3281,7 @@ func TestStatusOtelWarnsOnUnreadableOrIncompleteConfig(t *testing.T) {
 	if err := writeJSONConfig(settings, cfg); err != nil {
 		t.Fatal(err)
 	}
-	out = captureOutput(t, func() {
+	out = captureStatus(t, func() {
 		s := NewConnectCommand()
 		s.SetArgs([]string{"claude", "otel", "--status"})
 		if err := s.Execute(); err != nil {
@@ -3287,7 +3300,7 @@ func TestStatusOtelReportsNativeSettingsAsWired(t *testing.T) {
 	if err := c.Execute(); err != nil {
 		t.Fatalf("connect: %v", err)
 	}
-	out := captureOutput(t, func() {
+	out := captureStatus(t, func() {
 		s := NewConnectCommand()
 		s.SetArgs([]string{"claude", "otel", "--status"})
 		if err := s.Execute(); err != nil {
@@ -3345,7 +3358,7 @@ func TestDisconnectOtelLeavesCustomCollectorAlone(t *testing.T) {
 	if on, err := spec.otelPresent(settings); err != nil || on {
 		t.Errorf("unowned custom collector state = (%v, %v), want (false, nil)", on, err)
 	}
-	status := captureOutput(t, func() {
+	status := captureStatus(t, func() {
 		c := NewConnectCommand()
 		c.SetArgs([]string{"claude", "otel", "--status"})
 		if err := c.Execute(); err != nil {
@@ -3671,9 +3684,7 @@ func TestConnectStatusHintKeepsTheNamedCapabilities(t *testing.T) {
 	resetSetupMemos(t)
 
 	var out strings.Builder
-	prev := bartolocli.Stderr
-	bartolocli.Stderr = &out
-	t.Cleanup(func() { bartolocli.Stderr = prev })
+	t.Cleanup(atTerminal(t, &out, &out))
 
 	cmd := NewConnectCommand()
 	cmd.SetArgs([]string{"--status", "mcp"})
@@ -4221,5 +4232,80 @@ func TestDisconnectJSONListsTheOldCaptureName(t *testing.T) {
 	}
 	if len(payload.CodingAgents) != 1 || !slices.Equal(payload.CodingAgents[0].Removed, []string{capCapture, capOtelAlias}) {
 		t.Errorf("coding_agents = %+v, want claude with removed [capture otel]", payload.CodingAgents)
+	}
+}
+
+func TestConnectStatusReportIsOnStdout(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Chdir(t.TempDir())
+	var stdout, stderr strings.Builder
+	t.Cleanup(atTerminal(t, &stdout, &stderr))
+
+	c := NewConnectCommand()
+	c.SetArgs([]string{"status", "claude", "mcp"})
+	if err := c.Execute(); err != nil {
+		t.Fatalf("connect status: %v", err)
+	}
+	if !strings.Contains(stdout.String(), "nothing wired for claude") || stderr.String() != "" {
+		t.Errorf("stdout = %q, stderr = %q, want the report on stdout alone", stdout.String(), stderr.String())
+	}
+}
+
+// A script has only the payload to go on: every warn row needs its reason in it,
+// and a capability an agent lacks must not vanish.
+func TestConnectStatusJSONCarriesEveryReason(t *testing.T) {
+	home := connectStatusHarness(t)
+	dir := filepath.Join(home, ".claude")
+	t.Setenv("CLAUDE_CONFIG_DIR", dir)
+	t.Setenv("ANTHROPIC_BASE_URL", "")
+	saved := claudeManagedDir
+	claudeManagedDir = filepath.Join(home, "managed")
+	t.Cleanup(func() { claudeManagedDir = saved })
+	project := t.TempDir()
+	for _, d := range []string{dir, filepath.Join(project, ".claude")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeSettings(t, filepath.Join(dir, "settings.json"), map[string]any{"env": map[string]any{"ANTHROPIC_BASE_URL": launch.DefaultClaudeGatewayURL}})
+	writeSettings(t, filepath.Join(project, ".claude", "settings.json"), map[string]any{"env": map[string]any{"ANTHROPIC_BASE_URL": "https://proxy.example.com"}})
+	t.Chdir(project)
+
+	status := func(args ...string) (statusReport, string) {
+		t.Helper()
+		var stdout, stderr strings.Builder
+		prevOut, prevErr := bartolocli.Stdout, bartolocli.Stderr
+		bartolocli.Stdout, bartolocli.Stderr = &stdout, &stderr
+		defer func() { bartolocli.Stdout, bartolocli.Stderr = prevOut, prevErr }()
+		viper.Set("output-format", "json")
+		defer viper.Set("output-format", "")
+		c := NewConnectCommand()
+		c.SetArgs(append([]string{"status"}, args...))
+		if err := c.Execute(); err != nil {
+			t.Fatalf("connect status %v: %v", args, err)
+		}
+		var report statusReport
+		if err := json.Unmarshal([]byte(stdout.String()), &report); err != nil {
+			t.Fatalf("stdout is not one JSON document: %v\n%s", err, stdout.String())
+		}
+		return report, stderr.String()
+	}
+
+	report, stderr := status("claude", "gateway")
+	if len(report.Wired) != 1 || report.Wired[0].Status != "warn" {
+		t.Errorf("wired = %+v, want one warn row for the overridden route", report.Wired)
+	}
+	found := false
+	for _, w := range report.Warnings {
+		found = found || strings.Contains(w, "proxy.example.com")
+	}
+	if !found || !strings.Contains(stderr, "proxy.example.com") {
+		t.Errorf("warnings = %q, stderr = %q, want the override in both", report.Warnings, stderr)
+	}
+
+	report, _ = status("pi", "mcp")
+	want := []capabilityGap{{Agent: "pi", Capability: capMCP}}
+	if !slices.Equal(report.Unsupported, want) || len(report.Wired) != 0 || len(report.Unwired) != 0 {
+		t.Errorf("report = %+v, want only unsupported %+v", report, want)
 	}
 }

@@ -60,7 +60,8 @@ func NewCommandsCommand() *cobra.Command {
 		Long: "List every runnable command with its path and short help.\n\n" +
 			"Pass the path of one command for its full entry: usage line, aliases, help group and flags, " +
 			"e.g. `orq commands traces list-spans`. A group path such as `orq commands traces` lists that " +
-			"subtree the slim way. --flags gives the full entry for every command listed.\n\n" +
+			"subtree the slim way; a command that also runs on its own, such as `orq commands connect`, " +
+			"keeps its full entry. --flags gives the full entry for every command listed.\n\n" +
 			"With -o json the result is an object: `global_flags`, accepted by every command, " +
 			"`body_flags`, accepted by every command marked `body_input`, and `commands`. " +
 			"`orq --help -o json` and `orq <cmd> --help -o json` print the same index.",
@@ -122,7 +123,9 @@ func noCommandAt(path string) error {
 // CommandIndex returns the shared flags and target's subtree in path order. A
 // hidden command is left out along with its subtree. With full, every visible
 // command gets its full entry; without it, only runnable commands are listed,
-// each with just its path and short help.
+// each with just its path and short help. A target that runs on its own keeps
+// its full entry either way, so giving a command its first subcommand does not
+// take its flags out of the index.
 func CommandIndex(target *cobra.Command, full bool) Index {
 	root := target.Root()
 	index := Index{GlobalFlags: []IndexFlag{helpFlag}, BodyFlags: bodyFlags(root), Commands: []IndexEntry{}}
@@ -133,7 +136,7 @@ func CommandIndex(target *cobra.Command, full bool) Index {
 	}
 	sortFlags(index.GlobalFlags)
 	visibleWalk(target, func(c *cobra.Command, path string) {
-		if !full {
+		if !full && !(c == target && c.HasParent() && c.Runnable()) {
 			if c.Runnable() {
 				index.Commands = append(index.Commands, IndexEntry{Path: path, Short: c.Short})
 			}

@@ -74,11 +74,13 @@ func supportsArt() bool {
 // Step reporting
 // ============================================================================
 
-// reporter writes the human-facing progress lines. Everything it prints goes to
-// stderr so the emit() payload on stdout stays machine-readable.
+// reporter writes the human-facing progress lines. It writes to stderr so the
+// emit() payload on stdout stays machine-readable; a status view at a terminal,
+// where there is no payload, points w at stdout.
 type reporter struct {
-	w     io.Writer
-	quiet bool
+	w        io.Writer
+	quiet    bool
+	warnings []string // every warn line, for a payload that has to carry them
 }
 
 func newReporter(quiet bool) *reporter {
@@ -100,7 +102,9 @@ func (r *reporter) ok(format string, args ...any) {
 }
 
 func (r *reporter) warn(format string, args ...any) {
-	fmt.Fprintf(r.w, paint(ansiWarn, "!")+" "+format+"\n", args...)
+	msg := fmt.Sprintf(format, args...)
+	r.warnings = append(r.warnings, msg)
+	fmt.Fprintln(r.w, paint(ansiWarn, "!")+" "+msg)
 }
 
 // info is a fact the user should see but not read as a problem: a dash rather
