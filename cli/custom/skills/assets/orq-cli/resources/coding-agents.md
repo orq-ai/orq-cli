@@ -26,9 +26,10 @@ platform. Treat them as changes to the user's machine, not as reads.
 Agents (12.20.1): `claude`, `codex`, `cursor`, `kilo`, `kimi`, `omp`, `opencode`, `pi`. Capabilities:
 `gateway` (routes model calls, needs a credential), `skills` (installs the orq
 skills, offline, no credential), `mcp` (writes the MCP server URL only — the
-agent does its own OAuth), and `otel`, which captures the agent's coding
-sessions as orq threads (see "Capturing sessions and linking commits" below).
-`--no-otel` leaves it out of a run.
+agent does its own OAuth), and `capture` (formerly `otel`, which still
+works), which captures the agent's coding sessions as orq threads
+(see "Capturing sessions and linking commits" below). `--no-capture` leaves it
+out of a run.
 
 **Always start with `--status` or `--dry-run`.** These commands edit files the
 user's other tools depend on, so confirm before writing.
@@ -55,7 +56,7 @@ non-zero as failure rather than matching specific values.
 > `--help`. On 12.17.3 and earlier, `otel` configures Claude Code's native
 > exporters only, and none of the commands below exist.
 
-`orq connect <agent> otel` (and the `otel` choice in `orq setup`) installs a
+`orq connect <agent> capture` (and the `capture` choice in `orq setup`) installs a
 trace plugin that records each session as an orq thread:
 
 | Agent | Plugin | Where the key goes |
@@ -63,11 +64,13 @@ trace plugin that records each session as an orq thread:
 | `claude` | `orq-trace`, from the orq marketplace, plus Claude Code's native metrics and logs export | passed to `claude plugin configure` on stdin |
 | `codex` | `orq-trace-codex`, from the orq marketplace; trust it once in Codex's `/hooks` | `CODEX_HOME/orq/orq-trace-codex.json`, mode 0600 |
 | `opencode` | `orq-trace-opencode`, copied to `~/.config/opencode/orq` and listed in `opencode.json` | none stored |
+| `pi` | `orq-trace-pi`, installed with `pi install` from the `orq-ai/assistant-plugins` repository; needs Pi 0.80.4 or later and an orq CLI release with Pi capture | `orq/orq-trace-pi.json` under Pi's agent directory (`~/.pi/agent`), mode 0600, with the trace endpoint |
+
 
 `orq disconnect` removes only what `connect` added; a plugin the user installed
 by hand is left alone.
 
-`orq launch claude|codex|opencode` captures the session by default and installs
+`orq launch claude|codex|opencode|pi` captures the session by default and installs
 nothing permanent for it: `--capture workspace` (default) or `--capture off`,
 with `--otel` / `--no-otel` as the same switch.
 
@@ -98,7 +101,7 @@ orq threads git remove            # take the orq blocks out again
   but only when every hook file is missing or already orq's and `core.hooksPath`
   is unset. Otherwise it prints the `orq threads git setup` hint.
   `--no-link-commits` turns this off.
-- `orq connect <agent> otel` and `orq setup` ask "Link commits in <repo> to
+- `orq connect <agent> capture` and `orq setup` ask "Link commits in <repo> to
   coding threads?" when run inside a repository (default yes; `--yes` accepts,
   `--no-input` prints the hint). `orq disconnect` offers to remove the hooks
   again: default yes for a full disconnect, no when agents are named.
@@ -106,7 +109,8 @@ orq threads git remove            # take the orq blocks out again
 ## Credentials these commands mint
 
 `orq setup` and `orq connect` mint an API key and write it into agent config
-files. Two things follow from that:
+files when they wire `gateway` or `capture` (OpenCode's capture stores none); `skills` and `mcp` need no key.
+Two things follow from that:
 
 - **The minted key is gateway-scoped**, not workspace-wide — the gateway domains
   plus read-only model listing. It is stored as `gateway_key` in
