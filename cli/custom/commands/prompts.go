@@ -29,7 +29,9 @@ func promptStdio() survey.AskOpt {
 // visible on the terminal, and `orq setup 2>setup.log` was treated as
 // interactive and drew the prompt into the log file, leaving a terminal that
 // looked hung with no way to see what it was waiting for.
-func hasInteractiveTTY() bool {
+//
+// Variable so tests can reach the prompting paths, which no test TTY provides.
+var hasInteractiveTTY = func() bool {
 	if viper.GetBool("no-input") {
 		return false
 	}

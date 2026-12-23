@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -1218,6 +1219,107 @@ func TestConnectStatusReportsSkillsAlongsideAnUnwirableGateway(t *testing.T) {
 	}
 	if !strings.Contains(got, "skills") {
 		t.Errorf("status did not report the skills capability:\n%s", got)
+	}
+}
+
+// At a terminal the friendly report cannot be filtered, so --jmespath has to
+// reach the formatter; -o table asks for what a plain run already shows.
+func TestConnectStatusAtATerminalHonoursJMESPathAndTable(t *testing.T) {
+	connectStatusHarness(t)
+	t.Setenv(outputFormatEnvVar, "")
+	wire := NewConnectCommand()
+	wire.SetArgs([]string{"claude", "skills"})
+	if err := wire.Execute(); err != nil {
+		t.Fatalf("connect claude skills: %v", err)
+	}
+
+	// The global flags, registered by bartolo's own function so that they
+	// reach viper the way they do in the real CLI.
+	previousRoot := bartolocli.Root
+	newRoot := func() *cobra.Command {
+		bartolocli.Root = &cobra.Command{Use: "orq"}
+		bartolocli.AddGlobalFlag("output-format", "o", "", "")
+		bartolocli.AddGlobalFlag("jmespath", "j", "", "")
+		connect := NewConnectCommand()
+		bartolocli.Root.AddCommand(connect)
+		return bartolocli.Root
+	}
+	t.Cleanup(func() {
+		newRoot() // leaves viper bound to flags nothing has set
+		bartolocli.Root = previousRoot
+	})
+	status := func(flags ...string) string {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		defer atTerminal(t, &stdout, &stderr)()
+		root := newRoot()
+		root.SetArgs(append([]string{"connect", "status", "claude", "skills"}, flags...))
+		if err := root.Execute(); err != nil {
+			t.Fatalf("status %v: %v", flags, err)
+		}
+		return stdout.String()
+	}
+
+	plain := status()
+	if !strings.Contains(plain, "CAPABILITY") {
+		t.Fatalf("plain run is not the friendly report:\n%s", plain)
+	}
+	if table := status("-o", "table"); table != plain {
+		t.Errorf("-o table = %q, want the plain run %q", table, plain)
+	}
+	filtered := status("--jmespath", "wired[].agent")
+	var agents []string
+	if err := json.Unmarshal([]byte(filtered), &agents); err != nil || !slices.Equal(agents, []string{"claude"}) {
+		t.Errorf("--jmespath stdout = %q, want only [\"claude\"] (%v)", filtered, err)
+	}
+}
+
+// --jmespath shapes what is printed; it must not answer the questions that
+// decide what gets written.
+func TestConnectJMESPathStillAsksAtATerminal(t *testing.T) {
+	otelMachine(t)
+	useFakeClaudePlugins(t, &fakeClaudePlugins{})
+	t.Chdir(gitRepo(t))
+	previousTTY := hasInteractiveTTY
+	hasInteractiveTTY = func() bool { return true }
+	t.Cleanup(func() { hasInteractiveTTY = previousTTY })
+	viper.Set("jmespath", "length(@) > `0`")
+	t.Cleanup(func() { viper.Set("jmespath", nil) })
+
+	var asked []string
+	opts := &setupOptions{
+		pickCapsFn: func(q string, _, _ []string) ([]string, error) {
+			asked = append(asked, q)
+			return []string{capabilityLabels()[capCapture]}, nil
+		},
+		confirmFn: func(q string, _ bool) bool {
+			asked = append(asked, q)
+			return true
+		},
+	}
+	var stdout, stderr bytes.Buffer
+	defer atTerminal(t, &stdout, &stderr)()
+
+	if err := runConnect(NewConnectCommand(), opts, []string{"claude"}, false); err != nil {
+		t.Fatalf("connect: %v\n%s", err, stderr.String())
+	}
+	if len(asked) != 2 || !strings.Contains(asked[0], "What should orq connect") || !strings.Contains(asked[1], "Link commits in") {
+		t.Fatalf("connect asked %q, want the capability menu then git linking", asked)
+	}
+	if got := strings.TrimSpace(stdout.String()); got != "true" {
+		t.Errorf("connect stdout = %q, want the filtered result", got)
+	}
+
+	asked = nil
+	stdout.Reset()
+	if err := runDisconnect(NewDisconnectCommand(), opts, []string{"claude", "capture"}, false); err != nil {
+		t.Fatalf("disconnect: %v\n%s", err, stderr.String())
+	}
+	if len(asked) != 1 || !strings.Contains(asked[0], "Remove the orq git hooks") {
+		t.Fatalf("disconnect asked %q, want the git unlinking offer", asked)
+	}
+	if got := strings.TrimSpace(stdout.String()); got != "true" {
+		t.Errorf("disconnect stdout = %q, want the filtered result", got)
 	}
 }
 

@@ -997,8 +997,8 @@ func TestMachineFormatRequestedFollowsTheSourceNotTheFlagDefault(t *testing.T) {
 	}{
 		{name: "nobody named one"},
 		{name: "the flag named a serialization", flag: "json", wantMachine: true},
-		// -o table is a per-invocation ask for the layout bartolo lays out,
-		// which is the structured view, not this CLI's friendly one.
+		// This command refuses -o table, so no readable thread follows and
+		// there is no person's view to keep notices for.
 		{name: "the flag named the table layout", flag: "table", wantMachine: true},
 		// The reading views this command adds are for a person, so naming one
 		// is not a reason to drop the notices written for that person.
@@ -1033,7 +1033,8 @@ func TestMachineFormatRequestedFollowsTheSourceNotTheFlagDefault(t *testing.T) {
 
 // Every other command does read the standing sources, and a user who
 // configured a machine format there wants the structured output rather than
-// the friendly view. Only the annotated command is classified from its flag.
+// the friendly view. Only the annotated command is classified from its flag
+// alone. `table` is not a machine format from any source.
 func TestMachineFormatRequestedStillReadsStandingDefaultsElsewhere(t *testing.T) {
 	previous := viper.Get("output-format")
 	t.Cleanup(func() { viper.Set("output-format", previous) })
@@ -1041,10 +1042,13 @@ func TestMachineFormatRequestedStillReadsStandingDefaultsElsewhere(t *testing.T)
 
 	cases := []struct {
 		name        string
+		flag        string
 		env         string
 		config      string
 		wantMachine bool
 	}{
+		{name: "the flag named a serialization", flag: "json", wantMachine: true},
+		{name: "the flag named the table layout", flag: "table"},
 		{name: "the environment named a serialization", env: "json", wantMachine: true},
 		{name: "the environment named the CLI-wide default", env: "table"},
 		{name: "the config named a serialization", config: "json", wantMachine: true},
@@ -1058,6 +1062,11 @@ func TestMachineFormatRequestedStillReadsStandingDefaultsElsewhere(t *testing.T)
 			}
 			cmd := &cobra.Command{Use: "other"}
 			cmd.Flags().StringP("output-format", "o", "", "")
+			if tc.flag != "" {
+				if err := cmd.Flags().Set("output-format", tc.flag); err != nil {
+					t.Fatal(err)
+				}
+			}
 			if got := machineFormatRequested(cmd); got != tc.wantMachine {
 				t.Fatalf("machineFormatRequested = %v, want %v", got, tc.wantMachine)
 			}
