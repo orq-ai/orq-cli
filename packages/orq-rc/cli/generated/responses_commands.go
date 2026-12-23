@@ -367,7 +367,7 @@ func registerresponsesCommands(root *cobra.Command) {
 							Name:        "speed",
 							FlagName:    "speed",
 							Type:        "enum-string",
-							Description: "Inference speed for direct Anthropic models. Fast mode is available on Claude Opus 4.8, Opus 5, and Opus 5.5 at premium pricing, and cannot be combined with batch or priority processing.",
+							Description: "Inference speed for supported Claude models on Anthropic and Vertex AI. Fast mode costs more and cannot be combined with batch or priority processing.",
 							Enum: []string{
 								"standard",
 								"fast",
@@ -703,7 +703,7 @@ func registerresponsesCommands(root *cobra.Command) {
 					Name:        "speed",
 					FlagName:    "speed",
 					Type:        "enum-string",
-					Description: "Inference speed for direct Anthropic models. Fast mode is available on Claude Opus 4.8, Opus 5, and Opus 5.5 at premium pricing, and cannot be combined with batch or priority processing.",
+					Description: "Inference speed for supported Claude models on Anthropic and Vertex AI. Fast mode costs more and cannot be combined with batch or priority processing.",
 					Enum: []string{
 						"standard",
 						"fast",

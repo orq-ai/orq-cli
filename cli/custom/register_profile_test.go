@@ -2,8 +2,10 @@ package custom
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -217,19 +219,77 @@ func TestAKeylessProfileExportsNothingAndClearsNothing(t *testing.T) {
 }
 
 func TestConnectStatusDoesNotWarnAboutCredentialPrecedence(t *testing.T) {
-	profileHarness(t, `{"profiles":{"acme":{"api_key":"sk-orq-profile","type":"apikey"}}}`)
-	t.Setenv("CODEX_HOME", "")
-	t.Setenv("ORQ_API_KEY", "sk-orq-environment")
-	viper.Set("profile", "acme")
-	root := buildRoot(t)
-	root.SetArgs([]string{"connect", "--status"})
+	for _, argv := range [][]string{{"connect", "status"}, {"connect", "--status"}} {
+		t.Run(argv[1], func(t *testing.T) {
+			profileHarness(t, `{"profiles":{"acme":{"api_key":"sk-orq-profile","type":"apikey"}}}`)
+			t.Setenv("CODEX_HOME", "")
+			t.Setenv("ORQ_API_KEY", "sk-orq-environment")
+			viper.Set("profile", "acme")
+			root := buildRoot(t)
+			root.SetArgs(argv)
 
-	var runErr error
-	_, stderr := captureOutput(t, func() { runErr = root.Execute() })
-	if runErr != nil {
-		t.Fatalf("connect --status: %v", runErr)
+			var runErr error
+			_, stderr := captureOutput(t, func() { runErr = root.Execute() })
+			if runErr != nil {
+				t.Fatalf("%v: %v", argv, runErr)
+			}
+			if strings.Contains(stderr, "ignoring ORQ_API_KEY") {
+				t.Errorf("%v printed a credential warning: %q", argv, stderr)
+			}
+		})
 	}
-	if strings.Contains(stderr, "ignoring ORQ_API_KEY") {
-		t.Errorf("connect --status printed a credential warning: %q", stderr)
+}
+
+// Stdout is not a terminal here, so this is the script's view: both spellings
+// emit the same scoped JSON and no table, and only the old one warns.
+func TestConnectStatusSubcommandMatchesTheDeprecatedFlag(t *testing.T) {
+	profileHarness(t, `{}`)
+	t.Setenv("CODEX_HOME", "")
+	run := func(args ...string) (string, string) {
+		t.Helper()
+		root := buildRoot(t)
+		root.SetArgs(args)
+		var runErr error
+		stdout, stderr := captureOutput(t, func() { runErr = root.Execute() })
+		if runErr != nil {
+			t.Fatalf("%v: %v", args, runErr)
+		}
+		return stdout, stderr
+	}
+	run("connect", "claude", "codex", "mcp")
+
+	// The scope flags parse on the new spelling without being offered by it.
+	status, _, err := buildRoot(t).Find([]string{"connect", "status"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"global", "local"} {
+		if f := status.Flags().Lookup(name); f == nil || !f.Hidden {
+			t.Errorf("--%s on connect status = %+v, want a hidden flag", name, f)
+		}
+	}
+
+	stdout, stderr := run("connect", "status", "claude", "codex", "kimi", "mcp", "--local", "-o", "json")
+	var report struct {
+		Wired   []struct{ Agent, Capability, Scope, Path, Status string }
+		Unwired []string
+	}
+	if err := json.Unmarshal([]byte(stdout), &report); err != nil {
+		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
+	}
+	if len(report.Wired) != 2 || report.Wired[0].Agent != "claude" || report.Wired[0].Capability != "mcp" ||
+		report.Wired[0].Scope != "global" || report.Wired[0].Status != "pass" || report.Wired[0].Path == "" {
+		t.Errorf("wired = %+v, want claude's and codex's global mcp rows", report.Wired)
+	}
+	if !slices.Equal(report.Unwired, []string{"kimi"}) {
+		t.Errorf("unwired = %v, want kimi", report.Unwired)
+	}
+	if stderr != "" {
+		t.Errorf("stderr = %q, want no second copy of the report", stderr)
+	}
+
+	old, oldErr := run("connect", "--status", "claude", "codex", "kimi", "mcp", "--local", "-o", "json")
+	if old != stdout || !strings.Contains(oldErr, "use `orq connect status` instead") {
+		t.Errorf("--status = %q with stderr %q, want the same report and the notice", old, oldErr)
 	}
 }

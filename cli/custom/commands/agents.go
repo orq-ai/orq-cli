@@ -2026,7 +2026,7 @@ func shortSkillsVersion(version string) string {
 // existing is not a path being ours, and doctor calling a user-replaced
 // directory "installed" is exactly the gap that made the difference matter.
 //
-// Collapsed per directory, like connect --status's version: deleting a
+// Collapsed per directory, like connect status's version: deleting a
 // skills directory records a dozen missing links, and a dozen lines pointing
 // at one remedy say nothing a count would not.
 func skillsCheck() (doctorCheck, bool) {
