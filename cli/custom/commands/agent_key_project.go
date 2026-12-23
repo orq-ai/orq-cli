@@ -34,18 +34,15 @@ func followProjectWithAgentKey(ctx context.Context, rep *reporter) []agentResult
 		return nil
 	}
 	active := activeWorkspaceKey(session)
-	unscoped := session.GatewayProject == "" && session.ActiveProjectID != ""
-	if !unscoped && !keyWorkspaceMismatch(session.GatewayWorkspace, active) && !keyProjectMismatch(session.GatewayProject, session.ActiveProjectID) {
+	if !keyWorkspaceMismatch(session.GatewayWorkspace, active) && !agentKeyOutsideProject(session) {
 		return nil
 	}
-	wired := gatewayWiredAgents()
-	envFile := existingShellEnvFile()
-	if len(wired) == 0 && envFile == "" {
+	if len(gatewayWiredAgents()) == 0 && existingShellEnvFile() == "" {
 		// Nothing carries the key, so a new one would be minted for nobody.
 		return nil
 	}
 	if strings.TrimSpace(session.ActiveProjectID) == "" {
-		// The agents' key is always scoped to one project, and there is none to
+		// The key is meant to be scoped to one project, and there is none to
 		// scope it to: `orq workspace use` clears the project when it moves, and
 		// a workspace can have no projects at all. Minting here would hand the
 		// agents a key for the whole workspace. The key moves with the next
@@ -65,18 +62,37 @@ func followProjectWithAgentKey(ctx context.Context, rep *reporter) []agentResult
 		session:   token.Session,
 		bearer:    token.AccessToken,
 		projectID: token.Session.ActiveProjectID,
-
-		replaceUnscopedKey: true,
 	}
-	opts := &setupOptions{noInput: true}
-	key, created, err := ensureDurableKey(rep, client, state, opts)
-	if err != nil || !created {
-		if err != nil {
-			rep.warn("the coding agents still use the previous project's key: %v — run `orq connect` to move them", err)
-		}
+	results, err := moveAgentKey(rep, client, state, nil)
+	if err != nil {
+		rep.warn("the coding agents still use the previous project's key: %v — run `orq connect` to move them", err)
 		return nil
 	}
-	if envFile != "" {
+	return results
+}
+
+// agentKeyOutsideProject reports whether the saved gateway key is not scoped to
+// the project now active. Unlike keyProjectMismatch it counts a key with no
+// project: reusing one is safe, but its calls land in a project the router picks.
+func agentKeyOutsideProject(session *auth.Session) bool {
+	return session.ActiveProjectID != "" && session.GatewayProject != session.ActiveProjectID
+}
+
+// moveAgentKey replaces the saved gateway key with one scoped to
+// state.projectID, makes it state's bearer, and writes it wherever the old one
+// is: the env file if there is one, and every wired agent. The saved key is
+// shared, so an agent left out would keep the old key with nothing to move it
+// later; skip is only for agents the caller is about to write itself.
+//
+// Asks nothing: a key was already agreed to, and this replaces it.
+func moveAgentKey(rep *reporter, client *auth.Client, state *authState, skip func(agentSpec) bool) ([]agentResult, error) {
+	opts := &setupOptions{noInput: true}
+	state.replaceUnscopedKey = true
+	key, _, err := ensureDurableKey(rep, client, state, opts)
+	if err != nil {
+		return nil, err
+	}
+	if envFile := existingShellEnvFile(); envFile != "" {
 		if path, err := writeShellEnvFile(rep, key); err != nil {
 			rep.warn("could not update %s: %v", tilde(envFile), err)
 		} else {
@@ -90,17 +106,21 @@ func followProjectWithAgentKey(ctx context.Context, rep *reporter) []agentResult
 	if _, err := listEnabledModels(client, state); err != nil {
 		rep.warn("could not list gateway models with the new key: %v", err)
 	}
+	wired := gatewayWiredAgents()
 	results := make([]agentResult, 0, len(wired))
 	for _, spec := range wired {
+		if skip != nil && skip(spec) {
+			continue
+		}
 		res := agentResult{Agent: spec.ID}
 		writeAgentProvider(rep, client, state, opts, spec, &res)
 		reportAgent(rep, spec, res, opts)
 		results = append(results, res)
 	}
-	if len(results) > 0 {
+	if len(wired) > 0 {
 		rep.info("running agent sessions keep the previous key until it expires; new sessions use this project")
 	}
-	return results
+	return results, nil
 }
 
 // gatewayWiredAgents is every agent whose provider config currently routes

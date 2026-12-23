@@ -425,3 +425,146 @@ func TestReloginMovesAKeyLeftInAnotherProject(t *testing.T) {
 		t.Errorf("returned session is on project %q with a key for %q, want id-2 for both", got.ActiveProjectID, got.GatewayProject)
 	}
 }
+
+func runConnectForKey(t *testing.T, args ...string) (string, error) {
+	t.Helper()
+	resetSetupMemos(t)
+	cmd := NewConnectCommand()
+	cmd.SetArgs(args)
+	var err error
+	out := captureOutput(t, func() { err = cmd.Execute() })
+	return out, err
+}
+
+// A refused mint during a switch points at `orq connect`, so connect has to
+// finish the move rather than wire the previous project's key again.
+func TestConnectFinishesAMoveTheSwitchCouldNot(t *testing.T) {
+	srv := newAgentKeyServer(t, agentKeyProjects)
+	srv.mintStatus = http.StatusForbidden
+	home := agentKeyHarness(t, srv, true)
+	runSwitch(t, "acme", "other")
+	srv.mintStatus = http.StatusOK
+
+	out, err := runConnectForKey(t, "kimi")
+	if err != nil {
+		t.Fatalf("connect: %v\n%s", err, out)
+	}
+
+	mints := srv.mints()
+	if last := mints[len(mints)-1]; len(mints) != 2 || len(last) != 1 || last[0] != "id-2" {
+		t.Fatalf("mints = %v, want the refused one and one scoped to id-2\n%s", mints, out)
+	}
+	if cfg := kimiConfig(t, home); !strings.Contains(cfg, newAgentKey) || strings.Contains(cfg, oldAgentKey) {
+		t.Errorf("kimi config was not moved to the new key:\n%s", cfg)
+	}
+	if env, err := os.ReadFile(envFilePath(t)); err != nil || !strings.Contains(string(env), newAgentKey) {
+		t.Errorf("env file still exports the old key (%v):\n%s", err, env)
+	}
+}
+
+// The saved key is shared by every wired agent. Connecting one of them must not
+// leave the others behind: once the saved key matches the project, no later
+// switch or login would move them.
+func TestConnectMovesTheOtherWiredAgentsToo(t *testing.T) {
+	srv := newAgentKeyServer(t, agentKeyProjects)
+	home := agentKeyHarness(t, srv, false)
+	setKeyAndProject(t, "id-2", "id-1", "Banking")
+
+	if out, err := runConnectForKey(t, "codex", "gateway"); err != nil {
+		t.Fatalf("connect: %v\n%s", err, out)
+	}
+
+	if mints := srv.mints(); len(mints) != 1 || len(mints[0]) != 1 || mints[0][0] != "id-1" {
+		t.Fatalf("mints = %v, want one key scoped to the active project id-1", mints)
+	}
+	if cfg := kimiConfig(t, home); !strings.Contains(cfg, newAgentKey) || strings.Contains(cfg, oldAgentKey) {
+		t.Errorf("kimi was left on the old key when codex was connected:\n%s", cfg)
+	}
+}
+
+// Wiring the old key after a refused mint would report success for agents that
+// run in the wrong project.
+func TestConnectFailsWhenTheKeyCannotMove(t *testing.T) {
+	srv := newAgentKeyServer(t, agentKeyProjects)
+	home := agentKeyHarness(t, srv, false)
+	setKeyAndProject(t, "id-2", "id-1", "Banking")
+	srv.mintStatus = http.StatusForbidden
+
+	if out, err := runConnectForKey(t, "kimi", "gateway"); err == nil {
+		t.Errorf("connect reported success on another project's key:\n%s", out)
+	}
+	if cfg := kimiConfig(t, home); !strings.Contains(cfg, oldAgentKey) {
+		t.Errorf("kimi config lost its working key after a failed mint:\n%s", cfg)
+	}
+}
+
+// Reconnecting in the key's own project reuses it, as does a login with no
+// project: there is nothing to move the key to.
+func TestConnectReusesTheKeyWhenItNeedNotMove(t *testing.T) {
+	for name, active := range map[string]string{"same project": "id-1", "no active project": ""} {
+		t.Run(name, func(t *testing.T) {
+			srv := newAgentKeyServer(t, agentKeyProjects)
+			home := agentKeyHarness(t, srv, false)
+			setKeyAndProject(t, "id-1", active, "")
+
+			if out, err := runConnectForKey(t, "kimi"); err != nil {
+				t.Fatalf("connect: %v\n%s", err, out)
+			}
+			if mints := srv.mints(); len(mints) != 0 {
+				t.Errorf("minted %v with nothing to move", mints)
+			}
+			if cfg := kimiConfig(t, home); !strings.Contains(cfg, oldAgentKey) {
+				t.Errorf("kimi config changed:\n%s", cfg)
+			}
+		})
+	}
+}
+
+// connect and launch mint a first key through the same helper, and it belongs
+// to the active project like the one setup mints.
+func TestFirstKeyFromConnectAndLaunchIsScopedToTheActiveProject(t *testing.T) {
+	create := func() *setupOptions {
+		return &setupOptions{
+			chooseFn:  func(string, []string) int { return int(keyCreate) },
+			confirmFn: func(string, bool) bool { return true },
+		}
+	}
+	for name, mint := range map[string]func() error{
+		"connect": func() error {
+			_, _, err := resolveConnectAuth(NewConnectCommand(), newReporter(true), create())
+			return err
+		},
+		"launch": func() error {
+			cmd := NewLaunchCommand()
+			cmd.SetContext(context.Background())
+			_, err := offerLaunchKey(cmd, create())
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv := newAgentKeyServer(t, agentKeyProjects)
+			connectHarness(t, srv.Server)
+			resetSetupMemos(t)
+			t.Setenv("ORQ_API_KEY", "")
+			ResetUserEnvAPIKey()
+			t.Cleanup(ResetUserEnvAPIKey)
+			saveConnectSession(t, srv.URL, "acme", "", "")
+			setKeyAndProject(t, "", "id-1", "Banking")
+
+			if err := mint(); err != nil {
+				t.Fatal(err)
+			}
+
+			if mints := srv.mints(); len(mints) != 1 || len(mints[0]) != 1 || mints[0][0] != "id-1" {
+				t.Errorf("mints = %v, want one key scoped to id-1", mints)
+			}
+			session, err := auth.ReadSession()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if session.GatewayProject != "id-1" {
+				t.Errorf("recorded gateway project = %q, want id-1", session.GatewayProject)
+			}
+		})
+	}
+}

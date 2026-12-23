@@ -175,7 +175,7 @@ Connect and disconnect take agents and capabilities as arguments, plus:
 | `--yes` | Act on every detected agent without asking |
 | `--status` | Print what is wired on this machine and exit (connect only) |
 
-Re-running the wiring after installing a new agent is just `orq connect <agent>`; it reuses the key setup saved rather than creating another. Not to be confused with `orq agents`, which manages Orq Agents in your workspace; connect wires the coding-agent CLIs on this machine.
+Re-running the wiring after installing a new agent is just `orq connect <agent>`; it reuses the key setup saved rather than creating another, unless that key is not for your active project: then it creates one that is and moves every agent already wired to it. Not to be confused with `orq agents`, which manages Orq Agents in your workspace; connect wires the coding-agent CLIs on this machine.
 
 Every provider config resolves to one absolute path, so the gateway has no project-versus-home scope to choose; `--global` and `--local` act on `mcp` and `skills` only.
 
@@ -501,9 +501,9 @@ orq launch gemini                 # Gemini CLI
 
 The agent CLI itself must be installed — each subcommand prints an install hint when it is missing. All requests appear in your orq.ai traces and logs like any other gateway traffic.
 
-**Launch follows the workspace you are in now.** If `ORQ_API_KEY` holds the key `orq setup` minted and you have since run `orq workspace use <other>`, launch uses the workspace you switched to for that run and says so, rather than silently running against the one the key was minted for. Nothing on disk changes: the agent's own config, `~/.orq/env` and `credentials.json` are untouched, and `orq connect` stays the only thing that repoints an agent. A key you exported yourself still wins outright — its workspace is unknowable, so CI and bring-your-own-key setups are unaffected.
+**Launch follows the workspace you are in now.** If `ORQ_API_KEY` holds the key `orq setup` minted and you have since run `orq workspace use <other>`, launch uses the workspace you switched to for that run and says so, rather than silently running against the one the key was minted for. Nothing on disk changes: the agent's own config, `~/.orq/env` and `credentials.json` are untouched. A key you exported yourself still wins outright — its workspace is unknowable, so CI and bring-your-own-key setups are unaffected.
 
-Agents stay pinned to whatever `orq connect` wired them against. `orq connect --status` names that workspace per agent, and `orq doctor` says so too when it differs from your active one, with the commands to move it.
+Agents use the key they were wired with, which belongs to one project. `orq switch`, `orq projects use` and `orq auth login` move already wired agents to the active project with a new key, and `orq connect` does the same if that failed; `orq workspace use` moves them at the next project choice. Sessions already running keep the old key. `orq connect --status` names the workspace each agent was wired for, and `orq doctor` says so too when it differs from your active one, with the commands to move it.
 
 The [orq MCP server](https://my.orq.ai/v2/mcp) is wired by default, per session, using the agent's native mechanism; `--no-mcp` declines. No credential is written: the agent authenticates to that server itself, through its own browser login. A persistent entry from `orq connect` suppresses the session wire for agents that support that check; kimi and omp still get session entries. omp preserves a same-named user entry, and its linked `mcp.json` takes precedence over the session `.mcp.json`. Point elsewhere with `ORQ_MCP_URL` (under `--mcp-auth env`, it must match the API base scheme, host and port). pi has no built-in MCP support (extensions only), so nothing is wired there. MCP tool calls share the free plan's daily request quota with model calls; `--no-mcp` keeps the quota for model calls.
 

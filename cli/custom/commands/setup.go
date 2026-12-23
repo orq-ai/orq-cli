@@ -495,8 +495,8 @@ type authState struct {
 	// from silently creating the key anyway.
 	skipDurableKey bool
 	// replaceUnscopedKey has a saved key that belongs to no project replaced by
-	// one for projectID. Set when a project change moves the agents' key; setup
-	// and connect leave it unset and keep such a key until it expires.
+	// one for projectID. moveAgentKey sets it; setup leaves it unset and keeps
+	// such a key until it expires.
 	replaceUnscopedKey bool
 	// projectID is the project chosen in step 2. It scopes the key minted for
 	// the coding agents, so a config file another program reads cannot reach
