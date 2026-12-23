@@ -419,6 +419,10 @@ func newConnectStatusCommand() *cobra.Command {
 		Long: bartolocli.Markdown(`Shows which coding agents orq is wired into, from both scopes. Name agents or ` +
 			`capabilities to narrow it: ` + "`orq connect status claude mcp`" + `.
 
+Agents: ` + strings.Join(agentIDs(), ", ") + `.
+
+Capabilities: ` + strings.Join(availableCapabilities(), ", ") + `.
+
 With ` + "`-o json`" + `, or off a terminal, the result is ` +
 			"`{\"wired\": [{agent, capability, scope, workspace, path, status, warning}], \"unwired\": [agent]}`" + `. ` +
 			`status is pass or warn, and empty fields are left out. Warnings go to stderr.`),

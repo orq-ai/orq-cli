@@ -219,20 +219,24 @@ func TestAKeylessProfileExportsNothingAndClearsNothing(t *testing.T) {
 }
 
 func TestConnectStatusDoesNotWarnAboutCredentialPrecedence(t *testing.T) {
-	profileHarness(t, `{"profiles":{"acme":{"api_key":"sk-orq-profile","type":"apikey"}}}`)
-	t.Setenv("CODEX_HOME", "")
-	t.Setenv("ORQ_API_KEY", "sk-orq-environment")
-	viper.Set("profile", "acme")
-	root := buildRoot(t)
-	root.SetArgs([]string{"connect", "--status"})
+	for _, argv := range [][]string{{"connect", "status"}, {"connect", "--status"}} {
+		t.Run(argv[1], func(t *testing.T) {
+			profileHarness(t, `{"profiles":{"acme":{"api_key":"sk-orq-profile","type":"apikey"}}}`)
+			t.Setenv("CODEX_HOME", "")
+			t.Setenv("ORQ_API_KEY", "sk-orq-environment")
+			viper.Set("profile", "acme")
+			root := buildRoot(t)
+			root.SetArgs(argv)
 
-	var runErr error
-	_, stderr := captureOutput(t, func() { runErr = root.Execute() })
-	if runErr != nil {
-		t.Fatalf("connect --status: %v", runErr)
-	}
-	if strings.Contains(stderr, "ignoring ORQ_API_KEY") {
-		t.Errorf("connect --status printed a credential warning: %q", stderr)
+			var runErr error
+			_, stderr := captureOutput(t, func() { runErr = root.Execute() })
+			if runErr != nil {
+				t.Fatalf("%v: %v", argv, runErr)
+			}
+			if strings.Contains(stderr, "ignoring ORQ_API_KEY") {
+				t.Errorf("%v printed a credential warning: %q", argv, stderr)
+			}
+		})
 	}
 }
 
@@ -254,7 +258,18 @@ func TestConnectStatusSubcommandMatchesTheDeprecatedFlag(t *testing.T) {
 	}
 	run("connect", "claude", "codex", "mcp")
 
-	stdout, stderr := run("connect", "status", "claude", "codex", "kimi", "mcp", "--global", "-o", "json")
+	// The scope flags parse on the new spelling without being offered by it.
+	status, _, err := buildRoot(t).Find([]string{"connect", "status"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"global", "local"} {
+		if f := status.Flags().Lookup(name); f == nil || !f.Hidden {
+			t.Errorf("--%s on connect status = %+v, want a hidden flag", name, f)
+		}
+	}
+
+	stdout, stderr := run("connect", "status", "claude", "codex", "kimi", "mcp", "--local", "-o", "json")
 	var report struct {
 		Wired   []struct{ Agent, Capability, Scope, Path, Status string }
 		Unwired []string
@@ -273,7 +288,7 @@ func TestConnectStatusSubcommandMatchesTheDeprecatedFlag(t *testing.T) {
 		t.Errorf("stderr = %q, want no second copy of the report", stderr)
 	}
 
-	old, oldErr := run("connect", "--status", "claude", "codex", "kimi", "mcp", "--global", "-o", "json")
+	old, oldErr := run("connect", "--status", "claude", "codex", "kimi", "mcp", "--local", "-o", "json")
 	if old != stdout || !strings.Contains(oldErr, "use `orq connect status` instead") {
 		t.Errorf("--status = %q with stderr %q, want the same report and the notice", old, oldErr)
 	}
