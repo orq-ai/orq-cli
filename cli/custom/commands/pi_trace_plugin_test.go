@@ -365,7 +365,13 @@ func TestPiCaptureConnectStatusAndDisconnectThroughTheCommand(t *testing.T) {
 		t.Fatalf("key file holds %d fields, endpoint %q", len(stored), stored["endpoint"])
 	}
 
-	out, err = piCaptureCommand(t, false, "--status")
+	// connect status prints its report on stdout, so it is read the way a
+	// person at a terminal reads it.
+	out = captureStatus(t, func() {
+		command := NewConnectCommand()
+		command.SetArgs([]string{"status", "pi", capCapture})
+		err = command.Execute()
+	})
 	if err != nil {
 		t.Fatalf("status: %v\n%s", err, out)
 	}
