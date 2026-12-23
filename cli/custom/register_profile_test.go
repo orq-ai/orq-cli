@@ -2,8 +2,10 @@ package custom
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -238,8 +240,8 @@ func TestConnectStatusDoesNotWarnAboutCredentialPrecedence(t *testing.T) {
 	}
 }
 
-// Both spellings print the same scoped report; only the old one warns. The
-// report is a reporter's, so it is on stderr with the warning.
+// Stdout is not a terminal here, so this is the script's view: both spellings
+// emit the same scoped JSON and no table, and only the old one warns.
 func TestConnectStatusSubcommandMatchesTheDeprecatedFlag(t *testing.T) {
 	profileHarness(t, `{}`)
 	t.Setenv("CODEX_HOME", "")
@@ -267,20 +269,27 @@ func TestConnectStatusSubcommandMatchesTheDeprecatedFlag(t *testing.T) {
 		}
 	}
 
-	_, report := run("connect", "status", "claude", "mcp", "--local")
-	stdout, old := run("connect", "--status", "claude", "mcp", "--local")
+	stdout, stderr := run("connect", "status", "claude", "codex", "kimi", "mcp", "--local", "-o", "json")
+	var report struct {
+		Wired   []struct{ Agent, Capability, Scope, Path, Status string }
+		Unwired []string
+	}
+	if err := json.Unmarshal([]byte(stdout), &report); err != nil {
+		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
+	}
+	if len(report.Wired) != 2 || report.Wired[0].Agent != "claude" || report.Wired[0].Capability != "mcp" ||
+		report.Wired[0].Scope != "global" || report.Wired[0].Status != "pass" || report.Wired[0].Path == "" {
+		t.Errorf("wired = %+v, want claude's and codex's global mcp rows", report.Wired)
+	}
+	if !slices.Equal(report.Unwired, []string{"kimi"}) {
+		t.Errorf("unwired = %v, want kimi", report.Unwired)
+	}
+	if stderr != "" {
+		t.Errorf("stderr = %q, want no second copy of the report", stderr)
+	}
 
-	if !strings.Contains(report, "claude") || strings.Contains(report, "codex") {
-		t.Errorf("connect status claude mcp = %q, want claude's row only", report)
-	}
-	if strings.Contains(report, "deprecated") {
-		t.Errorf("connect status warned: %q", report)
-	}
-	notice, rest, _ := strings.Cut(old, "\n")
-	if !strings.Contains(notice, "use `orq connect status` instead") || rest != report {
-		t.Errorf("--status stderr = %q, want the notice then the report %q", old, report)
-	}
-	if stdout != "" {
-		t.Errorf("--status stdout = %q, want nothing", stdout)
+	old, oldErr := run("connect", "--status", "claude", "codex", "kimi", "mcp", "--local", "-o", "json")
+	if old != stdout || !strings.Contains(oldErr, "use `orq connect status` instead") {
+		t.Errorf("--status = %q with stderr %q, want the same report and the notice", old, oldErr)
 	}
 }

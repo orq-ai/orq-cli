@@ -132,7 +132,9 @@ This capability disables native trace export and installs the `orq-trace` plugin
 
 `--global` (the default) writes machine-wide, `--local` writes to this project: `mcp` goes into the agent's project config file (`.mcp.json`, `.codex/config.toml`, `opencode.json`, `kilo.json`, `.kimi-code/mcp.json`, `.cursor/mcp.json`), and `skills` into `./.claude/skills` for Claude Code and `./.agents/skills` for every other agent — the two directories `npx skills` uses, anchored at the directory you run from. Add the directories it writes to `.gitignore`; connect names them, and the links point into `~/.orq`. `gateway` and `otel` are machine-wide whatever the flag says. `--local` is refused from your home directory, where the config it would produce would follow you into every session started from home. A bare `orq disconnect` removes both scopes; a local install made from another directory is counted and left for a `--local` run from there. Codex loads its project config only for a repository marked trusted in `~/.codex/config.toml`; connect prints the line to add.
 
-`orq connect status` emits the abbreviated installed bundle version only when
+`orq connect status` prints what is wired, from both scopes: a table at a
+terminal, JSON otherwise (the shape is in `orq connect status --help`). Its table
+shows the abbreviated installed bundle version only when
 `skills` is requested and a selected agent has a recorded permanent link visible
 in the current global or local view. `orq doctor` shows the same version in its
 skills check, and `orq doctor -o json` returns the full value at

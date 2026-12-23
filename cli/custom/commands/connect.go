@@ -287,40 +287,44 @@ func nothingWired(named bool, agents []string) string {
 // cleanly on a nil writer (see wiredPath). Dropping the agent there would
 // silently discard the capabilities it can receive along with the one it cannot.
 func reportUnwirableAgents(rep *reporter, agents, caps []string) []string {
-	wantGateway := hasCap(caps, capGateway)
-	wantMCP := hasCap(caps, capMCP)
-	wantOtel := hasCap(caps, capCapture)
-	if !wantGateway && !wantMCP && !wantOtel {
-		return agents
-	}
 	var out []string
 	for _, id := range agents {
-		spec, ok := lookupAgent(id)
-		if !ok {
-			out = append(out, id)
-			continue
+		gaps := capabilityGaps(id, caps)
+		for _, gap := range gaps {
+			rep.info("%-8s %s — nothing to configure", id, gap.reason)
 		}
-		unreachable := 0
-		if wantGateway && spec.writeProvider == nil {
-			rep.info("%-8s no gateway provider config for this agent — nothing to configure", id)
-			unreachable++
-		}
-		if wantMCP && spec.writeMCP == nil {
-			rep.info("%-8s no MCP support in this agent — nothing to configure", id)
-			unreachable++
-		}
-		if wantOtel && !spec.receivesOtel() {
-			rep.info("%-8s no native OTel settings for this agent — nothing to configure", id)
-			unreachable++
-		}
-		// Each count above implies its capability was requested, so an
-		// unreachable count equal to the whole request means nothing is left.
-		if unreachable == len(caps) {
+		// Each gap is a requested capability, so as many gaps as capabilities
+		// means nothing is left for this agent.
+		if len(gaps) > 0 && len(gaps) == len(caps) {
 			continue
 		}
 		out = append(out, id)
 	}
 	return out
+}
+
+// capabilityGap is a requested capability an agent has nothing to configure for.
+type capabilityGap struct {
+	Agent      string `json:"agent"`
+	Capability string `json:"capability"`
+	reason     string
+}
+
+func capabilityGaps(id string, caps []string) []capabilityGap {
+	spec, ok := lookupAgent(id)
+	if !ok {
+		return nil
+	}
+	var gaps []capabilityGap
+	add := func(capability string, lacking bool, reason string) {
+		if lacking && hasCap(caps, capability) {
+			gaps = append(gaps, capabilityGap{Agent: id, Capability: capability, reason: reason})
+		}
+	}
+	add(capGateway, spec.writeProvider == nil, "no gateway provider config for this agent")
+	add(capMCP, spec.writeMCP == nil, "no MCP support in this agent")
+	add(capCapture, !spec.receivesOtel(), "no native OTel settings for this agent")
+	return gaps
 }
 
 func NewConnectCommand() *cobra.Command {
@@ -390,7 +394,7 @@ Agents: ` + strings.Join(agentIDs(), ", ") + `.`),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if status {
 				Warn("`orq connect --status` is deprecated and will be removed in a future release; use `orq connect status` instead")
-				return runConnectStatus(&opts, args)
+				return runConnectStatus(cmd, &opts, args)
 			}
 			opts.capSel = capSel
 			return runConnect(cmd, &opts, args, dryRun)
@@ -421,11 +425,17 @@ func newConnectStatusCommand() *cobra.Command {
 
 Agents: ` + strings.Join(agentIDs(), ", ") + `.
 
-Capabilities: ` + strings.Join(availableCapabilities(), ", ") + `.`),
+Capabilities: ` + strings.Join(availableCapabilities(), ", ") + `.
+
+With ` + "`-o json`" + `, or off a terminal, the result is ` +
+			"`{\"wired\": [{agent, capability, scope, workspace, path, status, warning}], \"unwired\": [agent], " +
+			"\"unsupported\": [{agent, capability}], \"warnings\": [message]}`" + `. ` +
+			`A wired agent is "shared" for the skills directory no single agent owns. status is pass or warn, ` +
+			`and empty row fields are left out. warnings says why a row is warn; they are also written to stderr.`),
 		Args:         cobra.ArbitraryArgs,
 		SilenceUsage: true,
-		RunE: func(_ *cobra.Command, args []string) error {
-			return runConnectStatus(&opts, args)
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return runConnectStatus(cmd, &opts, args)
 		},
 	}
 	// Accepted so that `connect --status --local` still parses in its new
@@ -450,9 +460,32 @@ func addScopeFlags(f *pflag.FlagSet, opts *setupOptions) {
 	f.Lookup("local").NoOptDefVal = "true"
 }
 
+// statusEntry is one row of `connect status -o json`. Agent is "shared" for the
+// agents-spec skills directory, which no single agent owns.
+type statusEntry struct {
+	Agent      string `json:"agent"`
+	Capability string `json:"capability"`
+	Scope      string `json:"scope,omitempty"`
+	Workspace  string `json:"workspace,omitempty"`
+	Path       string `json:"path"`
+	Status     string `json:"status"`
+	Warning    string `json:"warning,omitempty"`
+}
+
+type statusReport struct {
+	Wired       []statusEntry   `json:"wired"`
+	Unwired     []string        `json:"unwired"`
+	Unsupported []capabilityGap `json:"unsupported"`
+	// Warnings is every warning the run printed, so a warn row has its reason.
+	Warnings []string `json:"warnings"`
+}
+
 // runConnectStatus is the read-only view of on-disk wiring. It never prompts and
 // never authenticates; it exits non-zero only on an argument it cannot parse.
-func runConnectStatus(opts *setupOptions, args []string) error {
+//
+// A person gets the report on stdout. A script gets statusReport there instead,
+// with the warnings repeated on stderr.
+func runConnectStatus(cmd *cobra.Command, opts *setupOptions, args []string) error {
 	if err := applyGlobalFlags(opts); err != nil {
 		return err
 	}
@@ -465,14 +498,29 @@ func runConnectStatus(opts *setupOptions, args []string) error {
 	if len(caps) == 0 {
 		caps = availableCapabilities()
 	}
+	// Before the report moves to stdout: a complaint about a flag is not part of it.
 	if err := checkScopeFlags(rep, opts, caps); err != nil {
 		return err
 	}
+	flagWarnings := len(rep.warnings)
+	human := wantsHumanView(cmd)
+	if human {
+		rep.w = bartolocli.Stdout
+	}
+	report := statusReport{Wired: []statusEntry{}, Unwired: []string{}, Unsupported: []capabilityGap{}, Warnings: []string{}}
 	named := len(agents) > 0
 	if !named {
 		agents = agentsToInspect(caps)
-	} else if agents = reportUnwirableAgents(rep, agents, caps); len(agents) == 0 {
-		return nil
+	} else {
+		for _, id := range agents {
+			report.Unsupported = append(report.Unsupported, capabilityGaps(id, caps)...)
+		}
+		if agents = reportUnwirableAgents(rep, agents, caps); len(agents) == 0 {
+			if !human {
+				return emit(report)
+			}
+			return nil
+		}
 	}
 	// Status is a read operation: report entries from both scopes regardless of
 	// which write scope flags the caller supplied. The flags are still validated
@@ -480,7 +528,13 @@ func runConnectStatus(opts *setupOptions, args []string) error {
 	statusOpts := *opts
 	statusOpts.scope = scopeUnset
 	wired := wiredTargets(agents, caps, &statusOpts)
-	if len(wired) == 0 {
+	override := claudeRouteOverride(agents, caps)
+	for i := range wired {
+		if override != "" && wired[i].agent == "claude" && wired[i].capability == capGateway {
+			wired[i].status = "warn"
+		}
+	}
+	if len(wired) == 0 && human {
 		rep.info(nothingWired(named, agents))
 	}
 	byAgent := map[string][]wiredTarget{}
@@ -496,17 +550,23 @@ func runConnectStatus(opts *setupOptions, args []string) error {
 			order = append(order, key)
 		}
 		byAgent[key] = append(byAgent[key], w)
+		report.Wired = append(report.Wired, statusEntry{Agent: key, Capability: w.capability, Scope: w.scope,
+			Workspace: w.workspace, Path: w.path, Status: w.status, Warning: w.warning})
 	}
-	printWiredTable(rep, order, byAgent)
+	if human {
+		printWiredTable(rep, order, byAgent)
+	}
 	// Scoped like the rest of this function: `connect status kimi` naming only
 	// kimi, or a run that never asked about skills at all, must not surface
 	// another agent's or another capability's broken links.
 	if hasCap(caps, capSkills) {
-		reportSkillsVersion(rep, agents)
+		if human {
+			reportSkillsVersion(rep, agents)
+		}
 		reportBrokenSkillLinks(rep, agents)
 	}
 	if hasCap(caps, capGateway) {
-		reportGatewayWarnings(rep, wired, agents)
+		reportGatewayWarnings(rep, wired, override)
 	}
 	if hasCap(caps, capCapture) {
 		reportOtelWarnings(rep, agents)
@@ -531,6 +591,11 @@ func runConnectStatus(opts *setupOptions, args []string) error {
 		if !isWired[id] {
 			unwired = append(unwired, id)
 		}
+	}
+	if !human {
+		report.Unwired = append(report.Unwired, unwired...)
+		report.Warnings = append(report.Warnings, rep.warnings[flagWarnings:]...)
+		return emit(report)
 	}
 	if len(unwired) > 0 {
 		if len(wired) > 0 {
@@ -561,39 +626,52 @@ const loginTokenConfigured = "configured with a login token, which stops working
 func reportOtelWarnings(rep *reporter, agents []string) {
 	for _, id := range agents {
 		spec, ok := lookupAgent(id)
-		if !ok || spec.otelConfig == nil || spec.otelPresent == nil {
+		if !ok || spec.otelConfig == nil {
 			continue
 		}
 		path, err := spec.otelConfig(true)
 		if err != nil || path == "" {
 			continue
 		}
-		on, err := spec.otelPresent(path)
-		switch {
-		case err != nil:
-			rep.warn("%-8s %-9s %v", id, capCapture, err)
-		case on && otelLoginToken(path):
-			rep.warn("%-8s %-9s %s", id, capCapture, loginTokenConfigured)
+		if spec.otelPresent != nil {
+			on, err := spec.otelPresent(path)
+			switch {
+			case err != nil:
+				rep.warn("%-8s %-9s %v", id, capCapture, err)
+			case on && otelLoginToken(path):
+				rep.warn("%-8s %-9s %s", id, capCapture, loginTokenConfigured)
+			}
+		}
+		if spec.tracePluginWired != nil {
+			if _, err := spec.tracePluginWired(path); err != nil {
+				rep.warn("%-8s %-9s %v", id, capCapture, err)
+			}
 		}
 	}
 }
 
+// claudeRouteOverride is the warning for a settings source that overrides
+// Claude's route, wired or not. "" when there is none or it was not asked about.
+func claudeRouteOverride(agents, caps []string) string {
+	if !hasCap(caps, capGateway) || !slices.Contains(agents, "claude") {
+		return ""
+	}
+	path, err := launch.ClaudeSettingsPath(os.Getenv)
+	if err != nil {
+		return ""
+	}
+	return claudeBaseURLOverrideWarning(path)
+}
+
 // reportGatewayWarnings says why a gateway row carries a warning.
-// It also names a settings source above Claude's user settings.json that
-// overrides the route, wired or not.
-func reportGatewayWarnings(rep *reporter, wired []wiredTarget, agents []string) {
+func reportGatewayWarnings(rep *reporter, wired []wiredTarget, override string) {
 	for _, w := range wired {
 		if w.capability == capGateway && w.warning != "" {
 			rep.warn("%-8s %-9s %s", w.agent, capGateway, w.warning)
 		}
 	}
-	if !slices.Contains(agents, "claude") {
-		return
-	}
-	if path, err := launch.ClaudeSettingsPath(os.Getenv); err == nil {
-		if w := claudeBaseURLOverrideWarning(path); w != "" {
-			rep.warn("%-8s %-9s %s", "claude", capGateway, w)
-		}
+	if override != "" {
+		rep.warn("%-8s %-9s %s", "claude", capGateway, override)
 	}
 }
 
@@ -1760,7 +1838,12 @@ func reportSkillsVersion(rep *reporter, agents []string) {
 // live `orq launch` and their absence between sessions is not breakage.
 func reportBrokenSkillLinks(rep *reporter, agents []string) {
 	status, err := skills.ReadStatus()
-	if err != nil || status == nil {
+	if err != nil {
+		// Without the manifest no skills row is listed, which reads as not wired.
+		rep.warn("skills   %v", err)
+		return
+	}
+	if status == nil {
 		return
 	}
 	inScope := func(l skills.LinkStatus) bool {

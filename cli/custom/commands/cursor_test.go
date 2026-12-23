@@ -107,7 +107,7 @@ func TestConnectStatusListsCursor(t *testing.T) {
 		t.Fatalf("connect: %v", err)
 	}
 
-	out := captureOutput(t, func() {
+	out := captureStatus(t, func() {
 		s := NewConnectCommand()
 		s.SetArgs([]string{"--status"})
 		if err := s.Execute(); err != nil {
