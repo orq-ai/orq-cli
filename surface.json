@@ -1555,6 +1555,10 @@
           "type": "bool"
         },
         {
+          "name": "no-project",
+          "type": "bool"
+        },
+        {
           "name": "workspace",
           "type": "string"
         }
@@ -5995,6 +5999,10 @@
         },
         {
           "name": "no-open",
+          "type": "bool"
+        },
+        {
+          "name": "no-project",
           "type": "bool"
         },
         {

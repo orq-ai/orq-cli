@@ -731,6 +731,17 @@ func activeWorkspaceToken(ctx context.Context, projectID string) string {
 	return active.AccessToken
 }
 
+// projectStepCommands take --project / ORQ_PROJECT as the answer to their own
+// project step, which runs after they sign in. Resolving it here as well looks
+// the name up with the stored login before the command starts — and the stored
+// login is often the expired one the command exists to replace, so the lookup
+// failed the command before it could sign in.
+var projectStepCommands = map[string]bool{
+	"auth login": true,
+	"setup":      true,
+	"auth setup": true,
+}
+
 // projectRef is the --project / ORQ_PROJECT value: a project id, key or name.
 func projectRef() string {
 	return strings.TrimSpace(viper.GetString("project"))
@@ -753,6 +764,9 @@ func explicitProjectIDFlag(cmd *cobra.Command) (string, bool) {
 // or a name costs one /v2/projects call.
 func resolveProjectID(cmd *cobra.Command, session *auth.Session, workspaceOverride string) (string, error) {
 	ref := projectRef()
+	if projectStepCommands[commandPath(cmd)] {
+		ref = ""
+	}
 	// Narrow the token to an explicit --project-id rather than leaving it on
 	// the session's active project: the projects claim is what the server
 	// enforces on reads AND creates, so a token scoped to `banking` answers

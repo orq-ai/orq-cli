@@ -12,6 +12,7 @@ import (
 	survey "github.com/AlecAivazis/survey/v2"
 	bartolocli "github.com/orq-ai/bartolo/cli"
 	"github.com/spf13/cobra"
+	"github.com/spf13/viper"
 )
 
 // profileInForceError is what login and logout say when a profile is selected:
@@ -30,10 +31,16 @@ func NewLoginCommand() *cobra.Command {
 	var workspace string
 	var noOpen bool
 	var apiKey string
+	var noProject bool
 
 	cmd := &cobra.Command{
 		Use:   "login",
 		Short: "Authenticate with orq via OAuth device login or an API key",
+		Long: `Authenticate with orq via OAuth device login or an API key.
+
+A browser login also chooses the project to work in. --project answers that
+question and --no-project skips it. Neither affects an API key login, where the
+key itself decides which project calls run in.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// Choose the method: an explicit --api-key skips the question, and
 			// without a TTY there is nobody to ask, so browser login proceeds
@@ -68,7 +75,12 @@ func NewLoginCommand() *cobra.Command {
 				return err
 			}
 
-			report := BuildIdentityReport(result.Session, &auth.NewClient(serverURL()).URLs)
+			session, err := loginProjectStep(cmd, result.Session, noProject)
+			if err != nil {
+				return err
+			}
+
+			report := BuildIdentityReport(session, &auth.NewClient(serverURL()).URLs)
 			if wantsHumanView(cmd) {
 				printIdentity(report, "Signed in as")
 				return nil
@@ -85,8 +97,66 @@ func NewLoginCommand() *cobra.Command {
 	cmd.Flags().StringVar(&workspace, "workspace", "", "Preselect a workspace key")
 	cmd.Flags().BoolVar(&noOpen, "no-open", false, "Do not try to open the browser automatically")
 	cmd.Flags().StringVar(&apiKey, "api-key", "", "Sign in with this API key instead of the browser")
+	cmd.Flags().BoolVar(&noProject, "no-project", false, "Skip the project step and leave the login without an active project (browser login only)")
 	return cmd
 }
+
+// loginProjectStep gives a browser login the project step setup has, so a login
+// never leaves the CLI unscoped by accident: a project-less session is accepted
+// by the router, which then files the calls under a project of its own choosing.
+//
+// A login that already has a project keeps it, as before: the step only runs
+// when there is none (a first login, or one that moved workspace) or when
+// --project / --no-project asks for a change. Either way the coding agents' key
+// is brought to the project the login ends on.
+//
+// The person is signed in whatever happens here, so a failed token exchange or
+// project listing is only a warning. Two things do return an error, as they do
+// in setup: a --project that names nothing, and a picker the person cancels.
+//
+// Returns the session as it stands after the step.
+func loginProjectStep(cmd *cobra.Command, session *auth.Session, noProject bool) (*auth.Session, error) {
+	ref := strings.TrimSpace(viper.GetString("project"))
+	rep := newReporter(false)
+	if session.ActiveProjectID != "" && ref == "" && !noProject {
+		return moveAgentKeyAfterLogin(cmd, rep, session), nil
+	}
+	client := auth.NewClient(sessionAPIBase(session)).WithContext(cmd.Context())
+	active, err := client.GetActiveWorkspaceAccessToken()
+	if err != nil {
+		rep.warn("signed in, but could not choose a project (%v) — run `orq projects use` to pick one", err)
+		return session, nil
+	}
+	session = active.Session
+	if _, err := selectProject(rep, client, active.AccessToken, session, projectStepOptions{
+		project:   ref,
+		noProject: noProject,
+		noInput:   !loginCanPromptFn(),
+		pick:      loginPickProjectFn,
+	}); err != nil {
+		return session, err
+	}
+	return moveAgentKeyAfterLogin(cmd, rep, session), nil
+}
+
+// moveAgentKeyAfterLogin moves the coding agents along when the login ended on
+// another project (or workspace) than their key belongs to, as switch does. It
+// returns the session as saved, because both this and recordActiveProject write
+// the file, not the caller's copy.
+func moveAgentKeyAfterLogin(cmd *cobra.Command, rep *reporter, session *auth.Session) *auth.Session {
+	followProjectWithAgentKey(cmd.Context(), rep)
+	if current, err := auth.ReadSession(); err == nil && current != nil {
+		return current
+	}
+	return session
+}
+
+// loginPickProjectFn and loginCanPromptFn are the login picker and its TTY
+// check (which also honours --no-input); tests replace both.
+var (
+	loginPickProjectFn = pickProject
+	loginCanPromptFn   = hasInteractiveTTY
+)
 
 // apiKeyLogin verifies a pasted or flag-supplied key with an API call,
 // then stores it under a selected profile, or as a host-keyed api-key login

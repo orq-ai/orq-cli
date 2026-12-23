@@ -65,17 +65,22 @@ func NewProjectsUseCommand() *cobra.Command {
 			if err := recordActiveProject(session, chosen.ProjectID, chosen.Name); err != nil {
 				return err
 			}
+			agents := followProjectWithAgentKey(cmd.Context(), newReporter(false))
 			if wantsHumanView(cmd) {
 				success("Active project: %s (%s)", chosen.Name, chosen.Key)
 				warnIfShadowed()
 				return nil
 			}
 			warnIfShadowed()
-			return emit(map[string]any{
+			out := map[string]any{
 				"active_project_id":   chosen.ProjectID,
 				"active_project_name": chosen.Name,
 				"active_project_key":  chosen.Key,
-			})
+			}
+			if len(agents) > 0 {
+				out["coding_agents"] = agents
+			}
+			return emit(out)
 		},
 	}
 	cmd.Flags().BoolVar(&clear, "clear", false, "Unset the active project instead of switching")

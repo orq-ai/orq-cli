@@ -1417,7 +1417,8 @@ var errUseLoginToken = errors.New("use the login token")
 // resolveConnectAuth is connect's credential path. It reuses the durable key
 // durableCredential finds, and when there is none an interactive run offers to
 // log in and mint one right here, so the selection already made is never
-// wasted. Non-interactive runs never create credentials.
+// wasted. Non-interactive runs never create a first key, but any run replaces a
+// saved key that is not for the active project, as `orq switch` does.
 func resolveConnectAuth(cmd *cobra.Command, rep *reporter, opts *setupOptions) (*authState, *auth.Client, error) {
 	cred, err := durableCredential(opts)
 	if err != nil {
@@ -1480,6 +1481,17 @@ func resolveConnectAuth(cmd *cobra.Command, rep *reporter, opts *setupOptions) (
 	if auth.IsDurableKey(state.suppliedKey) {
 		return state, client, nil
 	}
+	if cred.source == savedKeySource && agentKeyOutsideProject(state.session) {
+		state.projectID = state.session.ActiveProjectID
+		// The agents this run wires get the new key from the run itself.
+		wiredByThisRun := func(spec agentSpec) bool {
+			return hasCap(opts.caps, capGateway) && slices.Contains(opts.agents, spec.ID) && !gatewayOptedOut(spec, opts)
+		}
+		if _, err := moveAgentKey(rep, client, state, wiredByThisRun); err != nil {
+			return nil, nil, fmt.Errorf("the saved key is not for the active project, and a key for it could not be created: %w", err)
+		}
+		return state, client, nil
+	}
 	key := cred.key
 	if key == "" { // the user accepted the offer above
 		if key, err = mintDurableKey(rep, client, state, opts); err != nil {
@@ -1492,8 +1504,12 @@ func resolveConnectAuth(cmd *cobra.Command, rep *reporter, opts *setupOptions) (
 
 // mintDurableKey mints and persists the durable key the wiring writes against,
 // exactly as setup would, plus the env file that exports it. No shell profile
-// prompt here — doctor names the source line if it's missing.
+// prompt here — doctor names the source line if it's missing. There is no
+// project step on this path, so the key takes the login's active project.
 func mintDurableKey(rep *reporter, client *auth.Client, state *authState, opts *setupOptions) (string, error) {
+	if state.projectID == "" && state.session != nil {
+		state.projectID = state.session.ActiveProjectID
+	}
 	token, _, err := ensureDurableKey(rep, client, state, opts)
 	if err != nil || token == "" {
 		return token, err
