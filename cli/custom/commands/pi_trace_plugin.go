@@ -35,13 +35,18 @@ type piSessionOwnership struct {
 }
 
 // piSessionSource is the pi package that carries the extension: the plugins
-// repo, whose root package.json lists it under pi.extensions. A folder is
+// repo, whose root package.json lists it under pi.extensions, at the release
+// the embedded copy was vendored from. A folder is
 // named by its absolute path, so the install, the record and a later remove
 // mean the same place whatever directory orq runs from.
 func piSessionSource() string {
 	source := strings.TrimSpace(os.Getenv(piSessionSourceEnv))
 	if source == "" {
-		return "git:github.com/" + launch.TraceMarketplaceRepo
+		source = "git:github.com/" + launch.TraceMarketplaceRepo
+		if ref := launch.PiSessionPluginRef(); ref != "" {
+			source += "@" + ref
+		}
+		return source
 	}
 	if info, err := os.Stat(source); err == nil && info.IsDir() {
 		if abs, err := filepath.Abs(source); err == nil {
@@ -149,36 +154,78 @@ func piPackageConfigured(configPath string) (bool, error) {
 	}), nil
 }
 
-// piPackageListed reports whether pi still lists the package connect
-// installed. The record alone does not say so: a 'pi remove' run by hand
-// leaves it behind. pi stores a git or npm source as it was given, and a
-// folder as a path relative to its agent dir.
-func piPackageListed(configPath, source string) (bool, error) {
+// piGitRepo is the host and path of a git package source, without scheme,
+// user, ".git" or ref. pi identifies a git package by these alone, so the same
+// repo at another ref is the same package to it. False for any other source.
+func piGitRepo(source string) (string, bool) {
+	repo, git := strings.CutPrefix(strings.TrimSpace(source), "git:")
+	for _, scheme := range []string{"https://", "http://", "ssh://", "git://"} {
+		if rest, ok := strings.CutPrefix(repo, scheme); ok {
+			repo, git = rest, true
+		}
+	}
+	if !git {
+		return "", false
+	}
+	repo = strings.TrimPrefix(repo, "git@")
+	if at := strings.IndexAny(repo, "@#"); at >= 0 {
+		repo = repo[:at]
+	}
+	if colon := strings.Index(repo, ":"); colon >= 0 && !strings.Contains(repo[:colon], "/") {
+		repo = repo[:colon] + "/" + repo[colon+1:]
+	}
+	return strings.TrimSuffix(strings.TrimSuffix(repo, "/"), ".git"), true
+}
+
+// piListedSource returns the entry in pi's settings for the package connect
+// installed, and whether there is one. The record alone does not say so: a
+// 'pi remove' run by hand leaves it behind. pi stores a git or npm source as
+// it was given and a folder as a path relative to its agent dir, and it takes
+// a git source at any ref for the same package, so the ref is not compared.
+func piListedSource(configPath, source string) (string, bool, error) {
 	sources, err := piPackages(configPath)
 	if err != nil {
-		return false, err
+		return "", false, err
 	}
 	agentDir := filepath.Dir(configPath)
-	return slices.ContainsFunc(sources, func(entry string) bool {
+	repo, git := piGitRepo(source)
+	for _, entry := range sources {
 		if entry == source {
-			return true
+			return entry, true, nil
+		}
+		if git {
+			if listed, ok := piGitRepo(entry); ok && listed == repo {
+				return entry, true, nil
+			}
+			continue
 		}
 		if !filepath.IsAbs(source) {
-			return false
+			continue
 		}
-		if !filepath.IsAbs(entry) {
-			entry = filepath.Join(agentDir, entry)
+		resolved := entry
+		if !filepath.IsAbs(resolved) {
+			resolved = filepath.Join(agentDir, resolved)
 		}
-		return filepath.Clean(entry) == filepath.Clean(source)
-	}), nil
+		if filepath.Clean(resolved) == filepath.Clean(source) {
+			return entry, true, nil
+		}
+	}
+	return "", false, nil
+}
+
+// piPackageListed reports whether pi still lists the package connect
+// installed.
+func piPackageListed(configPath, source string) (bool, error) {
+	_, listed, err := piListedSource(configPath, source)
+	return listed, err
 }
 
 // connectPiSessionPlugin installs the orq-trace-pi extension through pi's own
 // package manager, so pi loads and updates it in every session, and gives it
 // the key and the endpoint in its own file under pi's agent dir. The key never
 // goes on argv. A pi too old for the extension is skipped before anything is
-// installed or written. A package connect installed and pi no longer lists is
-// installed again.
+// installed or written. A package connect installed is installed again when
+// pi no longer lists it, or lists it at another release than this CLI's.
 func connectPiSessionPlugin(configPath, key, endpoint string, loginToken bool) tracePluginOutcome {
 	if output, err := probePiVersion(); err == nil {
 		if version, tooOld := launch.PiSessionTooOld(output); tooOld {
@@ -192,11 +239,16 @@ func connectPiSessionPlugin(configPath, key, endpoint string, loginToken bool) t
 	outcome := tracePluginOutcome{State: tracePluginAlready}
 	install := false
 	if owned != nil && owned.Source != "" {
-		listed, err := piPackageListed(configPath, owned.Source)
+		entry, listed, err := piListedSource(configPath, owned.Source)
 		if err != nil {
 			return tracePluginOutcome{Error: err.Error()}
 		}
 		install = !listed
+		if wanted, git := piGitRepo(piSessionSource()); listed && git {
+			if at, ok := piGitRepo(entry); ok && at == wanted && entry != piSessionSource() {
+				install = true
+			}
+		}
 	} else {
 		configured, err := piPackageConfigured(configPath)
 		if err != nil {

@@ -25,7 +25,8 @@ func usePiVersion(t *testing.T, output string) {
 // fakePiPackages stands in for pi's package manager and keeps pi's
 // settings.json the way pi does: install lists the source, a folder as a path
 // relative to the agent dir, and remove takes it out and fails when it is not
-// listed.
+// listed. Like pi, it takes a git source at any ref for the same package: an
+// install at another ref replaces the entry, and a remove matches it.
 type fakePiPackages struct {
 	agentDir string
 	calls    [][]string
@@ -58,10 +59,18 @@ func (f *fakePiPackages) run(args ...string) error {
 			return err
 		}
 	}
-	at := slices.Index(settings.Packages, entry)
+	repo := func(source string) string {
+		if strings.HasPrefix(source, "git:") {
+			source, _, _ = strings.Cut(source, "@")
+		}
+		return source
+	}
+	at := slices.IndexFunc(settings.Packages, func(listed string) bool { return repo(listed) == repo(entry) })
 	switch {
 	case command == "install" && at < 0:
 		settings.Packages = append(settings.Packages, entry)
+	case command == "install":
+		settings.Packages[at] = entry
 	case command == "remove" && at < 0:
 		return errors.New("pi remove " + source + ": exit status 1: No matching package found for " + source)
 	case command == "remove":
@@ -374,4 +383,84 @@ func TestPiCaptureConnectStatusAndDisconnectThroughTheCommand(t *testing.T) {
 			t.Fatalf("%s is still on disk: %v", filepath.Base(path), err)
 		}
 	}
+}
+
+func TestPiGitRepoIgnoresTheRefAndTheURLForm(t *testing.T) {
+	for source, want := range map[string]string{
+		"git:github.com/orq-ai/assistant-plugins":                 "github.com/orq-ai/assistant-plugins",
+		"git:github.com/orq-ai/assistant-plugins@v6.11.1":         "github.com/orq-ai/assistant-plugins",
+		"git:github.com/orq-ai/assistant-plugins@feature/a-b":     "github.com/orq-ai/assistant-plugins",
+		"https://github.com/orq-ai/assistant-plugins.git":         "github.com/orq-ai/assistant-plugins",
+		"git:git@github.com:orq-ai/assistant-plugins@v6.11.1":     "github.com/orq-ai/assistant-plugins",
+		"ssh://git@github.com/orq-ai/assistant-plugins.git#v6.11": "github.com/orq-ai/assistant-plugins",
+		"../../Projects/assistant-plugins":                        "",
+		"npm:@orq-ai/something":                                   "",
+	} {
+		if got, ok := piGitRepo(source); got != want || ok != (want != "") {
+			t.Errorf("piGitRepo(%q) = %q, %v; want %q", source, got, ok, want)
+		}
+	}
+}
+
+func TestPiCaptureFollowsThePackageToAnotherRef(t *testing.T) {
+	const repo = "git:github.com/orq-ai/assistant-plugins"
+	connect := func(t *testing.T, config string) tracePluginOutcome {
+		t.Helper()
+		outcome := connectPiSessionPlugin(config, "sk-live", "https://api.example.test/v2/otel", false)
+		if outcome.Error != "" {
+			t.Fatalf("connect: %+v", outcome)
+		}
+		return outcome
+	}
+	listed := func(t *testing.T, config string) []string {
+		t.Helper()
+		sources, err := piPackages(config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return sources
+	}
+
+	t.Run("the user installs another ref by hand", func(t *testing.T) {
+		config, fake := piCaptureMachine(t, false)
+		t.Setenv(piSessionSourceEnv, repo+"@v1")
+		connect(t, config)
+		if err := fake.run("install", repo+"@v2"); err != nil {
+			t.Fatal(err)
+		}
+		fake.calls = nil
+
+		if wired, err := piSessionPluginWired(config); err != nil || !wired {
+			t.Fatalf("wired = %v, %v; the package is still installed", wired, err)
+		}
+		if removed, err := removePiSessionPlugin(config); err != nil || !removed {
+			t.Fatalf("remove = %v, %v", removed, err)
+		}
+		if fake.ran("remove") != 1 || len(listed(t, config)) != 0 {
+			t.Fatalf("disconnect left the package installed: pi calls = %v, packages = %v", fake.calls, listed(t, config))
+		}
+	})
+
+	t.Run("a newer CLI pins a newer release", func(t *testing.T) {
+		config, fake := piCaptureMachine(t, false)
+		t.Setenv(piSessionSourceEnv, repo+"@v1")
+		connect(t, config)
+		fake.calls = nil
+
+		// The same release again installs nothing.
+		if again := connect(t, config); again.State != tracePluginAlready || len(fake.calls) != 0 {
+			t.Fatalf("same release: outcome = %+v, pi calls = %v", again, fake.calls)
+		}
+
+		t.Setenv(piSessionSourceEnv, repo+"@v2")
+		if moved := connect(t, config); moved.State != tracePluginInstalled || fake.ran("install") != 1 {
+			t.Fatalf("newer release: outcome = %+v, pi calls = %v", moved, fake.calls)
+		}
+		if got := listed(t, config); !slices.Equal(got, []string{repo + "@v2"}) {
+			t.Fatalf("packages = %v, want the newer release alone", got)
+		}
+		if owned, err := readPiSessionOwnership(config); err != nil || owned.Source != repo+"@v2" {
+			t.Fatalf("record = %+v, %v; want the newer release", owned, err)
+		}
+	})
 }

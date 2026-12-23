@@ -24,6 +24,24 @@ func PiSessionPlugin() fs.FS {
 	return plugin
 }
 
+// PiSessionPluginRef is the assistant-plugins release the embedded extension
+// was vendored from, read from its SOURCE.json. 'orq connect pi capture'
+// installs that same release, so a connected pi and a launched one run the
+// same extension. Empty when the copy carries no release tag.
+func PiSessionPluginRef() string {
+	raw, err := piSessionPlugin.ReadFile("assets/orq-trace-pi/SOURCE.json")
+	if err != nil {
+		return ""
+	}
+	var source struct {
+		Ref string `json:"ref"`
+	}
+	if json.Unmarshal(raw, &source) != nil || source.Ref == "unreleased" {
+		return ""
+	}
+	return source.Ref
+}
+
 const (
 	DefaultPiModel = "openai/gpt-5.6-terra"
 
