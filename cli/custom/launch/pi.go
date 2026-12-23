@@ -1,10 +1,46 @@
 package launch
 
 import (
+	"embed"
 	"encoding/json"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 )
+
+// piSessionPlugin is the orq-trace-pi extension vendored from
+// orq-ai/assistant-plugins. Its SOURCE.json records the plugin ref.
+//
+//go:embed all:assets/orq-trace-pi
+var piSessionPlugin embed.FS
+
+// PiSessionPlugin returns the embedded extension with index.js at its root.
+func PiSessionPlugin() fs.FS {
+	plugin, err := fs.Sub(piSessionPlugin, "assets/orq-trace-pi")
+	if err != nil {
+		panic(err)
+	}
+	return plugin
+}
+
+// PiSessionPluginRef is the assistant-plugins release the embedded extension
+// was vendored from, read from its SOURCE.json. 'orq connect pi capture'
+// installs that same release, so a connected pi and a launched one run the
+// same extension. Empty when the copy carries no release tag.
+func PiSessionPluginRef() string {
+	raw, err := piSessionPlugin.ReadFile("assets/orq-trace-pi/SOURCE.json")
+	if err != nil {
+		return ""
+	}
+	var source struct {
+		Ref string `json:"ref"`
+	}
+	if json.Unmarshal(raw, &source) != nil || source.Ref == "unreleased" {
+		return ""
+	}
+	return source.Ref
+}
 
 const (
 	DefaultPiModel = "openai/gpt-5.6-terra"
@@ -12,7 +48,42 @@ const (
 	// Pi (github.com/badlogic/pi-mono) takes custom providers via a
 	// models.json in its agent dir; "openai-completions" = /chat/completions.
 	PiProvider = "orq"
+
+	piSessionPluginName = "orq-trace-pi"
+
+	// PiSessionMinVersion is the pi release that added the two events the
+	// extension depends on: before_provider_headers and agent_settled.
+	PiSessionMinVersion = "0.80.4"
 )
+
+// PiSessionTooOld returns the X.Y.Z in `pi --version` output and whether it is
+// older than PiSessionMinVersion. A version that cannot be read is not too
+// old: the extension is harmless on any pi, so only a known old one is refused.
+func PiSessionTooOld(output string) (string, bool) {
+	version := firstSemver(output)
+	return version, version != "" && versionBelow(version, PiSessionMinVersion)
+}
+
+func PiSessionTooOldWarning(version string) string {
+	return fmt.Sprintf("Pi %s is older than %s, so its sessions are not captured. Upgrade Pi to capture them.",
+		version, PiSessionMinVersion)
+}
+
+func piSessionTooOld(ctx *AgentContext) (string, bool) {
+	if ctx.ExecProbe == nil {
+		return "", false
+	}
+	out, err := ctx.ExecProbe("pi", "--version")
+	if err != nil {
+		return "", false
+	}
+	return PiSessionTooOld(out)
+}
+
+const piCaptureHelp = `  --capture <mode>      workspace (default): capture the session as an orq thread,
+                        loading the orq-trace-pi extension for this session only.
+                        off: the extension sends nothing
+`
 
 func piAgent() AgentDef {
 	return AgentDef{
@@ -22,6 +93,8 @@ func piAgent() AgentDef {
 		InstallHint:   "npm install -g @earendil-works/pi-coding-agent (https://github.com/badlogic/pi-mono)",
 		FetchesModels: true,
 		AllowModels:   true,
+		Capturable:    true,
+		CaptureHelp:   piCaptureHelp,
 		Prompt: &PromptMapping{
 			Flags:  []string{"-p", "--prompt"},
 			ToArgs: func(v string) []string { return []string{"-p", v} },
@@ -49,7 +122,27 @@ func resolvePi(ctx *AgentContext) (*LaunchPlan, error) {
 		modelEnvKey:   "PI_MODEL",
 		modelsEnvKey:  "PI_MODELS",
 		apiKeyRef:     "$ORQ_API_KEY",
+		extendPlan:    wirePiSession,
 	})
+}
+
+// wirePiSession copies the orq-trace-pi extension into the session's agent
+// dir, where pi loads <agent dir>/extensions/*. It is copied when capture is
+// off too: the extension then sends nothing but still sets the session id
+// header that groups the session's gateway calls into one thread. A pi too old
+// for the extension gets a warning and no extension.
+func wirePiSession(ctx *AgentContext, plan *LaunchPlan, dir, _ string) error {
+	plan.Capture = CaptureMode(ctx.Flags)
+	if plan.Capture == CaptureOff {
+		plan.Env["ORQ_TRACE_DISABLED"] = "1"
+	} else {
+		if version, tooOld := piSessionTooOld(ctx); tooOld {
+			plan.Warnings = append(plan.Warnings, PiSessionTooOldWarning(version))
+			return nil
+		}
+		plan.Env["ORQ_OTLP_ENDPOINT"] = OTLPEndpoint(ctx.Creds.APIBaseURL)
+	}
+	return os.CopyFS(filepath.Join(dir, "extensions", piSessionPluginName), PiSessionPlugin())
 }
 
 // piLikeSpec is what differs between the agents launched through pi's

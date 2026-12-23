@@ -273,6 +273,14 @@ func agentRegistry() []agentSpec {
 			writeProvider:   writePiProviderJSON,
 			removeProvider:  func(p string) (bool, error) { return removeJSONKeys(p, "providers", launch.PiProvider) },
 			providerPresent: jsonProviderPresentAt("providers", launch.PiProvider),
+			otelConfig:      piPath("models.json"),
+
+			connectTracePlugin: connectPiSessionPlugin,
+			removeTracePlugin:  removePiSessionPlugin,
+			tracePluginWired:   piSessionPluginWired,
+			tracePluginName:    piSessionPluginName,
+			tracePluginRef:     piSessionPluginName,
+			tracePluginDryRun:  "installs the " + piSessionPluginName + " extension with 'pi install' and stores its API key in pi's agent dir",
 		},
 		{
 			ID:     "omp",
