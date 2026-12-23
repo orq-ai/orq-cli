@@ -550,6 +550,69 @@ orq's skills are linked into the agent's skills directory under the directory yo
 
 With default routing and capture the plugin records the session's events and the AI Router records each model call, and the router's calls attach to the events. `--capture off` leaves the router's record only.
 
+### Restore claude.ai chats in Claude Desktop
+
+Choose one path on macOS. **Claude Desktop can fetch your chats after you approve a one-time export in your browser.** To restore from the terminal with Orq, download your export ZIP first. Signing in to Claude Code does not authorize an export.
+
+#### Use Claude Desktop’s import wizard
+
+Open Claude Desktop with the destination gateway profile. Go to **Settings → Import & export**, or open that page from Terminal with the macOS shortcut below.
+
+```sh
+open "claude://claude.ai/settings/import"
+```
+
+The shortcut only opens settings. If **Import…** is missing, check that the gateway profile has `claudeAiImport.enabled` set to `true`. For a managed profile, ask your administrator to enable it.
+
+1. Click **Import…** and choose **Sign in to claude.ai…**. Desktop generates the approval link and opens your browser.
+2. Sign in to the account that owns the chats, choose the organization if prompted, and click **Authorize** for **Claude Desktop Import**. This approves one export.
+3. Return to Desktop and click **Fetch export**. Check the account and chat count, then click **Continue**.
+4. Skip **Cowork & Code** if you only want your claude.ai history. Review the selection and click **Import**.
+
+That completes the [Desktop import](https://claude.com/docs/third-party/claude-desktop/import). The approval stays with Desktop. You can skip the Orq ZIP prompt by pressing Enter.
+
+#### Restore a downloaded ZIP with Orq
+
+1. In [claude.ai → Settings → Privacy](https://claude.ai/settings/data-privacy-controls), choose **Export data** and confirm. Personal plans, including Max, support exports. Team and Enterprise workspace owners must allow member exports.
+2. Download all ZIPs from the email while signed in to the same account. [The download link expires after 24 hours](https://support.claude.com/en/articles/9450526-export-your-claude-data) and may work only once. Keep the ZIPs.
+3. Open Claude Desktop once in the destination gateway profile, then quit Desktop. Install Claude Code if needed. Orq uses its local converter.
+4. Preview the import, verify the gateway and chat counts, then restore. Replace the sample path with your ZIP. For split exports, repeat `--import-desktop-history` for each ZIP in both commands.
+
+```sh
+orq launch claude --import-desktop-history ~/Downloads/export.zip --dry-run
+orq launch claude --import-desktop-history ~/Downloads/export.zip --enable-desktop-import
+```
+
+The first interactive `orq launch claude` also offers to restore a ZIP when it detects a local Desktop gateway profile. If local import is unset, Orq asks for a separate y/N confirmation before enabling it, the same change as `--enable-desktop-import`. Declining skips the import. A failed Desktop import is offered again on the next launch. Orq backs up the profile before changing it. It only enables import for unmanaged gateway profiles using a credential helper. It respects explicit disables and refuses managed profiles and organization allowlists that require sign-in.
+
+Reopen Desktop in gateway mode. Choose **Trust and resume** only for chats you trust. Resuming can send earlier messages to the configured gateway. Orq skips existing sessions, including those continued after an earlier import.
+
+The Orq restore is experimental. It preserves transcripts, titles and timestamps. It leaves project organization, instructions, attachments, connectors, Desktop’s import history and cloud data unchanged. It relies on internal formats verified with Claude Desktop 19.9903.1 and Claude Code 2.1.330. Future versions may change them.
+
+#### Experimental direct download with Orq
+
+`auto` requires a separate OAuth client approved by Anthropic for `user:data_export` and loopback callbacks. Orq ships without one. Availability to third-party apps is unconfirmed, and the direct download has only been tested with simulated export responses. If you lack an approved client, use one of the paths above.
+
+If your organization has an approved client, set `ORQ_CLAUDE_EXPORT_CLIENT_ID` to its public client ID. Quit Desktop and run the following command, or type `auto` at the Desktop import prompt.
+
+```sh
+orq launch claude --import-desktop-history auto --enable-desktop-import
+```
+
+Leave the terminal running. Open the printed link in a browser on the same Mac, verify the requesting app and source account, then click **Authorize**. Return to the terminal. Orq waits for the export, downloads up to 2 GiB into private temporary storage, restores the chats and removes the download. For a preview, a delayed or email-only export, or a larger download, use the ZIP commands above.
+
+### Import into Claude Code instead
+
+For terminal sessions, use the separate Claude Code destination. The first plain interactive launch offers this destination when Desktop gateway mode is absent.
+
+```sh
+orq launch claude --import-history ~/Downloads/export.zip --dry-run
+orq launch claude --import-history ~/Downloads/export.zip
+cd ~/.orq-claude-history && orq launch claude --capture off -- --resume
+```
+
+This writes resumable transcripts to Claude Code's session store (respecting `CLAUDE_CONFIG_DIR`) and project files under `~/.orq-claude-history`. Review project instructions before using them. The gateway still records model calls with session capture off.
+
 ### Shared flags
 
 | Flag | Description |

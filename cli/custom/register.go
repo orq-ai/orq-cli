@@ -970,7 +970,7 @@ func installSkillsRefreshPreRun() {
 				return nil
 			}
 		}
-		if !skillsCommand(cmd) || helpInvocation(cmd, args) {
+		if !skillsCommand(cmd) || skipLaunchSkillsRefresh(cmd, args) {
 			return nil
 		}
 		res, err := skills.Refresh()
@@ -1281,8 +1281,8 @@ func skillsCommand(cmd *cobra.Command) bool {
 	return false
 }
 
-// helpInvocation reports whether this invocation only prints help, and so
-// should not converge anything on disk.
+// skipLaunchSkillsRefresh reports whether this invocation only prints help or
+// only imports history, and so should not converge anything on disk.
 //
 // Only the launch agent subcommands can reach a PreRun with help still
 // pending: everything else parses flags, and cobra returns flag.ErrHelp before
@@ -1292,7 +1292,10 @@ func skillsCommand(cmd *cobra.Command) bool {
 // here. A second scan drifted from ParseArgv immediately: ParseArgv stops at
 // the first agent-owned argument, so `orq launch codex exec -h` really does
 // launch codex, and skipping the refresh for it was wrong.
-func helpInvocation(cmd *cobra.Command, args []string) bool {
+//
+// An import-only run exits without starting an agent, so no session would use
+// the refreshed skills.
+func skipLaunchSkillsRefresh(cmd *cobra.Command, args []string) bool {
 	if cmd == nil {
 		return false
 	}
@@ -1301,7 +1304,7 @@ func helpInvocation(cmd *cobra.Command, args []string) bool {
 		return false
 	}
 	flags, _, err := launch.ParseArgv(args, def.ParseOptions())
-	return err == nil && flags.Help
+	return err == nil && (flags.Help || len(flags.HistoryZips) > 0)
 }
 
 // acceptsAnyArgs names, by commandPath, the runnable commands that

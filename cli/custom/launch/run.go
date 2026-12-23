@@ -27,7 +27,10 @@ type Hooks struct {
 	// means "cannot tell", hint="" with known=true means this is the latest.
 	SkillsUpdate func() (hint string, known bool)
 	// Interactive reports whether a human can answer a prompt.
-	Interactive func() bool
+	Interactive        func() bool
+	ImportContext      context.Context
+	OfferClaudeHistory func() HistoryOffer
+	DesktopTarget      func(dryRun, enable bool) (*DesktopStore, error)
 }
 
 // Run resolves and launches an agent, returning the child exit code.
@@ -43,6 +46,13 @@ func Run(def *AgentDef, argv []string, hooks Hooks) (int, error) {
 	}
 	if flags.Help {
 		printAgentHelp(def)
+		return 0, nil
+	}
+
+	if len(flags.HistoryZips) > 0 {
+		if err := hooks.importHistory(def.Binary, flags); err != nil {
+			return 1, err
+		}
 		return 0, nil
 	}
 
@@ -101,6 +111,9 @@ func Run(def *AgentDef, argv []string, hooks Hooks) (int, error) {
 		return 0, nil
 	}
 
+	if def.Name == "claude" && len(argv) == 0 && hooks.OfferClaudeHistory != nil && canPrompt(os.Getenv, hooks) {
+		hooks.runHistoryOffer(def.Binary, os.Stderr)
+	}
 	return RunChild(def.Binary, args, plan.Env)
 }
 
@@ -164,6 +177,24 @@ Flags:
                         off: no plugin and no Claude Code telemetry; gateway
                         routing is unaffected. To capture the sessions you start
                         yourself, outside orq launch, run 'orq connect capture'
+  --import-desktop-history <zip|auto>
+                        Restore chats to a local Claude Desktop gateway profile
+                        on macOS and exit. Request a ZIP from claude.ai under
+                        Settings > Privacy > Export data. Download it from the
+                        email and quit Desktop. Repeat the flag for split ZIPs.
+                        Use --dry-run to preview a local ZIP.
+                        To use Desktop's wizard, go to Settings > Import & export.
+                        Click Import, then Sign in to claude.ai. Click Authorize
+                        in your browser. Back in Desktop, click Fetch export,
+                        review and click Import. Skip the CLI restore.
+                        Experimental auto requires a separately approved
+                        ORQ_CLAUDE_EXPORT_CLIENT_ID. Keep the terminal open
+                        and approve the printed link on this Mac.
+  --enable-desktop-import
+                        Enable import if unset in a local helper-based profile.
+                        Cannot override an existing policy
+  --import-history <zip> Import your claude.ai export into Claude Code and exit.
+                        Repeat for multiple parts. Use --dry-run to preview
   --gateway             Send model traffic through the orq.ai AI Router (default).
                         Usage bills to the orq workspace, not your subscription
   --no-gateway          Keep your own Anthropic login for model calls

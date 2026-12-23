@@ -60,10 +60,13 @@ const (
 
 // GatewayFlags are the shared flags every agent subcommand understands.
 type GatewayFlags struct {
-	Model         string
-	Models        string
-	BaseURL       string
-	NoFetchModels bool
+	DesktopHistory      bool
+	EnableDesktopImport bool
+	HistoryZips         []string
+	Model               string
+	Models              string
+	BaseURL             string
+	NoFetchModels       bool
 	// MCP defaults on for launch and is disabled with --no-mcp. The default is
 	// applied by ParseArgv, which is the only place that applies it — the zero
 	// value of this struct is MCP off.
