@@ -98,9 +98,9 @@ orq threads git remove            # take the orq blocks out again
   but only when every hook file is missing or already orq's and `core.hooksPath`
   is unset. Otherwise it prints the `orq threads git setup` hint.
   `--no-link-commits` turns this off.
-- `orq connect <agent> otel` and `orq setup` ask "Link commits in <repo> to
-  coding threads?" when run inside a repository (default yes; `--yes` accepts,
-  `--no-input` prints the hint). `orq disconnect` offers to remove the hooks
+- `orq connect <agent> otel` and `orq setup` ask "Link commits in this
+  worktree to coding threads?" when run inside a repository (default yes;
+  `--yes` accepts, `--no-input` prints the hint). `orq disconnect` offers to remove the hooks
   again: default yes for a full disconnect, no when agents are named.
 
 ## Credentials these commands mint

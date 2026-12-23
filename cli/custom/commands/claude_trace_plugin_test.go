@@ -307,7 +307,7 @@ func TestSetupShowsTheTracePluginAndOffersGitLinking(t *testing.T) {
 	if !strings.Contains(screen.String(), launch.TracePluginName) {
 		t.Errorf("final screen omitted the plugin:\n%s", screen.String())
 	}
-	if len(asked) != 1 || !strings.Contains(asked[0], "Link commits in") {
+	if len(asked) != 1 || asked[0] != "Link commits in this worktree to coding threads?\n  "+filepath.Base(repo) {
 		t.Fatalf("setup did not offer git linking: %v", asked)
 	}
 	hook, err := os.ReadFile(filepath.Join(repo, ".git", "hooks", "post-commit"))

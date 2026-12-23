@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -290,6 +291,12 @@ func claudeTracePluginWired(settings string) (wired bool, err error) {
 
 const gitLinkingHint = "link commits to coding threads: run 'orq threads git setup' in each repository"
 
+// gitLinkingQuestion puts the worktree's name dimmed on its own line. The reset
+// comes first because survey draws the message bold.
+func gitLinkingQuestion(top string) string {
+	return "Link commits in this worktree to coding threads?\n  " + paint(ansiReset+ansiDim, filepath.Base(top))
+}
+
 // offerGitLinking follows a captured session with commit linking. Connect and
 // setup are not tied to a repository, so it offers the hooks only inside one,
 // defaulting to yes; --yes accepts. Without a person to ask, or outside a
@@ -314,7 +321,7 @@ func offerGitLinking(rep *reporter, opts *setupOptions, otel []otelResult) {
 		rep.info("%s", gitLinkingHint)
 		return
 	}
-	if !opts.yes && !opts.confirm(fmt.Sprintf("Link commits in %s to coding threads?", tilde(top)), true) {
+	if !opts.yes && !opts.confirm(gitLinkingQuestion(top), true) {
 		rep.info("%s", gitLinkingHint)
 		return
 	}
