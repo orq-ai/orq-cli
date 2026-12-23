@@ -41,7 +41,9 @@ type HistoryOffer struct {
 }
 
 // runHistoryOffer makes the first-launch offer. A failed import never blocks the
-// launch, and leaves the offer open for the next one.
+// launch. The offer is made again next time, except after a Claude Code import
+// that already wrote files: ~/.orq-claude-history then stays and suppresses it,
+// so that warning carries the retry command.
 func (h Hooks) runHistoryOffer(binary string, out io.Writer) {
 	offer := h.OfferClaudeHistory()
 	if offer.Zip == "" {
@@ -50,6 +52,9 @@ func (h Hooks) runHistoryOffer(binary string, out io.Writer) {
 	flags := GatewayFlags{HistoryZips: []string{offer.Zip}, DesktopHistory: offer.Desktop, EnableDesktopImport: offer.EnableDesktopImport}
 	if err := h.importHistory(binary, flags); err != nil {
 		fmt.Fprintf(out, "Warning: %v\n", err)
+		if !offer.Desktop {
+			fmt.Fprintf(out, "To retry, run orq launch claude --import-history %q\n", offer.Zip)
+		}
 		return
 	}
 	offer.Done()

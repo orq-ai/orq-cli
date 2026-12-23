@@ -141,6 +141,14 @@ func TestHistoryOfferStaysOpenUntilImported(t *testing.T) {
 		t.Fatalf("failed import left the directory that suppresses the offer: %v", err)
 	}
 
+	write(binary, help+"echo partial > \"$5/project.md\"\necho '{\"counts\":{\"conversations\":1,\"fileEditsFailed\":1}}'\n")
+	if out := run(); done != 0 || !strings.Contains(out, "failed file edits") || !strings.Contains(out, "--import-history \""+zip+"\"") {
+		t.Fatalf("partial import gave no retry command: %d %q", done, out)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".orq-claude-history", "project.md")); err != nil {
+		t.Fatalf("partial import lost its files: %v", err)
+	}
+
 	offer.Desktop = true
 	for _, enable := range []bool{false, true} {
 		offer.EnableDesktopImport = enable
