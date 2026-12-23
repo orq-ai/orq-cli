@@ -80,7 +80,6 @@ func registerauditLogDestinationsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "Administration")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -149,7 +148,6 @@ func registerauditLogDestinationsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "Administration")
 		parent.AddCommand(cmd)
 		bartolocli.AddForceFlag(cmd)
 
@@ -192,7 +190,6 @@ func registerauditLogDestinationsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "Administration")
 		parent.AddCommand(cmd)
 
 		bartolocli.SetCustomFlags(cmd)
@@ -234,7 +231,6 @@ func registerauditLogDestinationsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "Administration")
 		parent.AddCommand(cmd)
 
 		cmd.Flags().Int64("limit", 0, "")
@@ -280,7 +276,6 @@ func registerauditLogDestinationsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "Administration")
 		parent.AddCommand(cmd)
 
 		cmd.Flags().Int64("limit", 0, "")
@@ -351,7 +346,6 @@ func registerauditLogDestinationsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "Administration")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -411,7 +405,6 @@ func registerauditLogDestinationsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "Administration")
 		parent.AddCommand(cmd)
 
 		bartolocli.SetCustomFlags(cmd)
@@ -453,7 +446,6 @@ func registerauditLogDestinationsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "Administration")
 		parent.AddCommand(cmd)
 
 		bartolocli.SetCustomFlags(cmd)
@@ -535,7 +527,6 @@ func registerauditLogDestinationsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "Administration")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)

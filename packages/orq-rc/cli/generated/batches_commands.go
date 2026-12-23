@@ -49,7 +49,6 @@ func registerbatchesCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 
 		bartolocli.SetCustomFlags(cmd)
@@ -74,7 +73,7 @@ func registerbatchesCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "create",
 			Short:   "Create batch",
-			Long:    bartolocli.Markdown("Creates a batch from an uploaded JSONL file whose purpose is `batch`. Each line is sent to `endpoint` with its own request body, without the throughput limits of real-time traffic. Provider batches run through the provider's batch service at its batch rates; `/v3/router/decisions` batches run on the deployment's workers. See the [Batches guide](/ai-gateway/features/batches) for input file format, supported endpoints, and result files.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `completion_window` (string, required)\n- `endpoint` (string, required)\n- `input_file_id` (string, required)\n- `metadata` (object)\n- `output_expires_after` (object)\n\nRequired fields: `completion_window`, `endpoint`, `input_file_id`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
+			Long:    bartolocli.Markdown("Creates a batch from an uploaded JSONL file whose purpose is `batch`. Each line is sent to `endpoint` with its own request body, without the throughput limits of real-time traffic. Provider batches run through the provider's batch service at its batch rates; `/v3/router/decisions` batches run on the deployment's workers. See the [Batches guide](/ai-gateway/features/batches) for input file format, supported endpoints, and result files. The API key needs the `batches` permission, plus `classify` for Decisions batches.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `completion_window` (string, required)\n- `endpoint` (string, required)\n- `input_file_id` (string, required)\n- `metadata` (object)\n- `output_expires_after` (object)\n\nRequired fields: `completion_window`, `endpoint`, `input_file_id`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -145,7 +144,6 @@ func registerbatchesCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -220,21 +218,25 @@ func registerbatchesCommands(root *cobra.Command) {
 
 				bartolocli.MarkPassedFlags(cmd, params)
 
+				if err := bartolocli.CheckOutputFile(cmd); err != nil {
+					return err
+				}
+				bartolocli.StreamFiles(params)
 				_, decoded, err := OpenapiDownloadBatchResults(args[0], params)
 				if err != nil {
 					return bartolocli.OperationError(err)
 				}
 
-				if err := bartolocli.Formatter.Format(decoded); err != nil {
-					return errors.Wrap(err, "formatting failed")
+				if err := bartolocli.WriteResult(cmd, decoded, func() error { return bartolocli.Formatter.Format(decoded) }); err != nil {
+					return errors.Wrap(err, "writing the result failed")
 				}
 
 				return nil
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
+		bartolocli.AddOutputFileFlag(cmd)
 
 		cmd.Flags().String("file", "", "Which result file to download: output holds successful responses, errors holds the per-line failures. Defaults to output, and answers the errors file when the batch produced no output file. Requesting errors on a batch with no error file returns 409 output_unavailable. (one of: output, errors)")
 		_ = cmd.RegisterFlagCompletionFunc("file", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
@@ -279,7 +281,6 @@ func registerbatchesCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 
 		cmd.Flags().Int64("limit", 0, "Maximum number of batches to return, 1 to 100. Defaults to 20.")
@@ -327,7 +328,6 @@ func registerbatchesCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 
 		bartolocli.SetCustomFlags(cmd)

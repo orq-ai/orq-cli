@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mattn/go-colorable"
 	isatty "github.com/mattn/go-isatty"
 	bartolocli "github.com/orq-ai/bartolo/cli"
 )
@@ -129,16 +130,30 @@ func (r *reporter) note(format string, args ...any) {
 	fmt.Fprintf(r.w, "  "+format+"\n", args...)
 }
 
+// terminalWriter reports whether w is a terminal the reporter may animate.
+// An *os.File answers from its own descriptor; --no-color swaps stderr for a
+// colorable.NonColorable wrapping the same terminal, so that wrapper answers
+// from the real stderr probe instead of degrading to a static line. Any other
+// writer (a pipe, a test buffer) is not animated.
+func terminalWriter(w io.Writer) bool {
+	if f, ok := w.(*os.File); ok {
+		return isatty.IsTerminal(f.Fd()) || isatty.IsCygwinTerminal(f.Fd())
+	}
+	if _, ok := w.(*colorable.NonColorable); ok {
+		return stderrIsTerminal()
+	}
+	return false
+}
+
 // busy animates a spinner line until the returned stop func is called, then
-// erases it so the caller's ✓/! line takes its place. Non-TTY (CI, pipes)
-// degrades to a single static line.
+// erases it so the caller's ✓/! line takes its place. Outside a terminal it
+// does nothing: the outcome line that follows the call already reports the
+// step, and a static copy would only duplicate it. The spinner gates on the
+// real stderr rather than the writer's type because --no-color replaces the
+// writer with a wrapper that strips ANSI from the same terminal.
 func (r *reporter) busy(format string, args ...any) (stop func()) {
 	msg := fmt.Sprintf(format, args...)
-	if r.quiet {
-		return func() {}
-	}
-	if f, ok := r.w.(*os.File); !ok || !isatty.IsTerminal(f.Fd()) {
-		fmt.Fprintf(r.w, "  %s\n", msg)
+	if r.quiet || !terminalWriter(r.w) {
 		return func() {}
 	}
 	done := make(chan struct{})

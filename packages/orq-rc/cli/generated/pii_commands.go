@@ -49,7 +49,6 @@ func registerpiiCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 
 		bartolocli.SetCustomFlags(cmd)
@@ -144,7 +143,6 @@ func registerpiiCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -215,13 +213,13 @@ func registerpiiCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "redact",
 			Short:   "Redact PII",
-			Long:    bartolocli.Markdown("Replaces detected PII with placeholders and returns the reverse mapping needed to restore the original text.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `entities` (array)\n- `entity_thresholds` (object)\n- `language` (string)\n- `regions` (array)\n- `text` (string)\n- `threshold` (number)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
+			Long:    bartolocli.Markdown("Replaces detected PII with placeholders and returns the reverse mapping needed to restore the original text.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `entities` (array)\n- `entity_thresholds` (object)\n- `language` (string)\n- `mappings` (object)\n- `regions` (array)\n- `text` (string)\n- `threshold` (number)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
 
 				bartolocli.MarkPassedFlags(cmd, params)
-				if bartolocli.PrintBodyExample(params, "{\n  \"entities\": [\n    \"entities\"\n  ],\n  \"entity_thresholds\": {},\n  \"language\": \"language\",\n  \"regions\": [\n    \"regions\"\n  ],\n  \"text\": \"text\",\n  \"threshold\": 0\n}") {
+				if bartolocli.PrintBodyExample(params, "{\n  \"entities\": [\n    \"entities\"\n  ],\n  \"entity_thresholds\": {},\n  \"language\": \"language\",\n  \"mappings\": {},\n  \"regions\": [\n    \"regions\"\n  ],\n  \"text\": \"text\",\n  \"threshold\": 0\n}") {
 					return nil
 				}
 				body, err := bartolocli.GetBodyWithFlags(cmd, "application/json", args[0:], params,
@@ -243,6 +241,12 @@ func registerpiiCommands(root *cobra.Command) {
 							FlagName:    "language",
 							Type:        "string",
 							Description: "",
+						},
+						{
+							Name:        "mappings",
+							FlagName:    "mappings",
+							Type:        "string-map",
+							Description: "The `mappings` returned by the earlier Redact calls of the same\n conversation. A value already in it keeps its placeholder, and new values\n are numbered after the highest existing index of their type, so\n `<PERSON_1>` refers to the same person on every call. The response returns\n these mappings merged with the new ones, ready for the next call.\n\n Every value in it of at least 3 characters is replaced wherever it\n appears in `text`, whatever `entities` and `threshold` select. At most\n 1000 entries, each value at most 512 characters. With `mappings`, `text`\n is limited to 100,000 characters.",
 						},
 						{
 							Name:        "regions",
@@ -281,7 +285,6 @@ func registerpiiCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -304,6 +307,12 @@ func registerpiiCommands(root *cobra.Command) {
 					FlagName:    "language",
 					Type:        "string",
 					Description: "",
+				},
+				{
+					Name:        "mappings",
+					FlagName:    "mappings",
+					Type:        "string-map",
+					Description: "The `mappings` returned by the earlier Redact calls of the same\n conversation. A value already in it keeps its placeholder, and new values\n are numbered after the highest existing index of their type, so\n `<PERSON_1>` refers to the same person on every call. The response returns\n these mappings merged with the new ones, ready for the next call.\n\n Every value in it of at least 3 characters is replaced wherever it\n appears in `text`, whatever `entities` and `threshold` select. At most\n 1000 entries, each value at most 512 characters. With `mappings`, `text`\n is limited to 100,000 characters.",
 				},
 				{
 					Name:        "regions",
@@ -388,7 +397,6 @@ func registerpiiCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)

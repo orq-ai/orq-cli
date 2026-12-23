@@ -106,6 +106,7 @@ func ParseArgv(argv []string, opts ParseArgvOptions) (GatewayFlags, []string, er
 	}
 
 	mcpAuthGiven := false
+	subscriptionGiven := false
 	captureGiven := ""
 	var otelGiven *bool
 	linkCommits := true
@@ -240,6 +241,10 @@ scan:
 			linkCommits = false
 		case opts.AllowSubscription && arg == "--subscription":
 			flags.Subscription = true
+		case arg == "--subscription":
+			// An agent without subscription support gets an orq-owned refusal
+			// instead of the flag being forwarded to an agent CLI that rejects it.
+			subscriptionGiven = true
 		case opts.Prompt != nil && slices.Contains(opts.Prompt.Flags, arg):
 			v, err := takeValue(arg, &i)
 			if err != nil {
@@ -271,7 +276,7 @@ scan:
 		if len(flags.HistoryZips) > 0 && !importOnly {
 			return flags, nil, fmt.Errorf("use history import flags with only export ZIPs and optional --dry-run, separately from Claude Code arguments")
 		}
-		if err := checkSessionFlags(flags, mcpAuthGiven, opts); err != nil {
+		if err := checkSessionFlags(flags, mcpAuthGiven, subscriptionGiven, opts); err != nil {
 			return flags, nil, err
 		}
 	}

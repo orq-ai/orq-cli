@@ -103,7 +103,6 @@ func registerbudgetsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -195,7 +194,6 @@ func registerbudgetsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddForceFlag(cmd)
 
@@ -237,7 +235,6 @@ func registerbudgetsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 
 		bartolocli.SetCustomFlags(cmd)
@@ -278,7 +275,6 @@ func registerbudgetsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 
 		cmd.Flags().Int64("limit", 0, "Page size, 1–200. Unset uses the server default (25).")
@@ -289,9 +285,9 @@ func registerbudgetsCommands(root *cobra.Command) {
 		cmd.Flags().Bool("is-active", false, "Optional filter: only return budgets with this active state.")
 		cmd.Flags().String("period", "", "Optional filter: only return budgets whose limits.period matches one of the listed values. Empty means no period filter.")
 		cmd.Flags().String("query", "", "Optional free-text query matched against a budget's scope target name and id.")
-		cmd.Flags().String("sort-by", "", "Field used to order the list. Unset orders by most-recently-updated. (one of: BUDGET_SORT_FIELD_EXPIRES_AT, BUDGET_SORT_FIELD_CREATED_AT, BUDGET_SORT_FIELD_UPDATED_AT)")
+		cmd.Flags().String("sort-by", "", "Field used to order the list. Unset orders by most-recently-updated. (one of: expires_at, created_at, updated_at)")
 		_ = cmd.RegisterFlagCompletionFunc("sort-by", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
-			return []string{"BUDGET_SORT_FIELD_EXPIRES_AT", "BUDGET_SORT_FIELD_CREATED_AT", "BUDGET_SORT_FIELD_UPDATED_AT"}, cobra.ShellCompDirectiveNoFileComp
+			return []string{"expires_at", "created_at", "updated_at"}, cobra.ShellCompDirectiveNoFileComp
 		})
 
 		bartolocli.SetCustomFlags(cmd)
@@ -338,7 +334,6 @@ func registerbudgetsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddBodyFieldFlags(cmd,
@@ -443,7 +438,6 @@ func registerbudgetsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)

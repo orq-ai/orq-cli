@@ -31,7 +31,7 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "create",
 			Short:   "Create an MCP gateway",
-			Long:    bartolocli.Markdown("Creates a client-facing MCP gateway that links one or more synced upstream servers and exposes a unified MCP endpoint.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `description` (string)\n- `display_name` (string, required)\n- `guardrails` (array)\n- `icons` (array)\n- `key` (string, required)\n- `mode` (string)\n- `plugins` (array)\n- `server_links` (array)\n- ... and 4 more fields\n\nRequired fields: `display_name`, `key`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
+			Long:    bartolocli.Markdown("Creates a client-facing MCP gateway that links one or more synced upstream servers and exposes a unified MCP endpoint.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `description` (string)\n- `display_name` (string, required)\n- `guardrails` (array)\n- `icons` (array)\n- `key` (string, required)\n- `mode` (string)\n- `plugins` (array)\n- `server_links` (array)\n- ... and 5 more fields\n\nRequired fields: `display_name`, `key`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -122,6 +122,12 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 							Type:        "string",
 							Description: "Website advertised to MCP clients; defaults to ORQ documentation when empty.",
 						},
+						{
+							Name:        "workspace_tools",
+							FlagName:    "workspace-tools",
+							Type:        "json",
+							Description: "Agents and deployments of the workspace served as MCP tools.",
+						},
 					},
 				)
 				if err != nil {
@@ -141,7 +147,6 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -227,6 +232,12 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 					Type:        "string",
 					Description: "Website advertised to MCP clients; defaults to ORQ documentation when empty.",
 				},
+				{
+					Name:        "workspace_tools",
+					FlagName:    "workspace-tools",
+					Type:        "json",
+					Description: "Agents and deployments of the workspace served as MCP tools.",
+				},
 			},
 		)
 
@@ -271,7 +282,6 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddForceFlag(cmd)
 
@@ -313,7 +323,6 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 
 		cmd.Flags().Int64("limit", 0, "Page size between 1 and 200. Defaults to 25.")
@@ -360,13 +369,12 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 
 		cmd.Flags().Int64("limit", 0, "Page size between 1 and 200. Defaults to 25.")
 		cmd.Flags().String("starting-after", "", "Cursor for the page after the given `exposed_name`. Mutually exclusive with `ending_before`.")
 		cmd.Flags().String("ending-before", "", "Cursor for the page before the given `exposed_name`. Mutually exclusive with `starting_after`.")
-		cmd.Flags().String("mcp-server-id", "", "Returns only tools contributed by this upstream server.")
+		cmd.Flags().String("mcp-server-id", "", "Returns only tools contributed by this upstream server. `workspace` returns only the agents and deployments the gateway serves.")
 
 		bartolocli.SetCustomFlags(cmd)
 
@@ -406,7 +414,6 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 
 		bartolocli.SetCustomFlags(cmd)
@@ -429,7 +436,7 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "update id",
 			Short:   "Update an MCP gateway",
-			Long:    bartolocli.Markdown("Updates mutable fields of an existing MCP gateway. Omitted optional fields keep their current values.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `clear_server_links` (boolean)\n- `clear_skill_ids` (boolean)\n- `description` (string)\n- `display_name` (string)\n- `expected_updated` (string)\n- `guardrails` (array)\n- `icons` (array)\n- `key` (string)\n- ... and 8 more fields\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `id` — Unique identifier of the MCP gateway."),
+			Long:    bartolocli.Markdown("Updates mutable fields of an existing MCP gateway. Omitted optional fields keep their current values.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `clear_server_links` (boolean)\n- `clear_skill_ids` (boolean)\n- `clear_workspace_tools` (boolean)\n- `description` (string)\n- `display_name` (string)\n- `expected_updated` (string)\n- `guardrails` (array)\n- `icons` (array)\n- ... and 10 more fields\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `id` — Unique identifier of the MCP gateway."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -451,6 +458,12 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 							FlagName:    "clear-skill-ids",
 							Type:        "bool",
 							Description: "Set true to stop serving every workspace skill; cannot be combined with `skill_ids`.",
+						},
+						{
+							Name:        "clear_workspace_tools",
+							FlagName:    "clear-workspace-tools",
+							Type:        "bool",
+							Description: "Set true to stop serving every agent and deployment; cannot be combined with `workspace_tools`.",
 						},
 						{
 							Name:        "description",
@@ -520,7 +533,7 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 							Name:        "sharing",
 							FlagName:    "sharing",
 							Type:        "json",
-							Description: "Which projects in the workspace may use this gateway. Defaults to every project.",
+							Description: "Which projects in the workspace may use this gateway. Omit to keep the current setting.",
 						},
 						{
 							Name:        "skill_ids",
@@ -544,6 +557,12 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 							Type:        "string",
 							Description: "Empty restores the default ORQ documentation website.",
 						},
+						{
+							Name:        "workspace_tools",
+							FlagName:    "workspace-tools",
+							Type:        "json",
+							Description: "Replaces the served agents and deployments. An empty array is treated as no change; use `clear_workspace_tools` to remove them all.",
+						},
 					},
 				)
 				if err != nil {
@@ -563,7 +582,6 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -580,6 +598,12 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 					FlagName:    "clear-skill-ids",
 					Type:        "bool",
 					Description: "Set true to stop serving every workspace skill; cannot be combined with `skill_ids`.",
+				},
+				{
+					Name:        "clear_workspace_tools",
+					FlagName:    "clear-workspace-tools",
+					Type:        "bool",
+					Description: "Set true to stop serving every agent and deployment; cannot be combined with `workspace_tools`.",
 				},
 				{
 					Name:        "description",
@@ -649,7 +673,7 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 					Name:        "sharing",
 					FlagName:    "sharing",
 					Type:        "json",
-					Description: "Which projects in the workspace may use this gateway. Defaults to every project.",
+					Description: "Which projects in the workspace may use this gateway. Omit to keep the current setting.",
 				},
 				{
 					Name:        "skill_ids",
@@ -672,6 +696,12 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 					FlagName:    "website-url",
 					Type:        "string",
 					Description: "Empty restores the default ORQ documentation website.",
+				},
+				{
+					Name:        "workspace_tools",
+					FlagName:    "workspace-tools",
+					Type:        "json",
+					Description: "Replaces the served agents and deployments. An empty array is treated as no change; use `clear_workspace_tools` to remove them all.",
 				},
 			},
 		)

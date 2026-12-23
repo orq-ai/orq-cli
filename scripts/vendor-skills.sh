@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Syncs the skills tree and the orq-trace and orq-trace-opencode plugins from orq-ai/assistant-plugins
+# Syncs the skills tree and the orq-trace, orq-trace-opencode and orq-trace-antigravity plugins from orq-ai/assistant-plugins
 # into the CLI for embedding. The result is committed so builds are hermetic.
 # Callers: .github/workflows/vendor-skills.yml opens a PR when assistant-plugins
 # releases, and CI re-runs it at the committed ref to prove the tree is
@@ -11,6 +11,7 @@ REF="${1:?usage: vendor-skills.sh <git-ref>}"
 DEST="cli/custom/skills/assets"
 TRACE_DEST="cli/custom/launch/assets/orq-trace"
 OPENCODE_SESSION_DEST="cli/custom/launch/assets/orq-trace-opencode"
+ANTIGRAVITY_DEST="cli/custom/launch/assets/orq-trace-antigravity"
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -25,7 +26,8 @@ resolved="$(git -C "$tmp/src" rev-parse HEAD)"
 skills="$tmp/out/skills"
 trace="$tmp/out/orq-trace"
 opencode_session="$tmp/out/orq-trace-opencode"
-mkdir -p "$skills" "$trace/.claude-plugin" "$opencode_session"
+antigravity="$tmp/out/orq-trace-antigravity"
+mkdir -p "$skills" "$trace/.claude-plugin" "$opencode_session" "$antigravity"
 cp -R "$tmp/src/skills/." "$skills/"
 
 # Only what the plugin runs: hooks and sources here, the manifest below.
@@ -53,6 +55,12 @@ for part in index.js src package.json; do
   cp -R "$tmp/src/plugins/orq-trace-opencode/$part" "$opencode_session/"
 done
 
+# The Antigravity plugin is copied as a whole into ~/.gemini/config/plugins by
+# `orq connect antigravity capture`, so it ships its manifest, hooks and sources.
+for part in plugin.json hooks.json hooks src package.json README.md CHANGELOG.md; do
+  cp -R "$tmp/src/plugins/orq-trace-antigravity/$part" "$antigravity/"
+done
+
 cat > "$skills/SOURCE.json" <<JSON
 {"repo": "$REPO", "ref": "$REF", "commit": "$resolved"}
 JSON
@@ -61,6 +69,9 @@ cat > "$trace/SOURCE.json" <<JSON
 JSON
 cat > "$opencode_session/SOURCE.json" <<JSON
 {"repo": "$REPO", "ref": "$REF", "commit": "$resolved", "path": "plugins/orq-trace-opencode"}
+JSON
+cat > "$antigravity/SOURCE.json" <<JSON
+{"repo": "$REPO", "ref": "$REF", "commit": "$resolved", "path": "plugins/orq-trace-antigravity"}
 JSON
 
 # The CLI embeds every top-level directory as a skill, so each needs a SKILL.md.
@@ -71,15 +82,16 @@ for dir in "$skills"/*/; do
   fi
 done
 
-rm -rf "$DEST" "$TRACE_DEST" "$OPENCODE_SESSION_DEST"
-mkdir -p "$(dirname "$DEST")" "$(dirname "$TRACE_DEST")" "$(dirname "$OPENCODE_SESSION_DEST")"
+rm -rf "$DEST" "$TRACE_DEST" "$OPENCODE_SESSION_DEST" "$ANTIGRAVITY_DEST"
+mkdir -p "$(dirname "$DEST")" "$(dirname "$TRACE_DEST")" "$(dirname "$OPENCODE_SESSION_DEST")" "$(dirname "$ANTIGRAVITY_DEST")"
 mv "$skills" "$DEST"
 mv "$trace" "$TRACE_DEST"
 mv "$opencode_session" "$OPENCODE_SESSION_DEST"
+mv "$antigravity" "$ANTIGRAVITY_DEST"
 
 # The binary embeds the working tree, but git commits only what it does not
 # ignore. A vendored file matching .gitignore would ship without being on main.
-ignored="$(git ls-files --others --ignored --exclude-standard -- "$DEST" "$TRACE_DEST" "$OPENCODE_SESSION_DEST")"
+ignored="$(git ls-files --others --ignored --exclude-standard -- "$DEST" "$TRACE_DEST" "$OPENCODE_SESSION_DEST" "$ANTIGRAVITY_DEST")"
 if [ -n "$ignored" ]; then
   printf 'error: vendored files are git-ignored, so they would not be committed:\n%s\n' "$ignored" >&2
   exit 1
@@ -87,4 +99,5 @@ fi
 
 echo "vendored the orq-trace plugin"
 echo "vendored the orq-trace-opencode plugin"
+echo "vendored the orq-trace-antigravity plugin"
 echo "vendored $(find "$DEST" -maxdepth 1 -mindepth 1 -type d | wc -l | tr -d ' ') skills from $resolved"

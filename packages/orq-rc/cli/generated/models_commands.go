@@ -91,7 +91,6 @@ func registermodelsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -150,7 +149,7 @@ func registermodelsCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "create",
 			Short:   "Create custom model",
-			Long:    bartolocli.Markdown("Creates a new custom model for the workspace. Provider credentials in the configuration are encrypted using the workspace encryption key before being persisted.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `benchmark_model` (string)\n- `configuration` (object, required)\n- `display_name` (string, required)\n- `has_functions` (boolean, required)\n- `id` (string, required)\n- `input_cost` (number, required)\n- `metadata` (object, required)\n- `model_developer` (string, required)\n- ... and 6 more fields\n\nRequired fields: `configuration`, `display_name`, `has_functions`, `id`, `input_cost`, `metadata`, `model_developer`, `model_family`, `model_id`, `model_type`, `output_cost`, `parameters`, `provider`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
+			Long:    bartolocli.Markdown("Creates a new custom model for the workspace. Provider credentials in the configuration are encrypted using the workspace encryption key before being persisted.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `benchmark_model` (string)\n- `configuration` (object, required)\n- `display_name` (string, required)\n- `has_functions` (boolean, required)\n- `id` (string, required)\n- `input_cost` (number, required)\n- `metadata` (object, required)\n- `model_developer` (string, required)\n- ... and 6 more fields\n\nRequired fields: `configuration`, `display_name`, `has_functions`, `id`, `input_cost`, `metadata`, `model_developer`, `model_family`, `model_id`, `model_type`, `output_cost`, `parameters`, `provider`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`). Map fields whose values are not always strings accept either a JSON object (keeps value types) or `key=value` pairs (sent as strings)."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -170,7 +169,7 @@ func registermodelsCommands(root *cobra.Command) {
 						{
 							Name:        "configuration",
 							FlagName:    "configuration",
-							Type:        "string-map",
+							Type:        "json-map",
 							Description: "",
 						},
 						{
@@ -264,7 +263,6 @@ func registermodelsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -279,7 +277,7 @@ func registermodelsCommands(root *cobra.Command) {
 				{
 					Name:        "configuration",
 					FlagName:    "configuration",
-					Type:        "string-map",
+					Type:        "json-map",
 					Description: "",
 				},
 				{
@@ -591,7 +589,6 @@ func registermodelsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -804,7 +801,7 @@ func registermodelsCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "create-openai-like",
 			Short:   "Create OpenAI-compatible custom model",
-			Long:    bartolocli.Markdown("Creates a custom model backed by any OpenAI-compatible endpoint. The platform calls the target API with the supplied credentials before saving the model.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `api_key` (string)\n- `auth_mode` (string)\n- `base_url` (string, required)\n- `benchmark_model` (string)\n- `cache_read_cost` (number)\n- `cache_write_cost` (number)\n- `configuration` (object)\n- `cost_per_image` (number)\n- ... and 15 more fields\n\nRequired fields: `base_url`, `display_name`, `model_id`, `model_type`, `region`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
+			Long:    bartolocli.Markdown("Creates a custom model backed by any OpenAI-compatible endpoint. The platform calls the target API with the supplied credentials before saving the model.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `api_key` (string)\n- `auth_mode` (string)\n- `base_url` (string, required)\n- `benchmark_model` (string)\n- `cache_read_cost` (number)\n- `cache_write_cost` (number)\n- `configuration` (object)\n- `cost_per_image` (number)\n- ... and 16 more fields\n\nRequired fields: `base_url`, `display_name`, `model_id`, `model_type`, `region`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -934,6 +931,12 @@ func registermodelsCommands(root *cobra.Command) {
 							Description: "",
 						},
 						{
+							Name:        "supports_responses_api",
+							FlagName:    "supports-responses-api",
+							Type:        "bool",
+							Description: "Use the OpenAI Responses API when validating this model and mark it as supporting the Responses API.",
+						},
+						{
 							Name:        "supports_strict_tool",
 							FlagName:    "supports-strict-tool",
 							Type:        "bool",
@@ -976,7 +979,6 @@ func registermodelsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -1101,6 +1103,12 @@ func registermodelsCommands(root *cobra.Command) {
 					Description: "",
 				},
 				{
+					Name:        "supports_responses_api",
+					FlagName:    "supports-responses-api",
+					Type:        "bool",
+					Description: "Use the OpenAI Responses API when validating this model and mark it as supporting the Responses API.",
+				},
+				{
 					Name:        "supports_strict_tool",
 					FlagName:    "supports-strict-tool",
 					Type:        "bool",
@@ -1201,7 +1209,6 @@ func registermodelsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -1275,7 +1282,6 @@ func registermodelsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddForceFlag(cmd)
 
@@ -1320,7 +1326,6 @@ func registermodelsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddForceFlag(cmd)
 
@@ -1380,7 +1385,6 @@ func registermodelsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -1444,7 +1448,6 @@ func registermodelsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -1490,7 +1493,6 @@ func registermodelsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 
 		bartolocli.SetCustomFlags(cmd)
@@ -1531,7 +1533,6 @@ func registermodelsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 
 		bartolocli.SetCustomFlags(cmd)
@@ -1572,7 +1573,6 @@ func registermodelsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 
 		bartolocli.SetCustomFlags(cmd)
@@ -1613,7 +1613,6 @@ func registermodelsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 
 		bartolocli.SetCustomFlags(cmd)
@@ -1720,7 +1719,6 @@ func registermodelsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -1995,7 +1993,6 @@ func registermodelsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -2186,7 +2183,7 @@ func registermodelsCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "update-openai-like id",
 			Short:   "Update OpenAI-compatible custom model",
-			Long:    bartolocli.Markdown("Updates an OpenAI-compatible custom model. `display_name`, `region` and `model_type` are required on every update. Live-re-probes the target API when `base_url` or `configuration.model_id` changes, using the stored encrypted api_key. The body carries no `metadata` field: metadata keys already stored on the model are preserved.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `auth_mode` (string)\n- `base_url` (string)\n- `benchmark_model` (string)\n- `cache_read_cost` (number)\n- `cache_write_cost` (number)\n- `configuration` (object)\n- `cost_per_image` (number)\n- `description` (string)\n- ... and 14 more fields\n\nRequired fields: `display_name`, `model_type`, `region`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `id` — The ID of the model"),
+			Long:    bartolocli.Markdown("Updates an OpenAI-compatible custom model. `display_name`, `region` and `model_type` are required on every update. Live-re-probes the target API when `base_url` or `configuration.model_id` changes, using the stored encrypted api_key. The body carries no `metadata` field: metadata keys already stored on the model are preserved.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `auth_mode` (string)\n- `base_url` (string)\n- `benchmark_model` (string)\n- `cache_read_cost` (number)\n- `cache_write_cost` (number)\n- `configuration` (object)\n- `cost_per_image` (number)\n- `description` (string)\n- ... and 15 more fields\n\nRequired fields: `display_name`, `model_type`, `region`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `id` — The ID of the model"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -2309,6 +2306,12 @@ func registermodelsCommands(root *cobra.Command) {
 							Description: "",
 						},
 						{
+							Name:        "supports_responses_api",
+							FlagName:    "supports-responses-api",
+							Type:        "bool",
+							Description: "",
+						},
+						{
 							Name:        "supports_strict_tool",
 							FlagName:    "supports-strict-tool",
 							Type:        "bool",
@@ -2351,7 +2354,6 @@ func registermodelsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -2465,6 +2467,12 @@ func registermodelsCommands(root *cobra.Command) {
 				{
 					Name:        "supports_image_edit",
 					FlagName:    "supports-image-edit",
+					Type:        "bool",
+					Description: "",
+				},
+				{
+					Name:        "supports_responses_api",
+					FlagName:    "supports-responses-api",
 					Type:        "bool",
 					Description: "",
 				},
@@ -2593,7 +2601,6 @@ func registermodelsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)
@@ -2742,7 +2749,6 @@ func registermodelsCommands(root *cobra.Command) {
 
 			},
 		}
-		bartolocli.HelpSection(parent, cmd, "AI Gateway")
 		parent.AddCommand(cmd)
 		bartolocli.AddBodyFlags(cmd)
 		bartolocli.AddExampleFlag(cmd)

@@ -39,6 +39,14 @@ func partitionConnectArgs(args []string) (agents, caps []string, err error) {
 	for _, id := range agentIDs() {
 		known[id] = true
 	}
+	aliasOf := map[string]string{}
+	for _, def := range launch.Agents() {
+		for _, alias := range def.Aliases {
+			if known[def.Name] {
+				aliasOf[alias] = def.Name
+			}
+		}
+	}
 	isCap := map[string]bool{}
 	for _, c := range connectCapabilities {
 		isCap[c] = true
@@ -48,6 +56,9 @@ func partitionConnectArgs(args []string) (agents, caps []string, err error) {
 		a = strings.ToLower(strings.TrimSpace(a))
 		if a == capOtelAlias {
 			a = capCapture
+		}
+		if id, ok := aliasOf[a]; ok {
+			a = id
 		}
 		if a == "" || seen[a] {
 			continue
@@ -340,7 +351,9 @@ Capabilities:
             the native metrics and logs exporters and installs the orq-trace
             plugin; for Codex it installs the orq-trace-codex plugin and stores its
             API key under CODEX_HOME; for OpenCode it lists the orq-trace-opencode
-            plugin in opencode.json. All three need a durable credential; without
+            plugin in opencode.json; for Antigravity it copies the
+            orq-trace-antigravity plugin into ~/.gemini/config/plugins and stores
+            its API key in ~/.gemini/orq. All four need a durable credential; without
             one, nothing is written. Inside a git repository it also offers
             'orq threads git setup', which links commits to the captured threads.
 
@@ -362,7 +375,8 @@ Claude's gateway is never part of the default set. It writes the routing
 ` + "`orq launch claude`" + ` sets per session into ~/.claude/settings.json, which every
 Claude Code session reads, so it is wired only when asked for. With
 ` + "`--subscription`" + ` Claude keeps its own login and its subscription pays; without
-it, the API key's workspace does.
+it, the API key's workspace does. Only agents with a supported subscription (` + subscriptionAgentList() + `)
+honor ` + "`--subscription`" + `; every other agent bills to the orq workspace.
 
 Reuses the credential from ` + "`orq setup`" + ` when there is one. With no credential at all, an ` +
 			`interactive run offers to log in and mint one. Undo with ` + "`orq disconnect`" + `. ` +
@@ -381,12 +395,12 @@ Agents: ` + strings.Join(agentIDs(), ", ") + `.`),
 	capSel = addCapabilityFlags(cmd.Flags())
 
 	f := cmd.Flags()
-	f.StringVar(&opts.apiKey, "api-key", "", "Use this API key for this run instead of the saved one")
+	f.StringVar(&opts.apiKey, "api-key", "", "Use this API key instead of the saved one. Gateway wiring may save a copy for the agent.")
 	f.BoolVarP(&opts.yes, "yes", "y", false, "Answer yes to every confirmation instead of being asked")
 	f.BoolVar(&opts.useLoginToken, "use-login-token", false, "capture: with no durable API key, write the login token instead (traces stop when it expires, in about an hour)")
 	f.BoolVar(&dryRun, "dry-run", false, "Show the files that would change, write nothing")
 	f.BoolVar(&status, "status", false, "Show what is wired on this machine, change nothing")
-	f.BoolVar(&opts.subscription, "subscription", false, subscriptionFlagHelp)
+	f.BoolVar(&opts.subscription, "subscription", false, subscriptionFlagHelp())
 	addScopeFlags(f, &opts)
 	return cmd
 }
@@ -1029,7 +1043,11 @@ func connectOtel(rep *reporter, opts *setupOptions, agents []string) (results []
 			}
 		}
 		if spec.connectTracePlugin != nil {
-			plugin := spec.connectTracePlugin(path, cred.key, endpoint, cred.source == sessionTokenSource)
+			plugin := func() tracePluginOutcome {
+				stop := rep.busy("%-8s %-9s %s plugin", id, capCapture, spec.tracePluginName)
+				defer stop()
+				return spec.connectTracePlugin(path, cred.key, endpoint, cred.source == sessionTokenSource)
+			}()
 			result.Plugin, result.PluginVersion, result.PluginNoKey = plugin.State, plugin.Version, plugin.NoKey
 			result.PluginSkipped, result.PluginError = plugin.Skipped, plugin.Error
 			switch {
@@ -1213,6 +1231,9 @@ func dryRunConnect(rep *reporter, opts *setupOptions, agents, caps []string) err
 			default:
 				if path, err := spec.providerConfig(false); err == nil && path != "" {
 					rep.info("%-8s gateway   %s", id, tilde(path))
+					if id == "opencode" {
+						rep.info("%-8s gateway   %s (owner-only API key file)", id, tilde(filepath.Join(filepath.Dir(path), "orq-gateway-*.key")))
+					}
 				}
 			}
 		}

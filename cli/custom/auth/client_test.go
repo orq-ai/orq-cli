@@ -422,3 +422,73 @@ func TestExchangeAccessTokenAddsRemedyToRejectedRefreshToken(t *testing.T) {
 		t.Errorf("error = %q, want it to name the server that rejected the session", err)
 	}
 }
+
+func TestParseAPIErrorBodyKeepsAnUnreadableErrorField(t *testing.T) {
+	got := ParseAPIErrorBody(http.StatusInternalServerError, []byte(`{"error":{"type":"server_error"}}`))
+	if !strings.Contains(strings.Join(got.Details, "\n"), `"server_error"`) {
+		t.Fatalf("Details = %q, want the raw body kept", got.Details)
+	}
+}
+
+func TestParseAPIErrorBodyIgnoresAnEmptyErrorFieldBesideAMessage(t *testing.T) {
+	for _, raw := range []string{`{"message":"Invalid body","error":""}`, `{"message":"Invalid body","error":{}}`} {
+		got := ParseAPIErrorBody(http.StatusBadRequest, []byte(raw))
+		if got.Summary != "Invalid body" || len(got.Details) != 0 {
+			t.Fatalf("%s: Summary = %q, Details = %q, want only the message", raw, got.Summary, got.Details)
+		}
+	}
+}
+
+func TestParseAPIErrorBodyKeepsTheErrorObjectFields(t *testing.T) {
+	cases := []struct {
+		name, body, summary, code string
+		details                   []string
+	}{
+		{
+			name:    "code becomes the code and the rest are details",
+			body:    `{"error":{"message":"Invalid value","type":"invalid_request_error","param":"input_file_id","code":"invalid_file"}}`,
+			summary: "Invalid value", code: "invalid_file",
+			details: []string{"code: invalid_file", "param: input_file_id", "type: invalid_request_error"},
+		},
+		{
+			name:    "structured fields stay JSON; null and empty ones are left out",
+			body:    `{"error":{"message":"All models failed","type":"","param":null,"code":502,"failures":[{"model":"a"}]}}`,
+			summary: "All models failed",
+			details: []string{"code: 502", `failures: [{"model":"a"}]`},
+		},
+		{
+			name:    "an error object beside a message is kept",
+			body:    `{"message":"Bad","error":{"code":"x","detail":"y"}}`,
+			summary: "Bad", code: "x",
+			details: []string{"code: x", "detail: y"},
+		},
+		{
+			name:    "a top-level code wins",
+			body:    `{"code":"outer","error":{"message":"Bad","code":"inner"}}`,
+			summary: "Bad", code: "outer",
+			details: []string{"code: inner"},
+		},
+		{
+			name:    "an inner message that is not the summary is kept",
+			body:    `{"message":"Bad","error":{"message":"upstream quota exceeded","type":"x"}}`,
+			summary: "Bad",
+			details: []string{"message: upstream quota exceeded", "type: x"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := ParseAPIErrorBody(http.StatusBadRequest, []byte(tc.body))
+			if got.Summary != tc.summary || got.Code != tc.code || strings.Join(got.Details, "\n") != strings.Join(tc.details, "\n") {
+				t.Fatalf("Summary = %q, Code = %q, Details = %q", got.Summary, got.Code, got.Details)
+			}
+		})
+	}
+}
+
+func TestParseAPIErrorBodyBoundsAnErrorObjectField(t *testing.T) {
+	body := `{"error":{"message":"Bad","failures":"` + strings.Repeat("x", 1000) + `"}}`
+	got := ParseAPIErrorBody(http.StatusBadRequest, []byte(body))
+	if len(got.Details) != 1 || len(got.Details[0]) > 450 || !strings.HasSuffix(got.Details[0], "…") {
+		t.Fatalf("Details = %q, want one bounded line", got.Details)
+	}
+}

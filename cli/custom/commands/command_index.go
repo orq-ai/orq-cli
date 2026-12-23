@@ -151,7 +151,7 @@ func CommandIndex(target *cobra.Command, full bool) Index {
 			Args:       args,
 			Short:      c.Short,
 			Aliases:    c.Aliases,
-			Group:      c.GroupID,
+			Group:      sectionOf(c),
 			Runnable:   c.Runnable(),
 			Deprecated: c.Deprecated,
 			BodyInput:  bodyInput,
@@ -159,6 +159,18 @@ func CommandIndex(target *cobra.Command, full bool) Index {
 		})
 	})
 	return index
+}
+
+// sectionOf is the help section a command belongs to: its own, or that of the
+// nearest parent that has one. Bartolo sections a generated group, not the
+// commands inside it.
+func sectionOf(c *cobra.Command) string {
+	for ; c != nil; c = c.Parent() {
+		if c.GroupID != "" {
+			return c.GroupID
+		}
+	}
+	return ""
 }
 
 func visibleWalk(target *cobra.Command, visit func(*cobra.Command, string)) {
