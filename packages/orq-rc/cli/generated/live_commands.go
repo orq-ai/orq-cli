@@ -26,7 +26,7 @@ func registerliveCommands(root *cobra.Command) {
 
 		var examples string
 
-		examples += "  " + parent.CommandPath() + " create-session session{idle_timeout_s: 15, model: openai/gpt-live-1.1, wake_policy.type: speech}, transport{sdp: <SDP offer>, type: webrtc}\n"
+		examples += "  " + parent.CommandPath() + " create-session session{idle_timeout_s: 15, model: openai/gpt-live-1.2, wake_policy.type: speech}, transport{sdp: <SDP offer>, type: webrtc}\n"
 
 		examples += "  " + parent.CommandPath() + " create-session --example\n"
 
@@ -39,7 +39,7 @@ func registerliveCommands(root *cobra.Command) {
 			RunE: func(cmd *cobra.Command, args []string) error {
 
 				bartolocli.MarkPassedFlags(cmd, params)
-				if bartolocli.PrintBodyExample(params, "{\n  \"session\": {\n    \"idle_timeout_s\": 15,\n    \"model\": \"openai/gpt-live-1.1\",\n    \"wake_policy\": {\n      \"type\": \"speech\"\n    }\n  },\n  \"transport\": {\n    \"sdp\": \"\\u003cSDP offer\\u003e\",\n    \"type\": \"webrtc\"\n  }\n}") {
+				if bartolocli.PrintBodyExample(params, "{\n  \"session\": {\n    \"idle_timeout_s\": 15,\n    \"model\": \"openai/gpt-live-1.2\",\n    \"wake_policy\": {\n      \"type\": \"speech\"\n    }\n  },\n  \"transport\": {\n    \"sdp\": \"\\u003cSDP offer\\u003e\",\n    \"type\": \"webrtc\"\n  }\n}") {
 					return nil
 				}
 				body, err := bartolocli.GetBodyWithFlags(cmd, "application/json", args[0:], params,

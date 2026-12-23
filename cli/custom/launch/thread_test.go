@@ -135,6 +135,33 @@ func TestParseArgvChecksSessionFlagsAgainstTheFinalState(t *testing.T) {
 	}
 }
 
+// --subscription on an agent without a subscription login is an orq-owned
+// refusal, not a flag silently forwarded for the agent's own CLI to reject.
+func TestParseArgvRefusesSubscriptionOnAgentsWithoutIt(t *testing.T) {
+	for _, def := range Agents() {
+		_, _, err := ParseArgv([]string{"--subscription"}, def.ParseOptions())
+		if def.SubscriptionAuth {
+			if err != nil {
+				t.Errorf("%s: accepted --subscription in help but refused it: %v", def.Name, err)
+			}
+			continue
+		}
+		if err == nil || !strings.Contains(err.Error(), "--subscription is not supported for this agent") {
+			t.Errorf("%s: --subscription err = %v, want an orq-owned refusal", def.Name, err)
+		}
+		// After -- it is the agent's own flag and passes through untouched.
+		flags, rest, err := ParseArgv([]string{"--", "--subscription"}, def.ParseOptions())
+		if err != nil || flags.Subscription || !slices.Equal(rest, []string{"--subscription"}) {
+			t.Errorf("%s: -- --subscription: flags=%+v rest=%v err=%v", def.Name, flags, rest, err)
+		}
+		// Help wins over the refusal, as it does for the session flags.
+		flags, _, err = ParseArgv([]string{"--subscription", "--help"}, def.ParseOptions())
+		if err != nil || !flags.Help {
+			t.Errorf("%s: --subscription --help: flags=%+v err=%v", def.Name, flags, err)
+		}
+	}
+}
+
 func TestParseArgvScopesSessionFlagsToAgentsThatHonourThem(t *testing.T) {
 	supported := []string{"claude", "codex", "opencode", "kilo", "gemini"}
 	// antigravity sends the thread and metadata headers but takes no MCP env auth.
@@ -811,6 +838,16 @@ func TestHelpListsSessionFlagsOnlyWhereAccepted(t *testing.T) {
 		}
 		if got := strings.Contains(help, "--thread-id"); got != def.RequestHeaders {
 			t.Errorf("%s: --thread-id in help = %v, accepted = %v", def.Name, got, def.RequestHeaders)
+		}
+		if got := strings.Contains(help, "--subscription"); got != def.SubscriptionAuth {
+			t.Errorf("%s: --subscription in help = %v, accepted = %v", def.Name, got, def.SubscriptionAuth)
+		}
+		if def.SubscriptionAuth {
+			// The help says which models the subscription serves, so it cannot
+			// promise a model the guard will reject.
+			if !strings.Contains(help, "("+def.SubscriptionServes+").") {
+				t.Errorf("%s: --subscription help does not name (%s):\n%s", def.Name, def.SubscriptionServes, help)
+			}
 		}
 		if got := strings.Contains(help, "credential this launch resolved"); got != def.MCPEnvAuth {
 			t.Errorf("%s: credential note in help = %v", def.Name, got)

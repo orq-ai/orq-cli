@@ -33,7 +33,7 @@ func registerdecisionsCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "create",
 			Short:   "Decisions",
-			Long:    bartolocli.Markdown("**Beta.** Evaluate content against named questions and receive structured answers, probabilities, and usage costs. Send the content as `state` and define each entry in `questions` as:\n\n- `noul`: estimate the probability that a statement is true.\n- `choice`: select an option from a set.\n- `score`: rate the content on an ordered scale.\n- `box`: locate one target in an image and return its bounding box. Beta, TypeSafe `jev-preview` only.\n\nInstructions and criteria accept strings or structured JSON. TypeSafe models also accept inline images through `assets` (beta).\n\nUse a model that supports native Decisions. Configure ordered `fallbacks`, optional `retry`, `timeout.call_timeout` in milliseconds, and an exact-match `cache`. Each retry and fallback gets a fresh timeout; when `retry` is omitted, the gateway retries twice before moving to the next fallback. The response identifies the model that answered.\n\nRequires the `classify` API-key permission. PII plugins and guardrails are not applied. See the [Decisions guide](/ai-gateway/features/decisions) for supported models, probability interpretation, and refusals.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `assets` (object)\n- `cache` (object)\n- `fallback_on_codes` (array | null)\n- `fallbacks` (array | null)\n- `identity` (object)\n- `metadata` (object)\n- `model` (string, required)\n- `name` (string)\n- ... and 6 more fields\n\nRequired fields: `model`, `questions`, `state`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`). Map fields whose values are not always strings accept either a JSON object (keeps value types) or `key=value` pairs (sent as strings)."),
+			Long:    bartolocli.Markdown("**Beta.** Evaluate content against named questions and receive structured answers, probabilities, and usage costs. Send the content as `state` and define each entry in `questions` as:\n\n- `noul`: estimate the probability that a statement is true.\n- `choice`: select an option from a set.\n- `score`: rate the content on an ordered scale.\n- `box`: locate one target in an image and return its bounding box. Beta, TypeSafe `jev-preview` only.\n\nInstructions and criteria accept strings or structured JSON. TypeSafe models also accept inline images through `assets` (beta).\n\nUse a model that supports native Decisions. Configure ordered `fallbacks`, optional `retry`, `timeout.call_timeout` in milliseconds, and an exact-match `cache`. Each retry and fallback gets a fresh timeout; when `retry` is omitted, the gateway retries twice before moving to the next fallback. The response identifies the model that answered.\n\nRequires the `classify` API-key permission. PII plugins and guardrails are not applied. See the [Decisions guide](/ai-gateway/features/decisions) for supported models, probability interpretation, and refusals.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `assets` (object)\n- `cache` (object)\n- `fallback_on_codes` (array | null)\n- `fallbacks` (array | null)\n- `identity` (object)\n- `inference_geo` (string)\n- `long_context` (boolean)\n- `metadata` (object)\n- ... and 8 more fields\n\nRequired fields: `model`, `questions`, `state`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`). Map fields whose values are not always strings accept either a JSON object (keeps value types) or `key=value` pairs (sent as strings)."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -73,6 +73,21 @@ func registerdecisionsCommands(root *cobra.Command) {
 							FlagName:    "identity",
 							Type:        "json",
 							Description: "The identity to attach to the trace.",
+						},
+						{
+							Name:        "inference_geo",
+							FlagName:    "inference-geo",
+							Type:        "enum-string",
+							Description: "TypeSafe only. Set to us to restrict inference to the United States at 1.1 times the applicable token price. Omit for automatic routing. All fallbacks must use TypeSafe.",
+							Enum: []string{
+								"us",
+							},
+						},
+						{
+							Name:        "long_context",
+							FlagName:    "long-context",
+							Type:        "bool",
+							Description: "TypeSafe only. Opt in to the experimental 262k token limit per request and per question, including state, at the same token price. Defaults to 64k per request and 32k per question. All fallbacks must use TypeSafe.",
 						},
 						{
 							Name:        "metadata",
@@ -181,6 +196,21 @@ func registerdecisionsCommands(root *cobra.Command) {
 					FlagName:    "identity",
 					Type:        "json",
 					Description: "The identity to attach to the trace.",
+				},
+				{
+					Name:        "inference_geo",
+					FlagName:    "inference-geo",
+					Type:        "enum-string",
+					Description: "TypeSafe only. Set to us to restrict inference to the United States at 1.1 times the applicable token price. Omit for automatic routing. All fallbacks must use TypeSafe.",
+					Enum: []string{
+						"us",
+					},
+				},
+				{
+					Name:        "long_context",
+					FlagName:    "long-context",
+					Type:        "bool",
+					Description: "TypeSafe only. Opt in to the experimental 262k token limit per request and per question, including state, at the same token price. Defaults to 64k per request and 32k per question. All fallbacks must use TypeSafe.",
 				},
 				{
 					Name:        "metadata",
