@@ -579,7 +579,7 @@ func TestConnectStatusIsReadOnly(t *testing.T) {
 	resetSetupMemos(t)
 
 	var out strings.Builder
-	t.Cleanup(atTerminal(t, &out))
+	t.Cleanup(atTerminal(t, &out, &out))
 
 	// Bare and without a TTY, where plain connect refuses: status just answers.
 	cmd := NewConnectCommand()
@@ -925,7 +925,7 @@ func TestConnectStatusAppliesTheSameFiltersAsConnect(t *testing.T) {
 	}
 
 	var out strings.Builder
-	t.Cleanup(atTerminal(t, &out))
+	t.Cleanup(atTerminal(t, &out, &out))
 
 	run := func(args ...string) string {
 		out.Reset()
@@ -1205,7 +1205,7 @@ func TestConnectStatusReportsSkillsAlongsideAnUnwirableGateway(t *testing.T) {
 	}
 
 	var out strings.Builder
-	t.Cleanup(atTerminal(t, &out))
+	t.Cleanup(atTerminal(t, &out, &out))
 
 	status := NewConnectCommand()
 	status.SetArgs([]string{"--status", "claude", "gateway", "skills"})
@@ -1241,9 +1241,9 @@ func TestConnectSkillsDryRunWritesNothing(t *testing.T) {
 }
 
 // captureOutput collects what a command's reporter writes, so a test can
-// assert on the report rather than on the filesystem. The reporter writes to
-// bartolocli.Stderr (see splash.go's newReporter), not os.Stdout, so this
-// redirects that stream rather than piping the process's real stdout.
+// assert on the report rather than on the filesystem. connect and disconnect
+// report on bartolocli.Stderr (see splash.go's newReporter), so this redirects
+// that stream rather than piping the process's real stdout.
 func captureOutput(t *testing.T, fn func()) string {
 	t.Helper()
 	var out strings.Builder
@@ -1254,13 +1254,12 @@ func captureOutput(t *testing.T, fn func()) string {
 	return out.String()
 }
 
-// atTerminal sends both streams to w as a person at a terminal reads them: a
-// status report on stdout, its notices on stderr beside it. Colour is off, so a
-// row can be matched on its glyph.
-func atTerminal(t *testing.T, w io.Writer) (restore func()) {
+// atTerminal reads the two streams as a person at a terminal would, with colour
+// off so a row can be matched on its glyph. It returns the undo.
+func atTerminal(t *testing.T, stdout, stderr io.Writer) (restore func()) {
 	t.Setenv("NO_COLOR", "1")
 	prevOut, prevErr, prevHuman := bartolocli.Stdout, bartolocli.Stderr, humanOutput
-	bartolocli.Stdout, bartolocli.Stderr, humanOutput = w, w, func() bool { return true }
+	bartolocli.Stdout, bartolocli.Stderr, humanOutput = stdout, stderr, func() bool { return true }
 	return func() { bartolocli.Stdout, bartolocli.Stderr, humanOutput = prevOut, prevErr, prevHuman }
 }
 
@@ -1268,7 +1267,7 @@ func atTerminal(t *testing.T, w io.Writer) (restore func()) {
 func captureStatus(t *testing.T, fn func()) string {
 	t.Helper()
 	var out strings.Builder
-	defer atTerminal(t, &out)()
+	defer atTerminal(t, &out, &out)()
 	fn()
 	return out.String()
 }
@@ -3685,7 +3684,7 @@ func TestConnectStatusHintKeepsTheNamedCapabilities(t *testing.T) {
 	resetSetupMemos(t)
 
 	var out strings.Builder
-	t.Cleanup(atTerminal(t, &out))
+	t.Cleanup(atTerminal(t, &out, &out))
 
 	cmd := NewConnectCommand()
 	cmd.SetArgs([]string{"--status", "mcp"})
@@ -4240,9 +4239,7 @@ func TestConnectStatusReportIsOnStdout(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Chdir(t.TempDir())
 	var stdout, stderr strings.Builder
-	prevOut, prevErr, prevHuman := bartolocli.Stdout, bartolocli.Stderr, humanOutput
-	bartolocli.Stdout, bartolocli.Stderr, humanOutput = &stdout, &stderr, func() bool { return true }
-	t.Cleanup(func() { bartolocli.Stdout, bartolocli.Stderr, humanOutput = prevOut, prevErr, prevHuman })
+	t.Cleanup(atTerminal(t, &stdout, &stderr))
 
 	c := NewConnectCommand()
 	c.SetArgs([]string{"status", "claude", "mcp"})
@@ -4251,5 +4248,64 @@ func TestConnectStatusReportIsOnStdout(t *testing.T) {
 	}
 	if !strings.Contains(stdout.String(), "nothing wired for claude") || stderr.String() != "" {
 		t.Errorf("stdout = %q, stderr = %q, want the report on stdout alone", stdout.String(), stderr.String())
+	}
+}
+
+// A script has only the payload to go on: every warn row needs its reason in it,
+// and a capability an agent lacks must not vanish.
+func TestConnectStatusJSONCarriesEveryReason(t *testing.T) {
+	home := connectStatusHarness(t)
+	dir := filepath.Join(home, ".claude")
+	t.Setenv("CLAUDE_CONFIG_DIR", dir)
+	t.Setenv("ANTHROPIC_BASE_URL", "")
+	saved := claudeManagedDir
+	claudeManagedDir = filepath.Join(home, "managed")
+	t.Cleanup(func() { claudeManagedDir = saved })
+	project := t.TempDir()
+	for _, d := range []string{dir, filepath.Join(project, ".claude")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeSettings(t, filepath.Join(dir, "settings.json"), map[string]any{"env": map[string]any{"ANTHROPIC_BASE_URL": launch.DefaultClaudeGatewayURL}})
+	writeSettings(t, filepath.Join(project, ".claude", "settings.json"), map[string]any{"env": map[string]any{"ANTHROPIC_BASE_URL": "https://proxy.example.com"}})
+	t.Chdir(project)
+
+	status := func(args ...string) (statusReport, string) {
+		t.Helper()
+		var stdout, stderr strings.Builder
+		prevOut, prevErr := bartolocli.Stdout, bartolocli.Stderr
+		bartolocli.Stdout, bartolocli.Stderr = &stdout, &stderr
+		defer func() { bartolocli.Stdout, bartolocli.Stderr = prevOut, prevErr }()
+		viper.Set("output-format", "json")
+		defer viper.Set("output-format", "")
+		c := NewConnectCommand()
+		c.SetArgs(append([]string{"status"}, args...))
+		if err := c.Execute(); err != nil {
+			t.Fatalf("connect status %v: %v", args, err)
+		}
+		var report statusReport
+		if err := json.Unmarshal([]byte(stdout.String()), &report); err != nil {
+			t.Fatalf("stdout is not one JSON document: %v\n%s", err, stdout.String())
+		}
+		return report, stderr.String()
+	}
+
+	report, stderr := status("claude", "gateway")
+	if len(report.Wired) != 1 || report.Wired[0].Status != "warn" {
+		t.Errorf("wired = %+v, want one warn row for the overridden route", report.Wired)
+	}
+	found := false
+	for _, w := range report.Warnings {
+		found = found || strings.Contains(w, "proxy.example.com")
+	}
+	if !found || !strings.Contains(stderr, "proxy.example.com") {
+		t.Errorf("warnings = %q, stderr = %q, want the override in both", report.Warnings, stderr)
+	}
+
+	report, _ = status("pi", "mcp")
+	want := []capabilityGap{{Agent: "pi", Capability: capMCP}}
+	if !slices.Equal(report.Unsupported, want) || len(report.Wired) != 0 || len(report.Unwired) != 0 {
+		t.Errorf("report = %+v, want only unsupported %+v", report, want)
 	}
 }

@@ -120,8 +120,6 @@ An interactive `orq setup` ends by offering to connect the agents it detects, so
 
 Between signing in and creating the key, setup asks which project to work in. It skips itself automatically at zero or one project — there is nothing to choose — and never offers to create one. `--project <id|key|name>` pre-answers it for a non-interactive run; `--no-project` skips it and leaves the session unscoped. An `--api-key` run skips it entirely, since there is no session for a project choice to narrow.
 
-`orq connect status` prints what is wired, from both scopes. At a terminal it is a table; with `-o json`, or off a terminal, it is `{"wired": [{agent, capability, scope, workspace, path, status, warning}], "unwired": [agent]}`, where `status` is `pass` or `warn` and empty fields are left out. Warnings stay on stderr.
-
 Supported coding agents: `codex`, `opencode`, `kimi`, `kilo`, `pi`, `omp`. `claude` also gets persistent gateway wiring, opt-in: its gateway is never part of the default set, and `orq connect claude --gateway` writes the routing `orq launch claude` sets per session into `~/.claude/settings.json`, which every Claude Code session reads. It also receives `skills`, `mcp` and `capture`. `cursor` receives `skills` and `mcp` only: `orq connect cursor` writes the orq MCP server into `~/.cursor/mcp.json` and installs the skills where Cursor reads them. Gateway routing for Cursor is not wired. Cursor shares `.agents/skills` with the other agents that read it, so `orq disconnect cursor` without a capability removes those skills for all of them, as `orq disconnect codex` does; use `orq disconnect cursor mcp` to drop only the MCP entry.
 
 Connect handles four capabilities: `gateway`, `otel`, `skills` and `mcp`. Name none and it writes the ones the agent can take. `orq connect claude mcp` writes the orq MCP server's URL into the agent's own config and **nothing else** — no key, no header, no bearer variable — and the agent logs in to that server itself; the command prints its login step. `pi` has no MCP support at all and says so rather than reporting a wire.
@@ -134,7 +132,9 @@ This capability disables native trace export and installs the `orq-trace` plugin
 
 `--global` (the default) writes machine-wide, `--local` writes to this project: `mcp` goes into the agent's project config file (`.mcp.json`, `.codex/config.toml`, `opencode.json`, `kilo.json`, `.kimi-code/mcp.json`, `.cursor/mcp.json`), and `skills` into `./.claude/skills` for Claude Code and `./.agents/skills` for every other agent — the two directories `npx skills` uses, anchored at the directory you run from. Add the directories it writes to `.gitignore`; connect names them, and the links point into `~/.orq`. `gateway` and `otel` are machine-wide whatever the flag says. `--local` is refused from your home directory, where the config it would produce would follow you into every session started from home. A bare `orq disconnect` removes both scopes; a local install made from another directory is counted and left for a `--local` run from there. Codex loads its project config only for a repository marked trusted in `~/.codex/config.toml`; connect prints the line to add.
 
-`orq connect status` emits the abbreviated installed bundle version only when
+`orq connect status` prints what is wired, from both scopes: a table at a
+terminal, JSON otherwise (the shape is in `orq connect status --help`). Its table
+shows the abbreviated installed bundle version only when
 `skills` is requested and a selected agent has a recorded permanent link visible
 in the current global or local view. `orq doctor` shows the same version in its
 skills check, and `orq doctor -o json` returns the full value at

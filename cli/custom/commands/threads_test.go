@@ -4,8 +4,6 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
-
-	bartolocli "github.com/orq-ai/bartolo/cli"
 )
 
 func TestThreadsGitStatusReportIsOnStdout(t *testing.T) {
@@ -14,9 +12,7 @@ func TestThreadsGitStatusReportIsOnStdout(t *testing.T) {
 		t.Fatalf("git init: %v: %s", err, out)
 	}
 	var stdout, stderr strings.Builder
-	prevOut, prevErr, prevHuman := bartolocli.Stdout, bartolocli.Stderr, humanOutput
-	bartolocli.Stdout, bartolocli.Stderr, humanOutput = &stdout, &stderr, func() bool { return true }
-	t.Cleanup(func() { bartolocli.Stdout, bartolocli.Stderr, humanOutput = prevOut, prevErr, prevHuman })
+	t.Cleanup(atTerminal(t, &stdout, &stderr))
 
 	c := NewThreadsCommand()
 	c.SetArgs([]string{"git", "status", "--repo", repo})
