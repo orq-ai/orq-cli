@@ -24,17 +24,18 @@ const codexCaptureHelp = `  --capture <mode>      workspace (default): capture t
 
 func codexAgent() AgentDef {
 	return AgentDef{
-		Name:             "codex",
-		Binary:           "codex",
-		Label:            "OpenAI Codex CLI",
-		InstallHint:      "npm install -g @openai/codex",
-		FetchesModels:    true,
-		AllowModels:      false,
-		SubscriptionAuth: true,
-		MCPEnvAuth:       true,
-		RequestHeaders:   true,
-		Capturable:       true,
-		CaptureHelp:      codexCaptureHelp,
+		Name:               "codex",
+		Binary:             "codex",
+		Label:              "OpenAI Codex CLI",
+		InstallHint:        "npm install -g @openai/codex",
+		FetchesModels:      true,
+		AllowModels:        false,
+		SubscriptionAuth:   true,
+		SubscriptionServes: "openai/",
+		MCPEnvAuth:         true,
+		RequestHeaders:     true,
+		Capturable:         true,
+		CaptureHelp:        codexCaptureHelp,
 		Prompt: &PromptMapping{
 			Flags: []string{"-p", "--prompt"},
 			// Only the subcommand, no approval or sandbox flag: those are
@@ -255,10 +256,10 @@ func ParseCodexInstalledPlugins(out string) ([]CodexInstalledPlugin, error) {
 	return list.Installed, nil
 }
 
-// restrictToOpenAIModels keeps a --chatgpt launch on models a ChatGPT subscription can serve; the gateway rejects any other.
+// restrictToOpenAIModels keeps a --subscription launch on models a ChatGPT subscription can serve; the gateway rejects any other.
 func restrictToOpenAIModels(resolved *GatewayConfig) error {
 	if !isOpenAIModel(resolved.GatewayModel) {
-		return fmt.Errorf("--chatgpt bills calls to your ChatGPT subscription, which serves only openai/ models; got %q", resolved.GatewayModel)
+		return fmt.Errorf("--subscription bills calls to your ChatGPT subscription, which serves only openai/ models; got %q", resolved.GatewayModel)
 	}
 	openAI := resolved.GatewayModels[:0:0]
 	for _, model := range resolved.GatewayModels {
@@ -302,8 +303,9 @@ func codexHeaderArgs(headers []RequestHeader) []string {
 // live in one place and each command only formats them. An empty model or
 // modelCatalogPath omits that key rather than writing a blank one.
 //
-// chatGPT keeps codex's own ChatGPT login as the model credential, so calls
-// run on the user's subscription; the orq key then rides in x-orq-api-key.
+// chatGPT (--subscription) keeps codex's own ChatGPT login as the model
+// credential, so calls run on the user's subscription; the orq key then rides
+// in x-orq-api-key.
 func CodexProviderSettings(model, baseURL, modelCatalogPath string, chatGPT bool) [][2]string {
 	settings := [][2]string{}
 	if model != "" {
@@ -341,7 +343,7 @@ func BuildCodexOverrideArgs(model, baseURL, modelCatalogPath string) []string {
 	return codexOverrideArgs(CodexProviderSettings(model, baseURL, modelCatalogPath, false))
 }
 
-// BuildCodexChatGPTOverrideArgs is BuildCodexOverrideArgs for --chatgpt.
+// BuildCodexChatGPTOverrideArgs is BuildCodexOverrideArgs for --subscription.
 func BuildCodexChatGPTOverrideArgs(model, baseURL, modelCatalogPath string) []string {
 	return codexOverrideArgs(CodexProviderSettings(model, baseURL, modelCatalogPath, true))
 }

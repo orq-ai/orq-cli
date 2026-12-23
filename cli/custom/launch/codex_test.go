@@ -162,6 +162,10 @@ func TestCodexResolveSubscription(t *testing.T) {
 	ctx = codexCtx(nil, GatewayFlags{Subscription: true, Model: "anthropic/claude-sonnet-5"}, okProbe)
 	if _, err := resolveCodex(ctx); err == nil || !strings.Contains(err.Error(), "openai/") {
 		t.Fatalf("non-OpenAI model under --subscription: err = %v", err)
+	} else if strings.Contains(err.Error(), "--chatgpt") {
+		t.Fatalf("subscription guard still names the old --chatgpt flag: %v", err)
+	} else if !strings.Contains(err.Error(), "--subscription") {
+		t.Fatalf("subscription guard does not name --subscription: %v", err)
 	}
 }
 

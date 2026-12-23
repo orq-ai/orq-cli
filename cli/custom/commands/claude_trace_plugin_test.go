@@ -301,6 +301,11 @@ func TestSetupShowsTheTracePluginAndOffersGitLinking(t *testing.T) {
 	if len(results) != 1 || !strings.Contains(results[0].OtelPlugin, "installed 0.7.0") || results[0].OtelPluginError != "" {
 		t.Fatalf("setup omitted the plugin: %+v", results)
 	}
+	// finalScreen owns the per-wire report: neither a progress line nor a ✓
+	// row belongs beneath it.
+	if strings.Contains(progress.String(), "plugin") {
+		t.Errorf("setup final-screen run printed a per-wire plugin line:\n%s", progress.String())
+	}
 	var screen strings.Builder
 	printFinalScreen(&reporter{w: &screen}, results, nil, true, opts)
 	if !strings.Contains(screen.String(), launch.TracePluginName) {

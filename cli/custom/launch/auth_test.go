@@ -19,7 +19,8 @@ import (
 	"orq/cli/custom/auth"
 )
 
-// Only a 401 proves the saved key invalid. Route permissions, throttling,
+// Only a 401 proves the saved key invalid. A 403 that names missing workspace
+// read permission proves it valid, so it is reused silently. Throttling,
 // incomplete responses, and outages preserve it with a warning.
 func TestReuseAfterCheck(t *testing.T) {
 	cases := []struct {
@@ -30,6 +31,7 @@ func TestReuseAfterCheck(t *testing.T) {
 	}{
 		{"accepted", nil, true, false},
 		{"401 unauthorized", &auth.APIError{Status: http.StatusUnauthorized, Msg: "no"}, false, false},
+		{"403 needs workspace read", &auth.APIError{Status: http.StatusForbidden, Reason: reasonNeedsReadPermission, Msg: "no"}, true, false},
 		{"403 forbidden", &auth.APIError{Status: http.StatusForbidden, Msg: "no"}, true, true},
 		{"200 no workspace key", auth.ErrNoWorkspaceKey, true, true},
 		{"other 4xx", &auth.APIError{Status: http.StatusBadRequest, Msg: "bad"}, true, true},
@@ -868,16 +870,21 @@ func TestResolveCredentialsDropsRejectedGatewayKey(t *testing.T) {
 func TestResolveCredentialsPreservesInconclusiveGatewayKey(t *testing.T) {
 	for _, injectedToken := range []string{"", "workspace-token"} {
 		t.Run("env="+injectedToken, func(t *testing.T) {
-			for _, verdict := range []error{
-				&auth.APIError{Status: 403, Msg: "project key cannot access settings"},
-				&auth.APIError{Status: 429, Msg: "rate limited"},
-				&auth.APIError{Status: 503, Msg: "unavailable"},
-				auth.ErrNoWorkspaceKey,
-				errors.New("connection refused"),
+			for _, verdict := range []struct {
+				name     string
+				err      error
+				wantWarn bool
+			}{
+				{"403 needs workspace read", &auth.APIError{Status: 403, Reason: reasonNeedsReadPermission, Msg: "not authorized"}, false},
+				{"403 other", &auth.APIError{Status: 403, Msg: "project key cannot access settings"}, true},
+				{"429", &auth.APIError{Status: 429, Msg: "rate limited"}, true},
+				{"503", &auth.APIError{Status: 503, Msg: "unavailable"}, true},
+				{"no workspace key", auth.ErrNoWorkspaceKey, true},
+				{"transport", errors.New("connection refused"), true},
 			} {
-				t.Run(verdict.Error(), func(t *testing.T) {
+				t.Run(verdict.name, func(t *testing.T) {
 					previous := validateReusableKey
-					validateReusableKey = func(*auth.Client, string) error { return verdict }
+					validateReusableKey = func(*auth.Client, string) error { return verdict.err }
 					t.Cleanup(func() { validateReusableKey = previous })
 					future := time.Now().Add(time.Hour).Format(time.RFC3339)
 					srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -921,8 +928,8 @@ func TestResolveCredentialsPreservesInconclusiveGatewayKey(t *testing.T) {
 					if readErr != nil {
 						t.Fatal(readErr)
 					}
-					if !strings.Contains(string(warning), "using the saved key anyway") {
-						t.Fatalf("inconclusive key reuse must warn: %s", warning)
+					if gotWarn := strings.Contains(string(warning), "using the saved key anyway"); gotWarn != verdict.wantWarn {
+						t.Fatalf("warning present = %v, want %v: %s", gotWarn, verdict.wantWarn, warning)
 					}
 					if err != nil {
 						t.Fatal(err)

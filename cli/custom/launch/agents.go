@@ -89,6 +89,9 @@ type AgentDef struct {
 	CaptureHelp string
 	// SubscriptionAuth agents accept --subscription: the agent keeps its own subscription login (ChatGPT, Claude) as the model credential and calls still go through the gateway.
 	SubscriptionAuth bool
+	// SubscriptionServes is the model prefix that subscription can bill, for
+	// the --subscription help of a SubscriptionAuth agent.
+	SubscriptionServes string
 	// MCPEnvAuth agents accept --mcp-auth env: launch can write their session MCP entry with a reference to ORQ_API_KEY.
 	MCPEnvAuth bool
 	// RequestHeaders agents accept --thread-id and --metadata: launch can make them send those headers on their model calls.

@@ -94,6 +94,7 @@ func TestErrorPayloadAPICodeSources(t *testing.T) {
 	}{
 		{name: "string code in the body", status: 400, body: `{"code":"invalid_request_body","message":"bad"}`, wantCode: "invalid_request_body"},
 		{name: "code from the docs link", status: 401, body: `{"message":"no","doc_url":"https://docs.orq.ai/errors/authentication_required"}`, wantCode: "authentication_required", wantDocs: "https://docs.orq.ai/errors/authentication_required"},
+		{name: "code inside an error object", status: 403, body: `{"error":{"message":"Missing permission: batches.execute","type":"permission_error","code":"permission_denied"}}`, wantCode: "permission_denied"},
 		{name: "numeric code is not a code", status: 403, body: `{"code":7,"message":"Project out of scope for this API key."}`, wantCode: "http_403"},
 		{name: "no body falls back to the status", status: 502, body: "bad gateway", wantCode: "http_502"},
 	}

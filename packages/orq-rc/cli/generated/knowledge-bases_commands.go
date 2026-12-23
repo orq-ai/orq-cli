@@ -1190,6 +1190,8 @@ func registerknowledgeBasesCommands(root *cobra.Command) {
 		}
 		parent.AddCommand(cmd)
 
+		cmd.Flags().Int64("byte-size", 0, "Exact file size in bytes. When supplied, the upload must match this size and the URL reserves this size. Without byte_size, the URL reserves 100 MiB.")
+
 		bartolocli.SetCustomFlags(cmd)
 
 		if cmd.Flags().HasFlags() {
