@@ -92,7 +92,7 @@ func SameDir(a, b string) bool {
 var sharedReaders = map[string]bool{"opencode": true, "kilo": true, "pi": true, "omp": true, "codex": true, "kimi": true, "cursor": true}
 
 // SharedReader reports whether agent reads the shared agents-spec directory,
-// so a caller outside the package (connect --status's missing-link warning,
+// so a caller outside the package (connect status's missing-link warning,
 // at the moment) can apply the same membership rule Remove uses for links
 // whose Agent is empty: they belong to the request whenever any named agent
 // is a shared reader.

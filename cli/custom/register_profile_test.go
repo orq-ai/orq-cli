@@ -217,19 +217,70 @@ func TestAKeylessProfileExportsNothingAndClearsNothing(t *testing.T) {
 }
 
 func TestConnectStatusDoesNotWarnAboutCredentialPrecedence(t *testing.T) {
-	profileHarness(t, `{"profiles":{"acme":{"api_key":"sk-orq-profile","type":"apikey"}}}`)
-	t.Setenv("CODEX_HOME", "")
-	t.Setenv("ORQ_API_KEY", "sk-orq-environment")
-	viper.Set("profile", "acme")
-	root := buildRoot(t)
-	root.SetArgs([]string{"connect", "--status"})
+	for _, argv := range [][]string{{"connect", "status"}, {"connect", "--status"}} {
+		t.Run(argv[1], func(t *testing.T) {
+			profileHarness(t, `{"profiles":{"acme":{"api_key":"sk-orq-profile","type":"apikey"}}}`)
+			t.Setenv("CODEX_HOME", "")
+			t.Setenv("ORQ_API_KEY", "sk-orq-environment")
+			viper.Set("profile", "acme")
+			root := buildRoot(t)
+			root.SetArgs(argv)
 
-	var runErr error
-	_, stderr := captureOutput(t, func() { runErr = root.Execute() })
-	if runErr != nil {
-		t.Fatalf("connect --status: %v", runErr)
+			var runErr error
+			_, stderr := captureOutput(t, func() { runErr = root.Execute() })
+			if runErr != nil {
+				t.Fatalf("%v: %v", argv, runErr)
+			}
+			if strings.Contains(stderr, "ignoring ORQ_API_KEY") {
+				t.Errorf("%v printed a credential warning: %q", argv, stderr)
+			}
+		})
 	}
-	if strings.Contains(stderr, "ignoring ORQ_API_KEY") {
-		t.Errorf("connect --status printed a credential warning: %q", stderr)
+}
+
+// Both spellings print the same scoped report; only the old one warns. The
+// report is a reporter's, so it is on stderr with the warning.
+func TestConnectStatusSubcommandMatchesTheDeprecatedFlag(t *testing.T) {
+	profileHarness(t, `{}`)
+	t.Setenv("CODEX_HOME", "")
+	run := func(args ...string) (string, string) {
+		t.Helper()
+		root := buildRoot(t)
+		root.SetArgs(args)
+		var runErr error
+		stdout, stderr := captureOutput(t, func() { runErr = root.Execute() })
+		if runErr != nil {
+			t.Fatalf("%v: %v", args, runErr)
+		}
+		return stdout, stderr
+	}
+	run("connect", "claude", "codex", "mcp")
+
+	// The scope flags parse on the new spelling without being offered by it.
+	status, _, err := buildRoot(t).Find([]string{"connect", "status"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"global", "local"} {
+		if f := status.Flags().Lookup(name); f == nil || !f.Hidden {
+			t.Errorf("--%s on connect status = %+v, want a hidden flag", name, f)
+		}
+	}
+
+	_, report := run("connect", "status", "claude", "mcp", "--local")
+	stdout, old := run("connect", "--status", "claude", "mcp", "--local")
+
+	if !strings.Contains(report, "claude") || strings.Contains(report, "codex") {
+		t.Errorf("connect status claude mcp = %q, want claude's row only", report)
+	}
+	if strings.Contains(report, "deprecated") {
+		t.Errorf("connect status warned: %q", report)
+	}
+	notice, rest, _ := strings.Cut(old, "\n")
+	if !strings.Contains(notice, "use `orq connect status` instead") || rest != report {
+		t.Errorf("--status stderr = %q, want the notice then the report %q", old, report)
+	}
+	if stdout != "" {
+		t.Errorf("--status stdout = %q, want nothing", stdout)
 	}
 }

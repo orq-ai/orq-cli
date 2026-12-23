@@ -2550,6 +2550,20 @@
       ]
     },
     {
+      "path": "orq connect status",
+      "use": "status [agent...] [capability...]",
+      "flags": [
+        {
+          "name": "global",
+          "type": "bool"
+        },
+        {
+          "name": "local",
+          "type": "bool"
+        }
+      ]
+    },
+    {
       "path": "orq datasets",
       "use": "datasets"
     },
