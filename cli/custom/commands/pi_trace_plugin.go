@@ -167,7 +167,15 @@ func piGitRepo(source string) (string, bool) {
 	if !git {
 		return "", false
 	}
-	repo = strings.TrimPrefix(repo, "git@")
+	// User info ends at the last @ before the path: "git@", "deploy@" or
+	// "user:token@". Only after it is gone does an @ start the ref.
+	host := repo
+	if slash := strings.Index(repo, "/"); slash >= 0 {
+		host = repo[:slash]
+	}
+	if at := strings.LastIndex(host, "@"); at >= 0 {
+		repo = repo[at+1:]
+	}
 	if at := strings.IndexAny(repo, "@#"); at >= 0 {
 		repo = repo[:at]
 	}
@@ -237,7 +245,7 @@ func connectPiSessionPlugin(configPath, key, endpoint string, loginToken bool) t
 		return tracePluginOutcome{Error: err.Error()}
 	}
 	outcome := tracePluginOutcome{State: tracePluginAlready}
-	install := false
+	install, upgrade := false, false
 	if owned != nil && owned.Source != "" {
 		entry, listed, err := piListedSource(configPath, owned.Source)
 		if err != nil {
@@ -246,7 +254,7 @@ func connectPiSessionPlugin(configPath, key, endpoint string, loginToken bool) t
 		install = !listed
 		if wanted, git := piGitRepo(piSessionSource()); listed && git {
 			if at, ok := piGitRepo(entry); ok && at == wanted && entry != piSessionSource() {
-				install = true
+				install, upgrade = true, true
 			}
 		}
 	} else {
@@ -263,17 +271,22 @@ func connectPiSessionPlugin(configPath, key, endpoint string, loginToken bool) t
 	if install {
 		source := piSessionSource()
 		err := runPiPackage("install", source)
-		if errors.Is(err, errPiCLIMissing) {
+		switch {
+		case err != nil && upgrade:
+			// The older release is still installed and still captures, so
+			// the key is stored all the same and the failure is reported.
+			outcome.Error = "could not update the extension to " + source + ": " + err.Error()
+		case errors.Is(err, errPiCLIMissing):
 			return tracePluginOutcome{Skipped: err.Error()}
-		}
-		if err != nil {
+		case err != nil:
 			return tracePluginOutcome{Error: err.Error()}
+		default:
+			owned = &piSessionOwnership{Version: 1, Source: source}
+			if err := writePiSessionOwnership(configPath, owned); err != nil {
+				return tracePluginOutcome{Error: err.Error()}
+			}
+			outcome.State = tracePluginInstalled
 		}
-		owned = &piSessionOwnership{Version: 1, Source: source}
-		if err := writePiSessionOwnership(configPath, owned); err != nil {
-			return tracePluginOutcome{Error: err.Error()}
-		}
-		outcome.State = tracePluginInstalled
 	}
 	if key == "" || loginToken {
 		outcome.NoKey = true

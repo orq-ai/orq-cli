@@ -1,8 +1,10 @@
 package launch
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -132,5 +134,23 @@ func TestPiLaunchOnAPiTooOldWarnsAndLoadsNoExtension(t *testing.T) {
 	}
 	if !piVersionWarned(plan) || !strings.Contains(strings.Join(plan.Warnings, "\n"), "Pi 0.80.3") {
 		t.Fatalf("warnings = %v", plan.Warnings)
+	}
+}
+
+func TestPiSessionPluginRefIsTheVendoredRef(t *testing.T) {
+	// TestMain moves the working directory, so the file is found from this one.
+	_, here, _, _ := runtime.Caller(0)
+	raw, err := os.ReadFile(filepath.Join(filepath.Dir(here), "assets", "orq-trace-pi", "SOURCE.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var source struct {
+		Ref string `json:"ref"`
+	}
+	if err := json.Unmarshal(raw, &source); err != nil {
+		t.Fatal(err)
+	}
+	if source.Ref == "" || PiSessionPluginRef() != source.Ref {
+		t.Fatalf("PiSessionPluginRef() = %q, SOURCE.json ref = %q", PiSessionPluginRef(), source.Ref)
 	}
 }

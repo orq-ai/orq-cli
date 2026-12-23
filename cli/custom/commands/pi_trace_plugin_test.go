@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"orq/cli/custom/launch"
 )
 
 func init() {
@@ -393,6 +395,9 @@ func TestPiGitRepoIgnoresTheRefAndTheURLForm(t *testing.T) {
 		"https://github.com/orq-ai/assistant-plugins.git":         "github.com/orq-ai/assistant-plugins",
 		"git:git@github.com:orq-ai/assistant-plugins@v6.11.1":     "github.com/orq-ai/assistant-plugins",
 		"ssh://git@github.com/orq-ai/assistant-plugins.git#v6.11": "github.com/orq-ai/assistant-plugins",
+		"ssh://deploy@host/o/r@v1":                                "host/o/r",
+		"https://x-access-token:abc@github.com/o/r":               "github.com/o/r",
+		"ssh://deploy@host/team/fork@v1":                          "host/team/fork",
 		"../../Projects/assistant-plugins":                        "",
 		"npm:@orq-ai/something":                                   "",
 	} {
@@ -463,4 +468,66 @@ func TestPiCaptureFollowsThePackageToAnotherRef(t *testing.T) {
 			t.Fatalf("record = %+v, %v; want the newer release", owned, err)
 		}
 	})
+}
+
+func TestPiListedSourceTellsApartReposOfTheSameUser(t *testing.T) {
+	config, _ := piCaptureMachine(t, false)
+	settings := `{"packages": ["ssh://deploy@host/c/d"]}`
+	if err := os.WriteFile(filepath.Join(filepath.Dir(config), "settings.json"), []byte(settings), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if listed, err := piPackageListed(config, "ssh://deploy@host/a/b"); err != nil || listed {
+		t.Fatalf("listed = %v, %v; another repo of the same user is not this package", listed, err)
+	}
+	if listed, err := piPackageListed(config, "ssh://deploy@host/c/d@v2"); err != nil || !listed {
+		t.Fatalf("listed = %v, %v; want the same repo found at another ref", listed, err)
+	}
+}
+
+func TestPiCaptureInstallsTheVendoredRelease(t *testing.T) {
+	t.Setenv(piSessionSourceEnv, "")
+	ref := launch.PiSessionPluginRef()
+	if ref == "" {
+		t.Fatal("the embedded extension carries no release tag to pin the install to")
+	}
+	if want := "git:github.com/" + launch.TraceMarketplaceRepo + "@" + ref; piSessionSource() != want {
+		t.Fatalf("source = %q, want %q", piSessionSource(), want)
+	}
+}
+
+func TestConnectPiCaptureLeavesAnotherRepoAlone(t *testing.T) {
+	config, fake := piCaptureMachine(t, false)
+	t.Setenv(piSessionSourceEnv, "git:github.com/orq-ai/assistant-plugins@v1")
+	if outcome := connectPiSessionPlugin(config, "sk-live", "https://api.example.test/v2/otel", false); outcome.Error != "" {
+		t.Fatalf("connect: %+v", outcome)
+	}
+	fake.calls = nil
+
+	t.Setenv(piSessionSourceEnv, "git:github.com/someone/fork@v1")
+	again := connectPiSessionPlugin(config, "sk-live", "https://api.example.test/v2/otel", false)
+	if again.Error != "" || again.State != tracePluginAlready || len(fake.calls) != 0 {
+		t.Fatalf("outcome = %+v, pi calls = %v; a source from another repo is not an update of the installed one", again, fake.calls)
+	}
+}
+
+func TestConnectPiCaptureStoresTheKeyWhenTheUpdateFails(t *testing.T) {
+	const repo = "git:github.com/orq-ai/assistant-plugins"
+	config, fake := piCaptureMachine(t, false)
+	t.Setenv(piSessionSourceEnv, repo+"@v1")
+	if outcome := connectPiSessionPlugin(config, "sk-live", "https://api.example.test/v2/otel", false); outcome.Error != "" {
+		t.Fatalf("connect: %+v", outcome)
+	}
+
+	t.Setenv(piSessionSourceEnv, repo+"@v2")
+	fake.failOn = "install"
+	outcome := connectPiSessionPlugin(config, "sk-rotated", "https://api.example.test/v2/otel", false)
+	if !strings.Contains(outcome.Error, "could not update the extension") {
+		t.Fatalf("outcome = %+v; want the failed update reported", outcome)
+	}
+	if piStoredKey(t, config)["api_key"] != "sk-rotated" {
+		t.Fatal("the failed update kept the old key, though the installed release still captures")
+	}
+	if owned, err := readPiSessionOwnership(config); err != nil || owned.Source != repo+"@v1" {
+		t.Fatalf("record = %+v, %v; want the release that is still installed", owned, err)
+	}
 }
