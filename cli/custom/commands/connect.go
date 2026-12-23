@@ -414,8 +414,14 @@ Agents: ` + strings.Join(agentIDs(), ", ") + `.`),
 func newConnectStatusCommand() *cobra.Command {
 	opts := setupOptions{}
 	cmd := &cobra.Command{
-		Use:          "status [agent...] [capability...]",
-		Short:        "Show what is wired on this machine, change nothing",
+		Use:   "status [agent...] [capability...]",
+		Short: "Show what is wired on this machine, change nothing",
+		Long: bartolocli.Markdown(`Shows which coding agents orq is wired into, from both scopes. Name agents or ` +
+			`capabilities to narrow it: ` + "`orq connect status claude mcp`" + `.
+
+Agents: ` + strings.Join(agentIDs(), ", ") + `.
+
+Capabilities: ` + strings.Join(availableCapabilities(), ", ") + `.`),
 		Args:         cobra.ArbitraryArgs,
 		SilenceUsage: true,
 		RunE: func(_ *cobra.Command, args []string) error {
