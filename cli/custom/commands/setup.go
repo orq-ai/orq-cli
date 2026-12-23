@@ -494,6 +494,10 @@ type authState struct {
 	// a saved key was rejected. It prevents the generic mint confirmation below
 	// from silently creating the key anyway.
 	skipDurableKey bool
+	// replaceUnscopedKey has a saved key that belongs to no project replaced by
+	// one for projectID. Set when a project change moves the agents' key; setup
+	// and connect leave it unset and keep such a key until it expires.
+	replaceUnscopedKey bool
 	// projectID is the project chosen in step 2. It scopes the key minted for
 	// the coding agents, so a config file another program reads cannot reach
 	// the rest of the workspace.
@@ -1398,7 +1402,8 @@ func ensureDurableKey(rep *reporter, client *auth.Client, state *authState, opts
 	case keyWorkspaceMismatch(tokenWS, active):
 		rep.info("creating a key for workspace %s", active)
 		token = ""
-	case keyProjectMismatch(savedKeyProject(), state.projectID):
+	case keyProjectMismatch(savedKeyProject(), state.projectID),
+		state.replaceUnscopedKey && savedKeyProject() == "" && state.projectID != "":
 		// One key per project: reusing another project's key would leave the
 		// agents authenticated against a project the user just left.
 		rep.info("creating a key for this project")

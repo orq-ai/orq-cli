@@ -354,3 +354,74 @@ func TestLoginProjectStepMovesTheAgentKey(t *testing.T) {
 		t.Errorf("kimi config was not moved to the new key:\n%s", cfg)
 	}
 }
+
+// setKeyAndProject rewrites which project the saved key and the session are on,
+// for machines an older CLI left in a state this one no longer produces.
+func setKeyAndProject(t *testing.T, keyProject, activeID, activeName string) {
+	t.Helper()
+	session, err := auth.ReadSession()
+	if err != nil {
+		t.Fatal(err)
+	}
+	session.GatewayProject = keyProject
+	session.ActiveProjectID, session.ActiveProjectName = activeID, activeName
+	if err := auth.SaveSession(session); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A key minted before scoping existed, or by `orq setup --no-project`, belongs
+// to no project, so its calls land in one the router picks. Choosing a project
+// replaces it, even when that project was already the active one.
+func TestSwitchReplacesAWorkspaceWideKey(t *testing.T) {
+	for _, tc := range []struct{ ref, wantID string }{
+		{"other", "id-2"},
+		{"banking", "id-1"},
+	} {
+		t.Run(tc.ref, func(t *testing.T) {
+			srv := newAgentKeyServer(t, agentKeyProjects)
+			home := agentKeyHarness(t, srv, false)
+			setKeyAndProject(t, "", "id-1", "Banking")
+
+			out := runSwitch(t, "acme", tc.ref)
+
+			if mints := srv.mints(); len(mints) != 1 || len(mints[0]) != 1 || mints[0][0] != tc.wantID {
+				t.Fatalf("mints = %v, want one key scoped to %s\n%s", mints, tc.wantID, out)
+			}
+			if cfg := kimiConfig(t, home); !strings.Contains(cfg, newAgentKey) {
+				t.Errorf("kimi config was not moved to the new key:\n%s", cfg)
+			}
+		})
+	}
+}
+
+// An older CLI could change the project and leave the key behind. Logging in
+// again keeps the project without asking, and brings the key to it.
+func TestReloginMovesAKeyLeftInAnotherProject(t *testing.T) {
+	srv := newAgentKeyServer(t, agentKeyProjects)
+	home := agentKeyHarness(t, srv, false)
+	setKeyAndProject(t, "id-1", "id-2", "Other")
+	setProjectFlag(t, "")
+	loginPromptSeams(t, true, pickerMustNotRun(t))
+
+	session, err := auth.ReadSession()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := &cobra.Command{}
+	cmd.SetContext(context.Background())
+	got, err := loginProjectStep(cmd, session, false)
+	if err != nil {
+		t.Fatalf("loginProjectStep: %v", err)
+	}
+
+	if mints := srv.mints(); len(mints) != 1 || len(mints[0]) != 1 || mints[0][0] != "id-2" {
+		t.Fatalf("mints = %v, want one key scoped to id-2", mints)
+	}
+	if cfg := kimiConfig(t, home); !strings.Contains(cfg, newAgentKey) {
+		t.Errorf("kimi config was not moved to the new key:\n%s", cfg)
+	}
+	if got.ActiveProjectID != "id-2" || got.GatewayProject != "id-2" {
+		t.Errorf("returned session is on project %q with a key for %q, want id-2 for both", got.ActiveProjectID, got.GatewayProject)
+	}
+}

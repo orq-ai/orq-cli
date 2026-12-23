@@ -11,13 +11,15 @@ import (
 )
 
 // followProjectWithAgentKey keeps the coding agents on the project the CLI has
-// just moved to. The gateway key setup mints is scoped to one project and is
-// written, literally, into each wired agent's config and into the env file that
-// exports ORQ_API_KEY. Changing the CLI's project left that key alone, so every
-// new agent session kept running in the old project until someone re-ran setup.
+// just moved to. The gateway key setup mints is scoped to one project. Some
+// agents carry it in their own config; the others read ORQ_API_KEY, which the
+// env file exports. A key left behind on a project change keeps every new agent
+// session running in the old project.
 //
 // When the saved key belongs to another project or workspace than the session
-// now has active, this mints one for the active pair (the same mint setup does)
+// now has active, or to no project at all (minted before scoping existed, or by
+// a setup without a project), whose calls land in a project the router picks,
+// this mints one for the active pair (the same mint setup does)
 // and rewrites only what already routes through the gateway: agents whose
 // provider config is wired, and the env file if one exists. Nothing new is
 // wired. The previous key is not revoked, so agent sessions already running keep
@@ -32,7 +34,8 @@ func followProjectWithAgentKey(ctx context.Context, rep *reporter) []agentResult
 		return nil
 	}
 	active := activeWorkspaceKey(session)
-	if !keyWorkspaceMismatch(session.GatewayWorkspace, active) && !keyProjectMismatch(session.GatewayProject, session.ActiveProjectID) {
+	unscoped := session.GatewayProject == "" && session.ActiveProjectID != ""
+	if !unscoped && !keyWorkspaceMismatch(session.GatewayWorkspace, active) && !keyProjectMismatch(session.GatewayProject, session.ActiveProjectID) {
 		return nil
 	}
 	wired := gatewayWiredAgents()
@@ -62,6 +65,8 @@ func followProjectWithAgentKey(ctx context.Context, rep *reporter) []agentResult
 		session:   token.Session,
 		bearer:    token.AccessToken,
 		projectID: token.Session.ActiveProjectID,
+
+		replaceUnscopedKey: true,
 	}
 	opts := &setupOptions{noInput: true}
 	key, created, err := ensureDurableKey(rep, client, state, opts)
