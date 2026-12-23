@@ -92,6 +92,19 @@ func TestDesktopHistoryRestore(t *testing.T) {
 	if b, err := os.ReadFile(path); err != nil || string(b) != "continued" {
 		t.Fatal("replaced existing session")
 	}
+	// Killed between creating the directory and linking the record.
+	if err := os.Remove(dir + ".json"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(run(false), "Restored 1 chats") {
+		t.Fatal("leftover session directory blocked the retry")
+	}
+	if b, err := os.ReadFile(path); err != nil || string(b) != body {
+		t.Fatalf("retry kept the leftover transcript: %q %v", b, err)
+	}
+	if _, err := os.Stat(dir + ".json"); err != nil {
+		t.Fatal(err)
+	}
 	store.Directory = t.TempDir()
 	store.Prepare = func() error { return errors.New("profile changed") }
 	if err := store.restore(scratch, []historySummary{part}, false, io.Discard); err == nil {

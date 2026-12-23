@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"os/exec"
@@ -25,10 +26,7 @@ func claudeDesktopRoot(home string) string {
 	return filepath.Join(home, "Library", "Application Support", "Claude-3p")
 }
 
-func claudeDesktopTarget(dry, enable bool) (*launch.DesktopStore, error) {
-	if runtime.GOOS != "darwin" {
-		return nil, errors.New("Desktop history import currently supports local macOS gateway profiles")
-	}
+func loadDesktopProfile() (*desktopProfile, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return nil, err
@@ -37,27 +35,36 @@ func claudeDesktopTarget(dry, enable bool) (*launch.DesktopStore, error) {
 	if err != nil {
 		return nil, err
 	}
-	load := func() (*desktopProfile, error) {
-		return readDesktopProfile(claudeDesktopRoot(home), "/Library/Managed Preferences", u.Username)
+	return readDesktopProfile(claudeDesktopRoot(home), "/Library/Managed Preferences", u.Username)
+}
+
+func claudeDesktopTarget(dry, enable bool) (*launch.DesktopStore, error) {
+	if runtime.GOOS != "darwin" {
+		return nil, errors.New("Desktop history import currently supports local macOS gateway profiles")
 	}
+	return desktopTarget(loadDesktopProfile, requireDesktopClosed, dry, enable, os.Stderr)
+}
+
+func desktopTarget(load func() (*desktopProfile, error), requireClosed func() error, dry, enable bool, out io.Writer) (*launch.DesktopStore, error) {
 	profile, err := load()
 	if err != nil {
 		return nil, err
 	}
 	if !dry {
-		if err := requireDesktopClosed(); err != nil {
+		if err := requireClosed(); err != nil {
 			return nil, err
 		}
 	}
-	fmt.Fprintf(os.Stderr, "Claude Desktop gateway: %s\n", profile.host)
-	if _, configured := profile.settings["claudeAiImport"]; !configured {
-		if !enable && !dry {
+	fmt.Fprintf(out, "Claude Desktop gateway: %s\n", profile.host)
+	if !profile.importConfigured() {
+		if dry {
+			fmt.Fprintln(out, "Local import is unset in this profile. Restoring new chats needs --enable-desktop-import, which turns it on.")
+		} else if !enable {
 			return nil, errors.New("local import is unset. Add --enable-desktop-import to enable it for this profile")
 		}
-		fmt.Fprintln(os.Stderr, "Restoring chats will also enable local import in this Claude Desktop gateway profile.")
 	}
 	return &launch.DesktopStore{Directory: profile.store, Prepare: func() error {
-		if err := requireDesktopClosed(); err != nil {
+		if err := requireClosed(); err != nil {
 			return err
 		}
 		current, err := load()
@@ -67,11 +74,15 @@ func claudeDesktopTarget(dry, enable bool) (*launch.DesktopStore, error) {
 		if !reflect.DeepEqual(profile, current) {
 			return errors.New("Claude Desktop profile changed during conversion. Retry the import")
 		}
-		if _, configured := current.settings["claudeAiImport"]; configured {
+		if current.importConfigured() {
 			return nil
 		}
 		current.settings["claudeAiImport"] = map[string]any{"enabled": true}
-		return writeJSONConfig(current.path, current.settings)
+		if err := writeJSONConfig(current.path, current.settings); err != nil {
+			return err
+		}
+		fmt.Fprintln(out, "Enabled local import in this Claude Desktop gateway profile.")
+		return nil
 	}}, nil
 }
 
@@ -87,6 +98,13 @@ func requireDesktopClosed() error {
 type desktopProfile struct {
 	path, store, host string
 	settings          map[string]any
+}
+
+// importConfigured reports whether the profile already decides on local import,
+// either way.
+func (p *desktopProfile) importConfigured() bool {
+	_, ok := p.settings["claudeAiImport"]
+	return ok
 }
 
 func readDesktopProfile(root, managed, username string) (*desktopProfile, error) {

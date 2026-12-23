@@ -110,6 +110,18 @@ func (store *DesktopStore) publish(source *os.Root, chat desktopChat) error {
 	}
 	sid := "local_" + chat.id
 	dir := filepath.Join(store.Directory, sid)
+	// restore only publishes chats without a session record, and the record is
+	// linked last. A directory here is what an import killed midway left behind.
+	if info, err := os.Lstat(dir); err == nil {
+		if !info.IsDir() {
+			return errors.New("unexpected file at a Desktop session directory")
+		}
+		if err := os.RemoveAll(dir); err != nil {
+			return err
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
 	if err := os.Mkdir(dir, 0700); err != nil {
 		return err
 	}

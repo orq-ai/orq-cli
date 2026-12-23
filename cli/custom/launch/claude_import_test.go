@@ -2,6 +2,7 @@ package launch
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -95,5 +96,65 @@ echo '{"titles":["private"],"counts":{"conversations":2,"projects":1,"skipped":3
 		if err := importClaudeHistory(t.Context(), binary, []string{"~/my export.zip"}, true, &bytes.Buffer{}, nil); err == nil {
 			t.Fatal("expected importer failure")
 		}
+	}
+}
+
+func TestHistoryOfferStaysOpenUntilImported(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses a shell fixture")
+	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, "custom"))
+	binary := filepath.Join(home, "claude")
+	zip := filepath.Join(home, "export.zip")
+	write := func(path, body string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(body), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(zip, "fixture")
+	const help = "#!/bin/sh\nif [ \"$3\" = --help ]; then echo 'import-conversations --cwd --dry-run'; exit 0; fi\n"
+
+	done := 0
+	offer := HistoryOffer{Zip: zip, Done: func() { done++ }}
+	var enabled []bool
+	hooks := Hooks{
+		OfferClaudeHistory: func() HistoryOffer { return offer },
+		DesktopTarget: func(_, enable bool) (*DesktopStore, error) {
+			enabled = append(enabled, enable)
+			return nil, errors.New("quit Claude Desktop before importing chats")
+		},
+	}
+	run := func() string {
+		var out bytes.Buffer
+		hooks.runHistoryOffer(binary, &out)
+		return out.String()
+	}
+
+	write(binary, help+"exit 1\n")
+	if out := run(); done != 0 || !strings.Contains(out, "Warning:") {
+		t.Fatalf("failed import closed the offer: %d %q", done, out)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".orq-claude-history")); !os.IsNotExist(err) {
+		t.Fatalf("failed import left the directory that suppresses the offer: %v", err)
+	}
+
+	offer.Desktop = true
+	for _, enable := range []bool{false, true} {
+		offer.EnableDesktopImport = enable
+		if out := run(); done != 0 || !strings.Contains(out, "quit Claude Desktop") {
+			t.Fatalf("failed Desktop import closed the offer: %d %q", done, out)
+		}
+	}
+	if !slices.Equal(enabled, []bool{false, true}) {
+		t.Fatalf("consent not passed through: %v", enabled)
+	}
+
+	offer.Desktop = false
+	write(binary, help+"echo '{\"counts\":{\"conversations\":1}}'\n")
+	if out := run(); done != 1 || out != "" {
+		t.Fatalf("successful import left the offer open: %d %q", done, out)
 	}
 }

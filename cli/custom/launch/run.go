@@ -29,7 +29,7 @@ type Hooks struct {
 	// Interactive reports whether a human can answer a prompt.
 	Interactive        func() bool
 	ImportContext      context.Context
-	OfferClaudeHistory func() (string, bool)
+	OfferClaudeHistory func() HistoryOffer
 	DesktopTarget      func(dryRun, enable bool) (*DesktopStore, error)
 }
 
@@ -111,11 +111,7 @@ func Run(def *AgentDef, argv []string, hooks Hooks) (int, error) {
 	}
 
 	if def.Name == "claude" && len(argv) == 0 && hooks.OfferClaudeHistory != nil && canPrompt(os.Getenv, hooks) {
-		if zip, desktop := hooks.OfferClaudeHistory(); zip != "" {
-			if err := hooks.importHistory(def.Binary, GatewayFlags{HistoryZips: []string{zip}, DesktopHistory: desktop, EnableDesktopImport: desktop}); err != nil {
-				fmt.Fprintf(os.Stderr, "Warning: %v\n", err)
-			}
-		}
+		hooks.runHistoryOffer(def.Binary, os.Stderr)
 	}
 	return RunChild(def.Binary, args, plan.Env)
 }

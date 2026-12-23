@@ -565,7 +565,7 @@ orq launch claude --import-desktop-history ~/Downloads/export.zip --dry-run
 orq launch claude --import-desktop-history ~/Downloads/export.zip --enable-desktop-import
 ```
 
-The first interactive `orq launch claude` also offers to restore a ZIP when it detects a local Desktop gateway profile. Entering a path enables local import if unset, just like `--enable-desktop-import`. Orq backs up the profile before changing it. It only enables import for unmanaged gateway profiles using a credential helper. It respects explicit disables and refuses managed profiles and organization allowlists that require sign-in.
+The first interactive `orq launch claude` also offers to restore a ZIP when it detects a local Desktop gateway profile. If local import is unset, Orq asks for a separate y/N confirmation before enabling it, the same change as `--enable-desktop-import`. Declining skips the import. A failed import is offered again on the next launch. Orq backs up the profile before changing it. It only enables import for unmanaged gateway profiles using a credential helper. It respects explicit disables and refuses managed profiles and organization allowlists that require sign-in.
 
 Reopen Desktop in gateway mode. Choose **Trust and resume** only for chats you trust. Resuming can send earlier messages to the configured gateway. Orq skips existing sessions, including those continued after an earlier import.
 

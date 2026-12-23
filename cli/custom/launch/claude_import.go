@@ -29,6 +29,32 @@ type historySummary struct {
 	}
 }
 
+// HistoryOffer is the user's answer to the first-launch import prompt. An empty
+// Zip means there is nothing to import.
+type HistoryOffer struct {
+	Zip     string
+	Desktop bool
+	// EnableDesktopImport is the user's separate consent to change the profile.
+	EnableDesktopImport bool
+	// Done records that the offer was taken up, so it is not made again.
+	Done func()
+}
+
+// runHistoryOffer makes the first-launch offer. A failed import never blocks the
+// launch, and leaves the offer open for the next one.
+func (h Hooks) runHistoryOffer(binary string, out io.Writer) {
+	offer := h.OfferClaudeHistory()
+	if offer.Zip == "" {
+		return
+	}
+	flags := GatewayFlags{HistoryZips: []string{offer.Zip}, DesktopHistory: offer.Desktop, EnableDesktopImport: offer.EnableDesktopImport}
+	if err := h.importHistory(binary, flags); err != nil {
+		fmt.Fprintf(out, "Warning: %v\n", err)
+		return
+	}
+	offer.Done()
+}
+
 func (h Hooks) importHistory(binary string, flags GatewayFlags) error {
 	var store *DesktopStore
 	if flags.DesktopHistory {
@@ -48,7 +74,7 @@ func (h Hooks) importHistory(binary string, flags GatewayFlags) error {
 	return importClaudeHistory(ctx, binary, flags.HistoryZips, flags.DryRun, os.Stderr, store)
 }
 
-func importClaudeHistory(parent context.Context, binary string, paths []string, dryRun bool, out io.Writer, store *DesktopStore) error {
+func importClaudeHistory(parent context.Context, binary string, paths []string, dryRun bool, out io.Writer, store *DesktopStore) (failed error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return err
@@ -94,7 +120,15 @@ func importClaudeHistory(parent context.Context, binary string, paths []string, 
 		if err != nil {
 			return err
 		}
-		if err := os.Mkdir(work, 0o700); err != nil && !errors.Is(err, os.ErrExist) {
+		if err := os.Mkdir(work, 0o700); err == nil {
+			// Its presence stops the first-launch offer. Remove deletes it only
+			// while it is still empty, so a failed import can be offered again.
+			defer func() {
+				if failed != nil {
+					os.Remove(work)
+				}
+			}()
+		} else if !errors.Is(err, os.ErrExist) {
 			return err
 		}
 		if info, err := os.Lstat(work); err != nil || !info.IsDir() {

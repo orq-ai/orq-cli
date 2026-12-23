@@ -1267,6 +1267,20 @@ func skillsCommand(cmd *cobra.Command) bool {
 	return false
 }
 
+// skipLaunchSkillsRefresh reports whether this invocation only prints help or
+// only imports history, and so should not converge anything on disk.
+//
+// Only the launch agent subcommands can reach a PreRun with help still
+// pending: everything else parses flags, and cobra returns flag.ErrHelp before
+// PersistentPreRunE runs. Those subcommands set DisableFlagParsing, so their
+// -h arrives as a plain argument and launch.Run prints help itself — which is
+// why the question is put to launch's own parser rather than answered again
+// here. A second scan drifted from ParseArgv immediately: ParseArgv stops at
+// the first agent-owned argument, so `orq launch codex exec -h` really does
+// launch codex, and skipping the refresh for it was wrong.
+//
+// An import-only run exits without starting an agent, so no session would use
+// the refreshed skills.
 func skipLaunchSkillsRefresh(cmd *cobra.Command, args []string) bool {
 	if cmd == nil {
 		return false
