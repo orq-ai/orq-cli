@@ -74,10 +74,18 @@ var stderrIsTerminal = func() bool {
 func StderrIsTerminal() bool { return stderrIsTerminal() }
 
 // wantsHumanView reports whether a command should render its friendly view
-// instead of the structured payload: a person at a terminal who did not ask
-// for a machine format. Scripts (non-TTY) and an explicit -o always get the
-// structured output, so nothing automated changes.
+// instead of the structured payload: a person at a terminal who asked for
+// neither a machine format nor a --jmespath filter. Scripts (non-TTY) always
+// get the structured output, so nothing automated changes.
 func wantsHumanView(cmd *cobra.Command) bool {
+	// Only the formatter can apply the filter. The viper key is what bartolo's
+	// reads, whichever source set it.
+	return canOfferPrompts(cmd) && viper.GetString("jmespath") == ""
+}
+
+// canOfferPrompts gates the questions that decide what a run writes. It ignores
+// --jmespath, which shapes the printed result and must not change what is done.
+func canOfferPrompts(cmd *cobra.Command) bool {
 	return humanOutput() && !machineFormatRequested(cmd)
 }
 
@@ -101,10 +109,8 @@ const (
 // `orq traces conversation` registers its own -o — so a comparison reads every one of
 // that command's runs as a request.
 //
-// The flag names a format for one invocation. The environment and the config
-// file state a standing default instead, so the value the whole CLI already
-// defaults to - `table`, what `orq default-format table` writes and what an
-// exported ORQ_OUTPUT_FORMAT usually repeats - is not a request there.
+// `table` is not a request from any of them: it is the CLI-wide default, and a
+// person who names it wants the same view a plain run gives them.
 //
 // A command that reads only its own -o answers separately, in
 // ownFormatRequested.
@@ -114,12 +120,12 @@ func machineFormatRequested(cmd *cobra.Command) bool {
 	}
 	f := cmd.Flags().Lookup("output-format")
 	if f != nil && f.Changed {
-		return namesMachineFormat(f.Value.String())
+		return asksForSerialization(f.Value.String())
 	}
 	if value := strings.TrimSpace(os.Getenv(outputFormatEnvVar)); value != "" {
-		return standingDefaultIsMachineFormat(value)
+		return asksForSerialization(value)
 	}
-	return standingDefaultIsMachineFormat(configuredOutputFormat())
+	return asksForSerialization(configuredOutputFormat())
 }
 
 // ownFormatRequested answers for a command that resolves its format from its
@@ -158,11 +164,9 @@ func namesMachineFormat(value string) bool {
 	return true
 }
 
-// standingDefaultIsMachineFormat answers for the two sources that state a
-// default rather than ask per invocation. `table` standing in one of those says
-// nothing about this run; passed to -o it is a request for the table layout,
-// which is why the flag does not go through here.
-func standingDefaultIsMachineFormat(value string) bool {
+// asksForSerialization is namesMachineFormat minus `table`: naming the
+// CLI-wide default still means the view a person gets.
+func asksForSerialization(value string) bool {
 	return !strings.EqualFold(strings.TrimSpace(value), outputFormatTable) && namesMachineFormat(value)
 }
 

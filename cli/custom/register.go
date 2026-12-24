@@ -1051,8 +1051,9 @@ func renamePreviewModelsList(root *cobra.Command) {
 //
 // The host is normalized here rather than downstream so bartolo's
 // scheme-was-guessed WARN never fires, and for a person the machine-shaped
-// "persisted: true" record is replaced by one sentence. `-o json` and the
-// other serializations keep bartolo's output: that is the script contract.
+// "persisted: true" record is replaced by one sentence. `-o json`, the other
+// serializations and --jmespath keep bartolo's output: the first are the script
+// contract, and a filter needs the record to apply to.
 func widenServerUse(root *cobra.Command) {
 	server := childCommand(root, "server")
 	if server == nil {
@@ -1082,7 +1083,7 @@ func widenServerUse(root *cobra.Command) {
 			return set.RunE(cmd, args)
 		}
 
-		if commands.MachineFormatRequested(cmd) {
+		if commands.MachineFormatRequested(cmd) || viper.GetString("jmespath") != "" {
 			return persist()
 		}
 		// bartolo's own record of the write goes nowhere: what a person needs

@@ -489,6 +489,17 @@ func TestServerUseAcceptsAHostOutsideTheGeneratedList(t *testing.T) {
 		t.Errorf("output = %q, want the plain sentence", got)
 	}
 
+	// A filter needs bartolo's record, which the sentence would replace.
+	viper.Set("jmespath", "server")
+	t.Cleanup(func() { viper.Set("jmespath", nil) })
+	out.Reset()
+	if err := use.RunE(use, []string{"other.example.com"}); err != nil {
+		t.Fatalf("server use <host> --jmespath: %v", err)
+	}
+	if got := out.String(); !strings.Contains(got, "https://other.example.com") || strings.Contains(got, "Now talking to") {
+		t.Errorf("output = %q, want only the filtered record", got)
+	}
+
 	// An index stays an index: falling through would persist "https://9".
 	if err := use.RunE(use, []string{"9"}); err == nil {
 		t.Error("server use 9 succeeded, want the out-of-range index error")
