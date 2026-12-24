@@ -31,7 +31,7 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "create",
 			Short:   "Create an MCP gateway",
-			Long:    bartolocli.Markdown("Creates a client-facing MCP gateway that links one or more synced upstream servers and exposes a unified MCP endpoint.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `description` (string)\n- `display_name` (string, required)\n- `guardrails` (array)\n- `icons` (array)\n- `key` (string, required)\n- `mode` (string)\n- `plugins` (array)\n- `server_links` (array)\n- ... and 5 more fields\n\nRequired fields: `display_name`, `key`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
+			Long:    bartolocli.Markdown("Creates a client-facing MCP gateway that links one or more synced upstream servers and exposes a unified MCP endpoint.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `description` (string)\n- `display_name` (string, required)\n- `guardrails` (array)\n- `icons` (array)\n- `key` (string, required)\n- `mode` (string)\n- `plugins` (array)\n- `server_links` (array)\n- ... and 6 more fields\n\nRequired fields: `display_name`, `key`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -115,6 +115,12 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 								"MCP_TOOL_NAMING_PREFIX_WITH_SERVER_KEY",
 								"MCP_TOOL_NAMING_PREFIX_ON_COLLISION",
 							},
+						},
+						{
+							Name:        "tool_overrides",
+							FlagName:    "tool-overrides",
+							Type:        "json",
+							Description: "Replaces the name, title, description or annotations of individual tools for this gateway's clients.",
 						},
 						{
 							Name:        "website_url",
@@ -225,6 +231,12 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 						"MCP_TOOL_NAMING_PREFIX_WITH_SERVER_KEY",
 						"MCP_TOOL_NAMING_PREFIX_ON_COLLISION",
 					},
+				},
+				{
+					Name:        "tool_overrides",
+					FlagName:    "tool-overrides",
+					Type:        "json",
+					Description: "Replaces the name, title, description or annotations of individual tools for this gateway's clients.",
 				},
 				{
 					Name:        "website_url",
@@ -436,7 +448,7 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "update id",
 			Short:   "Update an MCP gateway",
-			Long:    bartolocli.Markdown("Updates mutable fields of an existing MCP gateway. Omitted optional fields keep their current values.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `clear_server_links` (boolean)\n- `clear_skill_ids` (boolean)\n- `clear_workspace_tools` (boolean)\n- `description` (string)\n- `display_name` (string)\n- `expected_updated` (string)\n- `guardrails` (array)\n- `icons` (array)\n- ... and 10 more fields\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `id` — Unique identifier of the MCP gateway."),
+			Long:    bartolocli.Markdown("Updates mutable fields of an existing MCP gateway. Omitted optional fields keep their current values.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `clear_server_links` (boolean)\n- `clear_skill_ids` (boolean)\n- `clear_tool_overrides` (boolean)\n- `clear_workspace_tools` (boolean)\n- `description` (string)\n- `display_name` (string)\n- `expected_updated` (string)\n- `guardrails` (array)\n- ... and 12 more fields\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `id` — Unique identifier of the MCP gateway."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -458,6 +470,12 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 							FlagName:    "clear-skill-ids",
 							Type:        "bool",
 							Description: "Set true to stop serving every workspace skill; cannot be combined with `skill_ids`.",
+						},
+						{
+							Name:        "clear_tool_overrides",
+							FlagName:    "clear-tool-overrides",
+							Type:        "bool",
+							Description: "Set true to restore the upstream values of every tool; cannot be combined with `tool_overrides`.",
 						},
 						{
 							Name:        "clear_workspace_tools",
@@ -552,6 +570,12 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 							},
 						},
 						{
+							Name:        "tool_overrides",
+							FlagName:    "tool-overrides",
+							Type:        "json",
+							Description: "Replaces every tool override. An empty array is treated as no change; use `clear_tool_overrides` to remove them all. Unlinking a server removes the overrides of its tools.",
+						},
+						{
 							Name:        "website_url",
 							FlagName:    "website-url",
 							Type:        "string",
@@ -598,6 +622,12 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 					FlagName:    "clear-skill-ids",
 					Type:        "bool",
 					Description: "Set true to stop serving every workspace skill; cannot be combined with `skill_ids`.",
+				},
+				{
+					Name:        "clear_tool_overrides",
+					FlagName:    "clear-tool-overrides",
+					Type:        "bool",
+					Description: "Set true to restore the upstream values of every tool; cannot be combined with `tool_overrides`.",
 				},
 				{
 					Name:        "clear_workspace_tools",
@@ -690,6 +720,12 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 						"MCP_TOOL_NAMING_PREFIX_WITH_SERVER_KEY",
 						"MCP_TOOL_NAMING_PREFIX_ON_COLLISION",
 					},
+				},
+				{
+					Name:        "tool_overrides",
+					FlagName:    "tool-overrides",
+					Type:        "json",
+					Description: "Replaces every tool override. An empty array is treated as no change; use `clear_tool_overrides` to remove them all. Unlinking a server removes the overrides of its tools.",
 				},
 				{
 					Name:        "website_url",
