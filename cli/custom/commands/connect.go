@@ -433,7 +433,8 @@ With ` + "`-o json`" + `, or off a terminal, the result is ` +
 			"`{\"wired\": [{agent, capability, scope, workspace, path, status, warning}], \"unwired\": [agent], " +
 			"\"unsupported\": [{agent, capability}], \"warnings\": [message]}`" + `. ` +
 			`A wired agent is "shared" for the skills directory no single agent owns. status is pass or warn, ` +
-			`and empty row fields are left out. warnings says why a row is warn; they are also written to stderr.`),
+			`and empty row fields are left out. warnings says why a row is warn; they are also written to stderr. ` +
+			"`--jmespath` filters this object, at a terminal too."),
 		Args:         cobra.ArbitraryArgs,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -751,7 +752,7 @@ func runConnect(cmd *cobra.Command, opts *setupOptions, args []string, dryRun bo
 	}
 	// Anything said about capabilities on the command line is the answer;
 	// only a run that said nothing, and can ask, gets the menu.
-	menu := !explicit && !opts.yes && !opts.noInput && !dryRun && wantsHumanView(cmd)
+	menu := !explicit && !opts.yes && !opts.noInput && !dryRun && canOfferPrompts(cmd)
 	if !menu {
 		if err := checkScopeFlags(rep, opts, caps); err != nil {
 			return err
@@ -891,7 +892,7 @@ func connectSelected(cmd *cobra.Command, rep *reporter, opts *setupOptions, agen
 	otelFailed := false
 	if hasCap(caps, capCapture) {
 		otelResults, otelFailed = connectOtel(rep, opts, agents)
-		if !dryRun && wantsHumanView(cmd) {
+		if !dryRun && canOfferPrompts(cmd) {
 			offerGitLinking(rep, opts, otelResults)
 		}
 	}
@@ -1628,7 +1629,7 @@ func runDisconnect(cmd *cobra.Command, opts *setupOptions, args []string, dryRun
 
 	rows, skillsRemoved, failed := removeWiring(rep, agents, caps, opts, previewed)
 	reportCredentialSurvives(rep)
-	if hasCap(caps, capCapture) && wantsHumanView(cmd) {
+	if hasCap(caps, capCapture) && canOfferPrompts(cmd) {
 		offerGitUnlinking(rep, opts, !namedAgents)
 	}
 
