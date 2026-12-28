@@ -41,6 +41,7 @@ func Register(root *cobra.Command) {
 	registermanagementKeysCommands(root)
 	registermcpGatewaysCommands(root)
 	registermcpGatewayPoliciesCommands(root)
+	registermcpGatewayClientsCommands(root)
 	registermcpServersCommands(root)
 	registermemoryStoresCommands(root)
 	registermodelCatalogCommands(root)

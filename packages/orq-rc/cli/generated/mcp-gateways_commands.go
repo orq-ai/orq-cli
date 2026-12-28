@@ -31,7 +31,7 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "create",
 			Short:   "Create an MCP gateway",
-			Long:    bartolocli.Markdown("Creates a client-facing MCP gateway that links one or more synced upstream servers and exposes a unified MCP endpoint.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `description` (string)\n- `display_name` (string, required)\n- `guardrails` (array)\n- `icons` (array)\n- `key` (string, required)\n- `mode` (string)\n- `plugins` (array)\n- `server_links` (array)\n- ... and 6 more fields\n\nRequired fields: `display_name`, `key`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
+			Long:    bartolocli.Markdown("Creates a client-facing MCP gateway that links one or more synced upstream servers and exposes a unified MCP endpoint.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `description` (string)\n- `display_name` (string, required)\n- `guardrails` (array)\n- `icons` (array)\n- `key` (string, required)\n- `mode` (string)\n- `plugins` (array)\n- `runtime_limits` (allOf)\n- ... and 7 more fields\n\nRequired fields: `display_name`, `key`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -87,6 +87,12 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 							FlagName:    "plugins",
 							Type:        "json",
 							Description: "Plugins run on every tool call this gateway serves.",
+						},
+						{
+							Name:        "runtime_limits",
+							FlagName:    "runtime-limits",
+							Type:        "json",
+							Description: "Limits applied to the traffic this gateway serves. An omitted limit gets its default.",
 						},
 						{
 							Name:        "server_links",
@@ -203,6 +209,12 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 					FlagName:    "plugins",
 					Type:        "json",
 					Description: "Plugins run on every tool call this gateway serves.",
+				},
+				{
+					Name:        "runtime_limits",
+					FlagName:    "runtime-limits",
+					Type:        "json",
+					Description: "Limits applied to the traffic this gateway serves. An omitted limit gets its default.",
 				},
 				{
 					Name:        "server_links",
@@ -448,7 +460,7 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "update id",
 			Short:   "Update an MCP gateway",
-			Long:    bartolocli.Markdown("Updates mutable fields of an existing MCP gateway. Omitted optional fields keep their current values.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `clear_server_links` (boolean)\n- `clear_skill_ids` (boolean)\n- `clear_tool_overrides` (boolean)\n- `clear_workspace_tools` (boolean)\n- `description` (string)\n- `display_name` (string)\n- `expected_updated` (string)\n- `guardrails` (array)\n- ... and 12 more fields\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `id` — Unique identifier of the MCP gateway."),
+			Long:    bartolocli.Markdown("Updates mutable fields of an existing MCP gateway. Omitted optional fields keep their current values.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `clear_server_links` (boolean)\n- `clear_skill_ids` (boolean)\n- `clear_tool_overrides` (boolean)\n- `clear_workspace_tools` (boolean)\n- `description` (string)\n- `display_name` (string)\n- `expected_updated` (string)\n- `guardrails` (array)\n- ... and 13 more fields\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `id` — Unique identifier of the MCP gateway."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -540,6 +552,12 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 							FlagName:    "replace-icons",
 							Type:        "bool",
 							Description: "Set true with an empty icons list to restore default ORQ branding.",
+						},
+						{
+							Name:        "runtime_limits",
+							FlagName:    "runtime-limits",
+							Type:        "json",
+							Description: "Limits applied to the traffic this gateway serves. An omitted limit keeps its current value.",
 						},
 						{
 							Name:        "server_links",
@@ -692,6 +710,12 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 					FlagName:    "replace-icons",
 					Type:        "bool",
 					Description: "Set true with an empty icons list to restore default ORQ branding.",
+				},
+				{
+					Name:        "runtime_limits",
+					FlagName:    "runtime-limits",
+					Type:        "json",
+					Description: "Limits applied to the traffic this gateway serves. An omitted limit keeps its current value.",
 				},
 				{
 					Name:        "server_links",
