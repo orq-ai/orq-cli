@@ -2594,7 +2594,7 @@ components:
           properties:
             _id:
               type: "string"
-              default: "reasoning_01maynm6hhzjca4mx9tdb5c7y4"
+              default: "reasoning_01mazchy7vnha6j12xs8newkj6"
               description: "Unique identifier for the part. Format: reasoning_{ulid} (e.g., reasoning_01hxyz...)"
               example: "reasoning_01hxyz123abc"
             kind:
@@ -31196,7 +31196,7 @@ components:
                   - "tools"
                 title: "OpenAI Tool Namespace"
                 type: "object"
-              - description: "A remote MCP server or connector called by the native OpenAI Responses API."
+              - description: "An MCP server or connector called by native OpenAI Responses. For other model routes, the Router can call a remote server specified by server_url when require_approval is explicitly set to never."
                 properties:
                   allowed_tools:
                     anyOf:
@@ -41871,7 +41871,7 @@ paths:
                                 type: "string"
                                 format: "ulid"
                                 pattern: "^[0-9A-HJKMNP-TV-Z]{26}$"
-                                default: "01MAYNM6GKTZ90924Y2D0NX5YS"
+                                default: "01MAZCHY72M4YJGSZJYW8Z3JJW"
                                 readOnly: true
                                 description: "The unique identifier of the playground knowledge base"
                               knowledge_id:
@@ -51414,7 +51414,7 @@ paths:
                                       properties:
                                         id:
                                           type: "string"
-                                          default: "01MAYNM6JTTYF1ACW9KGHB01AP"
+                                          default: "01MAZCHY8VS42HZCEYTFV4NW07"
                                         name:
                                           type: "string"
                                         description:
@@ -53067,7 +53067,7 @@ paths:
                                       properties:
                                         id:
                                           type: "string"
-                                          default: "01MAYNM6K6FP7XWM0YA0G19XBR"
+                                          default: "01MAZCHY97BKKDDDM7EWSBPFGF"
                                         name:
                                           type: "string"
                                         description:
@@ -105405,7 +105405,7 @@ paths:
                           - "tools"
                         title: "OpenAI Tool Namespace"
                         type: "object"
-                      - description: "A remote MCP server or connector called by the native OpenAI Responses API."
+                      - description: "An MCP server or connector called by native OpenAI Responses. For other model routes, the Router can call a remote server specified by server_url when require_approval is explicitly set to never."
                         properties:
                           allowed_tools:
                             anyOf:
