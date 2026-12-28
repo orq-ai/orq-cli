@@ -78,7 +78,7 @@ func OpenapiCompactResponse(params *viper.Viper, body string) (*gentleman.Respon
 }
 
 // OpenapiCreateRouterResponse Create response
-func OpenapiCreateRouterResponse(params *viper.Viper, body string) (*gentleman.Response, map[string]interface{}, error) {
+func OpenapiCreateRouterResponse(params *viper.Viper, body string) (*gentleman.Response, interface{}, error) {
 	handlerPath := "responses create"
 	server := bartolocli.ResolveServer()
 
@@ -97,10 +97,10 @@ func OpenapiCreateRouterResponse(params *viper.Viper, body string) (*gentleman.R
 		return nil, nil, errors.Wrap(err, "request failed")
 	}
 
-	var decoded map[string]interface{}
+	var decoded interface{}
 
 	if resp.StatusCode < 400 {
-		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+		if err := bartolocli.UnmarshalEventResponse(resp, params, &decoded); err != nil {
 			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
 		}
 	} else {
@@ -109,11 +109,7 @@ func OpenapiCreateRouterResponse(params *viper.Viper, body string) (*gentleman.R
 
 	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
 	if after != nil {
-		replaced, ok := after.(map[string]interface{})
-		if !ok {
-			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
-		}
-		decoded = replaced
+		decoded = after
 	}
 
 	return resp, decoded, nil
@@ -801,7 +797,7 @@ func OpenapiRunAgent(params *viper.Viper, body string) (*gentleman.Response, map
 }
 
 // OpenapiStreamAgent Stream agent execution in real-time
-func OpenapiStreamAgent(paramKey string, params *viper.Viper, body string) (*gentleman.Response, map[string]interface{}, error) {
+func OpenapiStreamAgent(paramKey string, params *viper.Viper, body string) (*gentleman.Response, interface{}, error) {
 	handlerPath := "agents stream key"
 	server := bartolocli.ResolveServer()
 
@@ -825,10 +821,10 @@ func OpenapiStreamAgent(paramKey string, params *viper.Viper, body string) (*gen
 		return nil, nil, errors.Wrap(err, "request failed")
 	}
 
-	var decoded map[string]interface{}
+	var decoded interface{}
 
 	if resp.StatusCode < 400 {
-		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+		if err := bartolocli.UnmarshalEventResponse(resp, params, &decoded); err != nil {
 			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
 		}
 	} else {
@@ -837,18 +833,14 @@ func OpenapiStreamAgent(paramKey string, params *viper.Viper, body string) (*gen
 
 	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
 	if after != nil {
-		replaced, ok := after.(map[string]interface{})
-		if !ok {
-			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
-		}
-		decoded = replaced
+		decoded = after
 	}
 
 	return resp, decoded, nil
 }
 
 // OpenapiStreamRunAgent Run agent with streaming response
-func OpenapiStreamRunAgent(params *viper.Viper, body string) (*gentleman.Response, map[string]interface{}, error) {
+func OpenapiStreamRunAgent(params *viper.Viper, body string) (*gentleman.Response, interface{}, error) {
 	handlerPath := "agents stream-run"
 	server := bartolocli.ResolveServer()
 
@@ -867,10 +859,10 @@ func OpenapiStreamRunAgent(params *viper.Viper, body string) (*gentleman.Respons
 		return nil, nil, errors.Wrap(err, "request failed")
 	}
 
-	var decoded map[string]interface{}
+	var decoded interface{}
 
 	if resp.StatusCode < 400 {
-		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+		if err := bartolocli.UnmarshalEventResponse(resp, params, &decoded); err != nil {
 			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
 		}
 	} else {
@@ -879,11 +871,7 @@ func OpenapiStreamRunAgent(params *viper.Viper, body string) (*gentleman.Respons
 
 	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
 	if after != nil {
-		replaced, ok := after.(map[string]interface{})
-		if !ok {
-			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
-		}
-		decoded = replaced
+		decoded = after
 	}
 
 	return resp, decoded, nil
@@ -937,7 +925,7 @@ func OpenapiUpdateAgent(paramAgentKey string, params *viper.Viper, body string) 
 }
 
 // OpenapiCreateAgentResponseRequest Create response
-func OpenapiCreateAgentResponseRequest(paramAgentKey string, params *viper.Viper, body string) (*gentleman.Response, map[string]interface{}, error) {
+func OpenapiCreateAgentResponseRequest(paramAgentKey string, params *viper.Viper, body string) (*gentleman.Response, interface{}, error) {
 	handlerPath := "agents-responses create agent-key"
 	server := bartolocli.ResolveServer()
 
@@ -961,10 +949,10 @@ func OpenapiCreateAgentResponseRequest(paramAgentKey string, params *viper.Viper
 		return nil, nil, errors.Wrap(err, "request failed")
 	}
 
-	var decoded map[string]interface{}
+	var decoded interface{}
 
 	if resp.StatusCode < 400 {
-		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+		if err := bartolocli.UnmarshalEventResponse(resp, params, &decoded); err != nil {
 			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
 		}
 	} else {
@@ -973,11 +961,7 @@ func OpenapiCreateAgentResponseRequest(paramAgentKey string, params *viper.Viper
 
 	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
 	if after != nil {
-		replaced, ok := after.(map[string]interface{})
-		if !ok {
-			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
-		}
-		decoded = replaced
+		decoded = after
 	}
 
 	return resp, decoded, nil
@@ -3219,7 +3203,7 @@ func OpenapiListDeploymentVersions(paramKeyOrId string, params *viper.Viper) (*g
 }
 
 // OpenapiDeploymentStream Stream
-func OpenapiDeploymentStream(params *viper.Viper, body string) (*gentleman.Response, map[string]interface{}, error) {
+func OpenapiDeploymentStream(params *viper.Viper, body string) (*gentleman.Response, interface{}, error) {
 	handlerPath := "deployments stream"
 	server := bartolocli.ResolveServer()
 
@@ -3238,10 +3222,10 @@ func OpenapiDeploymentStream(params *viper.Viper, body string) (*gentleman.Respo
 		return nil, nil, errors.Wrap(err, "request failed")
 	}
 
-	var decoded map[string]interface{}
+	var decoded interface{}
 
 	if resp.StatusCode < 400 {
-		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+		if err := bartolocli.UnmarshalEventResponse(resp, params, &decoded); err != nil {
 			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
 		}
 	} else {
@@ -3250,11 +3234,7 @@ func OpenapiDeploymentStream(params *viper.Viper, body string) (*gentleman.Respo
 
 	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
 	if after != nil {
-		replaced, ok := after.(map[string]interface{})
-		if !ok {
-			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
-		}
-		decoded = replaced
+		decoded = after
 	}
 
 	return resp, decoded, nil
@@ -10306,7 +10286,7 @@ func OpenapiCreateTranslation(params *viper.Viper, body string) (*gentleman.Resp
 }
 
 // OpenapiCreateChatCompletion Create chat completion
-func OpenapiCreateChatCompletion(params *viper.Viper, body string) (*gentleman.Response, map[string]interface{}, error) {
+func OpenapiCreateChatCompletion(params *viper.Viper, body string) (*gentleman.Response, interface{}, error) {
 	handlerPath := "chat create"
 	server := bartolocli.ResolveServer()
 
@@ -10325,10 +10305,10 @@ func OpenapiCreateChatCompletion(params *viper.Viper, body string) (*gentleman.R
 		return nil, nil, errors.Wrap(err, "request failed")
 	}
 
-	var decoded map[string]interface{}
+	var decoded interface{}
 
 	if resp.StatusCode < 400 {
-		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+		if err := bartolocli.UnmarshalEventResponse(resp, params, &decoded); err != nil {
 			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
 		}
 	} else {
@@ -10337,18 +10317,14 @@ func OpenapiCreateChatCompletion(params *viper.Viper, body string) (*gentleman.R
 
 	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
 	if after != nil {
-		replaced, ok := after.(map[string]interface{})
-		if !ok {
-			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
-		}
-		decoded = replaced
+		decoded = after
 	}
 
 	return resp, decoded, nil
 }
 
 // OpenapiCreateCompletion Create completion
-func OpenapiCreateCompletion(params *viper.Viper, body string) (*gentleman.Response, map[string]interface{}, error) {
+func OpenapiCreateCompletion(params *viper.Viper, body string) (*gentleman.Response, interface{}, error) {
 	handlerPath := "completions create"
 	server := bartolocli.ResolveServer()
 
@@ -10367,10 +10343,10 @@ func OpenapiCreateCompletion(params *viper.Viper, body string) (*gentleman.Respo
 		return nil, nil, errors.Wrap(err, "request failed")
 	}
 
-	var decoded map[string]interface{}
+	var decoded interface{}
 
 	if resp.StatusCode < 400 {
-		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+		if err := bartolocli.UnmarshalEventResponse(resp, params, &decoded); err != nil {
 			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
 		}
 	} else {
@@ -10379,11 +10355,7 @@ func OpenapiCreateCompletion(params *viper.Viper, body string) (*gentleman.Respo
 
 	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
 	if after != nil {
-		replaced, ok := after.(map[string]interface{})
-		if !ok {
-			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
-		}
-		decoded = replaced
+		decoded = after
 	}
 
 	return resp, decoded, nil

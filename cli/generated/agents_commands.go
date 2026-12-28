@@ -1669,13 +1669,14 @@ func registeragentsCommands(root *cobra.Command) {
 					return errors.Wrap(err, "unable to get body")
 				}
 
+				bartolocli.StreamEvents(params)
 				_, decoded, err := OpenapiStreamAgent(args[0], params, body)
 				if err != nil {
 					return bartolocli.OperationError(err)
 				}
 
-				if err := bartolocli.Formatter.Format(decoded); err != nil {
-					return errors.Wrap(err, "formatting failed")
+				if err := bartolocli.WriteEvents(cmd, decoded, func() error { return bartolocli.Formatter.Format(decoded) }); err != nil {
+					return errors.Wrap(err, "reading the stream failed")
 				}
 
 				return nil
@@ -1936,13 +1937,14 @@ func registeragentsCommands(root *cobra.Command) {
 					return errors.Wrap(err, "unable to get body")
 				}
 
+				bartolocli.StreamEvents(params)
 				_, decoded, err := OpenapiStreamRunAgent(params, body)
 				if err != nil {
 					return bartolocli.OperationError(err)
 				}
 
-				if err := bartolocli.Formatter.Format(decoded); err != nil {
-					return errors.Wrap(err, "formatting failed")
+				if err := bartolocli.WriteEvents(cmd, decoded, func() error { return bartolocli.Formatter.Format(decoded) }); err != nil {
+					return errors.Wrap(err, "reading the stream failed")
 				}
 
 				return nil
