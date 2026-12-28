@@ -499,7 +499,7 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 							Name:        "expected_updated",
 							FlagName:    "expected-updated",
 							Type:        "string",
-							Description: "Latest observed `McpGateway.updated` value. Required when changing resource exposure or re-enabling a link that exposes resources.",
+							Description: "Latest observed `McpGateway.updated` value. Required when sending resource exposure, prompt exposure, or caller context, or re-enabling a link with stored resource or prompt exposure.",
 						},
 						{
 							Name:        "guardrails",
@@ -651,7 +651,7 @@ func registermcpGatewaysCommands(root *cobra.Command) {
 					Name:        "expected_updated",
 					FlagName:    "expected-updated",
 					Type:        "string",
-					Description: "Latest observed `McpGateway.updated` value. Required when changing resource exposure or re-enabling a link that exposes resources.",
+					Description: "Latest observed `McpGateway.updated` value. Required when sending resource exposure, prompt exposure, or caller context, or re-enabling a link with stored resource or prompt exposure.",
 				},
 				{
 					Name:        "guardrails",

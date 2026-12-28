@@ -14,7 +14,7 @@ func registersandboxesCommands(root *cobra.Command) {
 	sandboxesCmd := &cobra.Command{
 		Use:   "sandboxes",
 		Short: "Sandboxes",
-		Long:  bartolocli.Markdown("Project-scoped beta in explicitly enabled workspaces. Commands and file operations start compute on demand. A successful stop preserves files until expiry or deletion and releases compute. Status, history and usage requests leave the workspace suspended."),
+		Long:  bartolocli.Markdown("Project sandboxes in explicitly enabled workspaces. Commands and file operations start compute on demand. A successful stop preserves files until expiry or deletion and releases compute. Status, history, usage and limits requests leave the sandbox suspended."),
 	}
 	root.AddCommand(sandboxesCmd)
 
@@ -454,6 +454,46 @@ func registersandboxesCommands(root *cobra.Command) {
 		var examples string
 
 		cmd := &cobra.Command{
+			Use:     "get-sandbox-limits project-id",
+			Short:   "Get sandbox limits",
+			Long:    bartolocli.Markdown("Read the quotas and retention policy that apply to a project. This call does not allocate compute. List images for runtime capabilities.\n\n## Arguments\n\n- `project-id`"),
+			Example: examples,
+			Args:    cobra.MinimumNArgs(1),
+			RunE: func(cmd *cobra.Command, args []string) error {
+
+				bartolocli.MarkPassedFlags(cmd, params)
+
+				_, decoded, err := OpenapiGetSandboxLimits(args[0], params)
+				if err != nil {
+					return bartolocli.OperationError(err)
+				}
+
+				if err := bartolocli.FormatList(decoded); err != nil {
+					return errors.Wrap(err, "formatting failed")
+				}
+
+				return nil
+
+			},
+		}
+		parent.AddCommand(cmd)
+
+		bartolocli.SetCustomFlags(cmd)
+
+		if cmd.Flags().HasFlags() {
+			params.BindPFlags(cmd.Flags())
+		}
+
+	}()
+
+	func() {
+		parent := sandboxesCmd
+
+		params := viper.New()
+
+		var examples string
+
+		cmd := &cobra.Command{
 			Use:     "get-sandbox-usage sandbox-id",
 			Short:   "Get sandbox usage",
 			Long:    bartolocli.Markdown("Read cumulative reserved time and measured command usage.\n\n## Arguments\n\n- `sandbox-id`"),
@@ -667,20 +707,24 @@ func registersandboxesCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "read-sandbox-file sandbox-id path",
 			Short:   "Read a file",
-			Long:    bartolocli.Markdown("Read a regular workspace file of at most 1 MiB. Data uses base64 in JSON.\n\n## Arguments\n\n- `sandbox-id`\n- `path`"),
+			Long:    bartolocli.Markdown("Read a regular workspace file. JSON returns up to 1 MiB of Base64-encoded data after decoding. On compatible images, send Accept: application/octet-stream to receive up to 25 MiB as raw bytes.\n\n## Arguments\n\n- `sandbox-id`\n- `path`"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(2),
 			RunE: func(cmd *cobra.Command, args []string) error {
 
 				bartolocli.MarkPassedFlags(cmd, params)
 
+				if err := bartolocli.CheckOutputFile(cmd); err != nil {
+					return err
+				}
+				bartolocli.StreamFiles(params)
 				_, decoded, err := OpenapiReadSandboxFile(args[0], args[1], params)
 				if err != nil {
 					return bartolocli.OperationError(err)
 				}
 
-				if err := bartolocli.Formatter.Format(decoded); err != nil {
-					return errors.Wrap(err, "formatting failed")
+				if err := bartolocli.WriteResult(cmd, decoded, func() error { return bartolocli.Formatter.Format(decoded) }); err != nil {
+					return errors.Wrap(err, "writing the result failed")
 				}
 
 				return nil
@@ -688,6 +732,7 @@ func registersandboxesCommands(root *cobra.Command) {
 			},
 		}
 		parent.AddCommand(cmd)
+		bartolocli.AddOutputFileFlag(cmd)
 
 		bartolocli.SetCustomFlags(cmd)
 
@@ -788,7 +833,7 @@ func registersandboxesCommands(root *cobra.Command) {
 							Name:        "timeout_seconds",
 							FlagName:    "timeout-seconds",
 							Type:        "int64",
-							Description: "Defaults to 30 seconds.",
+							Description: "Defaults to 30 seconds. Check max_command_seconds on the selected image. Use detached execution for long commands.",
 						},
 					},
 				)
@@ -842,7 +887,7 @@ func registersandboxesCommands(root *cobra.Command) {
 					Name:        "timeout_seconds",
 					FlagName:    "timeout-seconds",
 					Type:        "int64",
-					Description: "Defaults to 30 seconds.",
+					Description: "Defaults to 30 seconds. Check max_command_seconds on the selected image. Use detached execution for long commands.",
 				},
 			},
 		)
@@ -989,7 +1034,7 @@ func registersandboxesCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "write-sandbox-file sandbox-id",
 			Short:   "Write a file",
-			Long:    bartolocli.Markdown("Atomically replace a workspace file with at most 1 MiB. Data uses base64 in JSON.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `data` (string, required)\n- `path` (string, required)\n\nRequired fields: `data`, `path`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `sandbox-id`"),
+			Long:    bartolocli.Markdown("Atomically replace a workspace file. Send path and Base64 data in JSON up to 1 MiB decoded. On compatible images, put path in the query and send up to 25 MiB as application/octet-stream.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `data` (string, required)\n- `path` (string, required)\n\nRequired fields: `data`, `path`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\nRenamed flags (the original names belong to global flags):\n- `path` is `--param-path` (not `--path`)\n\n\n## Arguments\n\n- `sandbox-id`"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -1050,6 +1095,8 @@ func registersandboxesCommands(root *cobra.Command) {
 				},
 			},
 		)
+
+		cmd.Flags().String("param-path", "", "Required for binary transfers. For JSON, set path in the request body. (parameter \"path\", renamed to avoid a duplicate --path flag)")
 
 		bartolocli.SetCustomFlags(cmd)
 

@@ -181,7 +181,7 @@ func registerworkspaceSecurityCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "delete-domain workspace-key domain-id",
 			Short:   "Delete a domain",
-			Long:    bartolocli.Markdown("Permanently removes a domain-verification record.\n\n## Arguments\n\n- `workspace-key`\n- `domain-id`"),
+			Long:    bartolocli.Markdown("Permanently removes a domain-verification record. Removing a verified domain also removes its verification signal for SSO workspace auto-join and MCP OAuth trusted-domain checks. The call returns HTTP 200 with an empty object.\n\n## Arguments\n\n- `workspace-key`\n- `domain-id`"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(2),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -225,7 +225,7 @@ func registerworkspaceSecurityCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "delete-ip-range workspace-key range-id",
 			Short:   "Delete an IP range",
-			Long:    bartolocli.Markdown("Permanently removes a CIDR range from the workspace allowlist.\n\n## Arguments\n\n- `workspace-key`\n- `range-id`"),
+			Long:    bartolocli.Markdown("Permanently removes a CIDR range from the workspace allowlist. When the allowlist is enabled and other ranges remain, subsequent requests are blocked if their source IP does not match any remaining range. The call returns HTTP 200 with an empty object.\n\n## Arguments\n\n- `workspace-key`\n- `range-id`"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(2),
 			RunE: func(cmd *cobra.Command, args []string) error {

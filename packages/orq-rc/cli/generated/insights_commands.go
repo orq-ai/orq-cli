@@ -391,6 +391,7 @@ func registerinsightsCommands(root *cobra.Command) {
 		cmd.Flags().String("starting-after", "", "Cursor for forward pagination. Set to the id of the last item from the previous page. Cannot be combined with ending_before.")
 		cmd.Flags().String("ending-before", "", "Cursor for backward pagination. Set to the id of the first item from the previous page. Cannot be combined with starting_after.")
 		cmd.Flags().String("query", "", "")
+		cmd.Flags().Bool("all-accessible-projects", false, "")
 
 		bartolocli.SetCustomFlags(cmd)
 
@@ -412,13 +413,13 @@ func registerinsightsCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "preview-candidates",
 			Short:   "Preview insight candidate traces (beta)",
-			Long:    bartolocli.Markdown("Preview insight candidate traces (beta)\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `filter_operator` (string)\n- `filters` (array)\n- `labels` (array)\n- `max_traces` (integer)\n- `models` (allOf)\n- `window` (string)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`). Duration fields also accept `7d`, `24h`, `90m`, `2w`, `1h30m` or a bare number of seconds, and are sent as `<seconds>s`."),
+			Long:    bartolocli.Markdown("Preview insight candidate traces (beta)\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `filter_operator` (string)\n- `filters` (array)\n- `insight_id` (string)\n- `labels` (array)\n- `max_traces` (integer)\n- `models` (allOf)\n- `window` (string)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`). Duration fields also accept `7d`, `24h`, `90m`, `2w`, `1h30m` or a bare number of seconds, and are sent as `<seconds>s`."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
 
 				bartolocli.MarkPassedFlags(cmd, params)
-				if bartolocli.PrintBodyExample(params, "{\n  \"filter_operator\": \"filter_operator\",\n  \"filters\": [\n    {\n      \"field\": \"field\",\n      \"op\": \"op\",\n      \"values\": [\n        \"values\"\n      ]\n    }\n  ],\n  \"labels\": [\n    {\n      \"type\": \"INSIGHT_LABEL_TYPE_NOUL\"\n    }\n  ],\n  \"max_traces\": 0,\n  \"models\": {\n    \"chat\": [\n      {\n        \"id\": \"id\"\n      }\n    ],\n    \"decision_models\": [\n      {\n        \"id\": \"id\"\n      }\n    ],\n    \"embeddings\": [\n      {\n        \"id\": \"id\"\n      }\n    ],\n    \"judges\": [\n      {\n        \"id\": \"id\"\n      }\n    ]\n  },\n  \"window\": \"window\"\n}") {
+				if bartolocli.PrintBodyExample(params, "{\n  \"filter_operator\": \"filter_operator\",\n  \"filters\": [\n    {\n      \"field\": \"field\",\n      \"op\": \"op\",\n      \"values\": [\n        \"values\"\n      ]\n    }\n  ],\n  \"insight_id\": \"insight_id\",\n  \"labels\": [\n    {\n      \"type\": \"INSIGHT_LABEL_TYPE_NOUL\"\n    }\n  ],\n  \"max_traces\": 0,\n  \"models\": {\n    \"chat\": [\n      {\n        \"id\": \"id\"\n      }\n    ],\n    \"decision_models\": [\n      {\n        \"id\": \"id\"\n      }\n    ],\n    \"embeddings\": [\n      {\n        \"id\": \"id\"\n      }\n    ],\n    \"judges\": [\n      {\n        \"id\": \"id\"\n      }\n    ]\n  },\n  \"window\": \"window\"\n}") {
 					return nil
 				}
 				body, err := bartolocli.GetBodyWithFlags(cmd, "application/json", args[0:], params,
@@ -434,6 +435,12 @@ func registerinsightsCommands(root *cobra.Command) {
 							FlagName:    "filters",
 							Type:        "json",
 							Description: "",
+						},
+						{
+							Name:        "insight_id",
+							FlagName:    "insight-id",
+							Type:        "string",
+							Description: "Optional existing insight ID whose owning project is previewed instead of the caller's active project.",
 						},
 						{
 							Name:        "labels",
@@ -494,6 +501,12 @@ func registerinsightsCommands(root *cobra.Command) {
 					FlagName:    "filters",
 					Type:        "json",
 					Description: "",
+				},
+				{
+					Name:        "insight_id",
+					FlagName:    "insight-id",
+					Type:        "string",
+					Description: "Optional existing insight ID whose owning project is previewed instead of the caller's active project.",
 				},
 				{
 					Name:        "labels",

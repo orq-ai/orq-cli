@@ -4688,7 +4688,7 @@ func OpenapiGuardrailRuleCreate(params *viper.Viper, body string) (*gentleman.Re
 }
 
 // OpenapiGuardrailRuleDelete Delete a guardrail rule
-func OpenapiGuardrailRuleDelete(paramGuardrailRuleId string, params *viper.Viper) (*gentleman.Response, map[string]interface{}, error) {
+func OpenapiGuardrailRuleDelete(paramGuardrailRuleId string, params *viper.Viper) (*gentleman.Response, interface{}, error) {
 	handlerPath := "guardrail-rules delete guardrail-rule-id"
 	server := bartolocli.ResolveServer()
 
@@ -4708,7 +4708,7 @@ func OpenapiGuardrailRuleDelete(paramGuardrailRuleId string, params *viper.Viper
 		return nil, nil, errors.Wrap(err, "request failed")
 	}
 
-	var decoded map[string]interface{}
+	var decoded interface{}
 
 	if resp.StatusCode < 400 {
 		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
@@ -4720,11 +4720,7 @@ func OpenapiGuardrailRuleDelete(paramGuardrailRuleId string, params *viper.Viper
 
 	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
 	if after != nil {
-		replaced, ok := after.(map[string]interface{})
-		if !ok {
-			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
-		}
-		decoded = replaced
+		decoded = after
 	}
 
 	return resp, decoded, nil
@@ -13063,6 +13059,10 @@ func OpenapiInsightList(params *viper.Viper) (*gentleman.Response, map[string]in
 	if bartolocli.FlagPassed(params, "query") || paramQuery != "" {
 		req = req.AddQuery("query", fmt.Sprintf("%v", paramQuery))
 	}
+	paramAllAccessibleProjects := params.GetBool("all-accessible-projects")
+	if bartolocli.FlagPassed(params, "all-accessible-projects") || paramAllAccessibleProjects != false {
+		req = req.AddQuery("all_accessible_projects", fmt.Sprintf("%v", paramAllAccessibleProjects))
+	}
 
 	bartolocli.HandleBefore(handlerPath, params, req)
 
@@ -19395,6 +19395,46 @@ func OpenapiGetSandboxFileInfo(paramSandboxId string, paramPath string, params *
 	return resp, decoded, nil
 }
 
+// OpenapiGetSandboxLimits Get sandbox limits
+func OpenapiGetSandboxLimits(paramProjectId string, params *viper.Viper) (*gentleman.Response, map[string]interface{}, error) {
+	handlerPath := "sandboxes get-sandbox-limits project-id"
+	server := bartolocli.ResolveServer()
+
+	url := server + "/v3/sandboxes/limits"
+
+	req := bartolocli.Client.Get().URL(url)
+
+	req = req.AddQuery("project_id", paramProjectId)
+
+	bartolocli.HandleBefore(handlerPath, params, req)
+
+	resp, err := req.Do()
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "request failed")
+	}
+
+	var decoded map[string]interface{}
+
+	if resp.StatusCode < 400 {
+		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
+		}
+	} else {
+		return nil, nil, bartolocli.ResponseError(resp)
+	}
+
+	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
+	if after != nil {
+		replaced, ok := after.(map[string]interface{})
+		if !ok {
+			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
+		}
+		decoded = replaced
+	}
+
+	return resp, decoded, nil
+}
+
 // OpenapiGetSandboxUsage Get sandbox usage
 func OpenapiGetSandboxUsage(paramSandboxId string, params *viper.Viper) (*gentleman.Response, map[string]interface{}, error) {
 	handlerPath := "sandboxes get-sandbox-usage sandbox-id"
@@ -19640,7 +19680,7 @@ func OpenapiListSandboxImages(paramProjectId string, params *viper.Viper) (*gent
 }
 
 // OpenapiReadSandboxFile Read a file
-func OpenapiReadSandboxFile(paramSandboxId string, paramPath string, params *viper.Viper) (*gentleman.Response, map[string]interface{}, error) {
+func OpenapiReadSandboxFile(paramSandboxId string, paramPath string, params *viper.Viper) (*gentleman.Response, interface{}, error) {
 	handlerPath := "sandboxes read-sandbox-file sandbox-id path"
 	server := bartolocli.ResolveServer()
 
@@ -19655,6 +19695,7 @@ func OpenapiReadSandboxFile(paramSandboxId string, paramPath string, params *vip
 
 	req = req.AddQuery("path", paramPath)
 
+	bartolocli.ExpectFile(req, false)
 	bartolocli.HandleBefore(handlerPath, params, req)
 
 	resp, err := req.Do()
@@ -19662,10 +19703,10 @@ func OpenapiReadSandboxFile(paramSandboxId string, paramPath string, params *vip
 		return nil, nil, errors.Wrap(err, "request failed")
 	}
 
-	var decoded map[string]interface{}
+	var decoded interface{}
 
 	if resp.StatusCode < 400 {
-		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+		if err := bartolocli.UnmarshalFileResponse(resp, params, &decoded); err != nil {
 			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
 		}
 	} else {
@@ -19674,11 +19715,7 @@ func OpenapiReadSandboxFile(paramSandboxId string, paramPath string, params *vip
 
 	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
 	if after != nil {
-		replaced, ok := after.(map[string]interface{})
-		if !ok {
-			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
-		}
-		decoded = replaced
+		decoded = after
 	}
 
 	return resp, decoded, nil
@@ -19877,6 +19914,11 @@ func OpenapiWriteSandboxFile(paramSandboxId string, params *viper.Viper, body st
 	url = strings.Replace(url, "{sandbox_id}", neturl.PathEscape(paramSandboxId), 1)
 
 	req := bartolocli.Client.Put().URL(url)
+
+	paramParamPath := params.GetString("param-path")
+	if bartolocli.FlagPassed(params, "param-path") || paramParamPath != "" {
+		req = req.AddQuery("path", fmt.Sprintf("%v", paramParamPath))
+	}
 
 	if body != "" {
 		req = req.AddHeader("Content-Type", "application/json").BodyString(body)

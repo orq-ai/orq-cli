@@ -225,18 +225,18 @@ func registeridentitiesCommands(root *cobra.Command) {
 		}
 		parent.AddCommand(cmd)
 
-		cmd.Flags().Int64("limit", 0, "")
+		cmd.Flags().Int64("limit", 0, "Page size, 1-200. Unset uses the server default (50).")
 		cmd.Flags().String("starting-after", "", "Cursor for forward pagination. Set to the `_id` of the last item from the previous page.")
 		cmd.Flags().String("ending-before", "", "Cursor for backward pagination. Set to the `_id` of the first item from the previous page.")
 		cmd.Flags().String("search", "", "Case-insensitive search text matched against identity profile fields.")
 		cmd.Flags().String("filter-by-tags", "", "Return only identities that have all of these tags.")
 		cmd.Flags().Int64("filter-by-source", 0, "")
 		cmd.Flags().Bool("include-metrics", false, "Include aggregate usage metrics on each returned identity.")
-		cmd.Flags().String("sort-by", "", "Field used to order the list. (one of: display_name, updated)")
+		cmd.Flags().String("sort-by", "", "Field used to order the list. `IDENTITY_SORT_FIELD_DISPLAY_NAME` sorts by display name, ascending. `IDENTITY_SORT_FIELD_UPDATED` sorts by last update, newest first. Defaults to `IDENTITY_SORT_FIELD_UPDATED`. (one of: display_name, updated)")
 		_ = cmd.RegisterFlagCompletionFunc("sort-by", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 			return []string{"display_name", "updated"}, cobra.ShellCompDirectiveNoFileComp
 		})
-		cmd.Flags().Bool("include-budget", false, "When true, embed the budget that applies to each identity (its own budget or the Identities budget profile; config and limits only, no live usage) on the returned records. Adds up to two budget lookups for the page; omit to skip them.")
+		cmd.Flags().Bool("include-budget", false, "When true, embed the budget that applies to each identity (its own budget or the [Identities budget profile](/ai-gateway/budgets#budget-profiles); config and limits only, no live usage) on the returned records. Adds up to two budget lookups for the page; omit to skip them.")
 
 		bartolocli.SetCustomFlags(cmd)
 
@@ -279,7 +279,7 @@ func registeridentitiesCommands(root *cobra.Command) {
 		parent.AddCommand(cmd)
 
 		cmd.Flags().Bool("include-metrics", false, "Include aggregate usage metrics on the returned identity.")
-		cmd.Flags().Bool("include-budget", false, "When true, embed the budget that applies to the identity (its own budget or the Identities budget profile; config and limits only, no live usage) on the returned record.")
+		cmd.Flags().Bool("include-budget", false, "When true, embed the budget that applies to the identity (its own budget or the [Identities budget profile](/ai-gateway/budgets#budget-profiles); config and limits only, no live usage) on the returned record.")
 
 		bartolocli.SetCustomFlags(cmd)
 

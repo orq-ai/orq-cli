@@ -58,7 +58,7 @@ func registermcpServersCommands(root *cobra.Command) {
 							Name:        "default_tool_exposure",
 							FlagName:    "default-tool-exposure",
 							Type:        "json",
-							Description: "Fallback exposure used by any gateway link that does not set its own.",
+							Description: "Fallback exposure for a stored gateway link that has no `tool_exposure`. New links must set `tool_exposure`.",
 						},
 						{
 							Name:        "description",
@@ -136,7 +136,7 @@ func registermcpServersCommands(root *cobra.Command) {
 					Name:        "default_tool_exposure",
 					FlagName:    "default-tool-exposure",
 					Type:        "json",
-					Description: "Fallback exposure used by any gateway link that does not set its own.",
+					Description: "Fallback exposure for a stored gateway link that has no `tool_exposure`. New links must set `tool_exposure`.",
 				},
 				{
 					Name:        "description",
@@ -518,7 +518,7 @@ func registermcpServersCommands(root *cobra.Command) {
 							Name:        "default_tool_exposure",
 							FlagName:    "default-tool-exposure",
 							Type:        "json",
-							Description: "Fallback exposure used by any gateway link that does not set its own.",
+							Description: "Fallback exposure for a stored gateway link that has no `tool_exposure`. New links must set `tool_exposure`.",
 						},
 						{
 							Name:        "description",
@@ -596,7 +596,7 @@ func registermcpServersCommands(root *cobra.Command) {
 					Name:        "default_tool_exposure",
 					FlagName:    "default-tool-exposure",
 					Type:        "json",
-					Description: "Fallback exposure used by any gateway link that does not set its own.",
+					Description: "Fallback exposure for a stored gateway link that has no `tool_exposure`. New links must set `tool_exposure`.",
 				},
 				{
 					Name:        "description",
