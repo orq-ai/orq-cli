@@ -31,13 +31,13 @@ func registermcpServersCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "create",
 			Short:   "Create an MCP server",
-			Long:    bartolocli.Markdown("Creates a new upstream MCP server connection in the workspace.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `auth` (allOf, required)\n- `connection` (allOf, required)\n- `default_tool_exposure` (allOf, required)\n- `description` (string)\n- `display_name` (string, required)\n- `health_check` (object)\n- `key` (string, required)\n- `openapi` (allOf)\n- ... and 1 more fields\n\nRequired fields: `auth`, `connection`, `default_tool_exposure`, `display_name`, `key`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
+			Long:    bartolocli.Markdown("Adds an MCP server to the workspace without connecting to it. Its tools are available after the first sync, or immediately for an OPENAPI server.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `auth` (allOf, required)\n- `connection` (allOf, required)\n- `default_tool_exposure` (allOf)\n- `description` (string)\n- `display_name` (string, required)\n- `health_check` (allOf)\n- `key` (string, required)\n- `openapi` (allOf)\n- ... and 1 more fields\n\nRequired fields: `auth`, `connection`, `display_name`, `key`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
 
 				bartolocli.MarkPassedFlags(cmd, params)
-				if bartolocli.PrintBodyExample(params, "{\n  \"auth\": {\n    \"type\": \"MCP_AUTH_TYPE_NONE\"\n  },\n  \"connection\": {\n    \"type\": \"MCP_CONNECTION_TYPE_HTTP\",\n    \"url\": \"url\"\n  },\n  \"default_tool_exposure\": {\n    \"mode\": \"MCP_TOOL_EXPOSURE_MODE_ALL\"\n  },\n  \"display_name\": \"display_name\",\n  \"key\": \"key\"\n}") {
+				if bartolocli.PrintBodyExample(params, "{\n  \"auth\": {\n    \"type\": \"MCP_AUTH_TYPE_NONE\"\n  },\n  \"connection\": {\n    \"type\": \"MCP_CONNECTION_TYPE_HTTP\",\n    \"url\": \"url\"\n  },\n  \"display_name\": \"display_name\",\n  \"key\": \"key\"\n}") {
 					return nil
 				}
 				body, err := bartolocli.GetBodyWithFlags(cmd, "application/json", args[0:], params,
@@ -46,19 +46,19 @@ func registermcpServersCommands(root *cobra.Command) {
 							Name:        "auth",
 							FlagName:    "auth",
 							Type:        "json",
-							Description: "Credentials the gateway sends upstream; send `type: NONE` explicitly for public servers.",
+							Description: "Credentials the gateway sends upstream; send `type: MCP_AUTH_TYPE_NONE` explicitly for public servers.",
 						},
 						{
 							Name:        "connection",
 							FlagName:    "connection",
 							Type:        "json",
-							Description: "How the gateway dials the upstream server.",
+							Description: "How the gateway connects to the server.",
 						},
 						{
 							Name:        "default_tool_exposure",
 							FlagName:    "default-tool-exposure",
 							Type:        "json",
-							Description: "Fallback exposure for a stored gateway link that has no `tool_exposure`. New links must set `tool_exposure`.",
+							Description: "Tools a gateway exposes when its link to this server has no `tool_exposure`. Defaults to every tool. New links must set `tool_exposure`.",
 						},
 						{
 							Name:        "description",
@@ -76,7 +76,7 @@ func registermcpServersCommands(root *cobra.Command) {
 							Name:        "health_check",
 							FlagName:    "health-check",
 							Type:        "json",
-							Description: "",
+							Description: "Scheduled health checks of the server. Omit it to leave them off.",
 						},
 						{
 							Name:        "key",
@@ -124,19 +124,19 @@ func registermcpServersCommands(root *cobra.Command) {
 					Name:        "auth",
 					FlagName:    "auth",
 					Type:        "json",
-					Description: "Credentials the gateway sends upstream; send `type: NONE` explicitly for public servers.",
+					Description: "Credentials the gateway sends upstream; send `type: MCP_AUTH_TYPE_NONE` explicitly for public servers.",
 				},
 				{
 					Name:        "connection",
 					FlagName:    "connection",
 					Type:        "json",
-					Description: "How the gateway dials the upstream server.",
+					Description: "How the gateway connects to the server.",
 				},
 				{
 					Name:        "default_tool_exposure",
 					FlagName:    "default-tool-exposure",
 					Type:        "json",
-					Description: "Fallback exposure for a stored gateway link that has no `tool_exposure`. New links must set `tool_exposure`.",
+					Description: "Tools a gateway exposes when its link to this server has no `tool_exposure`. Defaults to every tool. New links must set `tool_exposure`.",
 				},
 				{
 					Name:        "description",
@@ -154,7 +154,7 @@ func registermcpServersCommands(root *cobra.Command) {
 					Name:        "health_check",
 					FlagName:    "health-check",
 					Type:        "json",
-					Description: "",
+					Description: "Scheduled health checks of the server. Omit it to leave them off.",
 				},
 				{
 					Name:        "key",
@@ -265,7 +265,6 @@ func registermcpServersCommands(root *cobra.Command) {
 		cmd.Flags().String("starting-after", "", "Cursor for the page after the given item id. Mutually exclusive with `ending_before`.")
 		cmd.Flags().String("ending-before", "", "Cursor for the page before the given item id. Mutually exclusive with `starting_after`.")
 		cmd.Flags().String("search", "", "Case-insensitive match against the server key and display name.")
-		cmd.Flags().Bool("all-accessible-projects", false, "Spans every project the caller belongs to instead of a single active project. An API key uses its `project_scope`, not a header; a key created without one reaches every project.")
 
 		bartolocli.SetCustomFlags(cmd)
 
@@ -327,7 +326,7 @@ func registermcpServersCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "sync id",
 			Short:   "Sync an MCP server",
-			Long:    bartolocli.Markdown("Syncs the upstream catalogs and returns discovery outcomes. Resource catalogs and capabilities discovered with user-specific credentials or discovery variables are returned only to the caller. A discovery failure that comes from the upstream server, such as a refused connection or rejected credentials, does not fail the request: the call answers 200 with sync_state.status SYNC_STATUS_FAILED and the reason in sync_state.errors, and the server's tools stay out of every gateway until a sync succeeds.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `discovery_variables` (object)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `id` — Unique identifier of the MCP server."),
+			Long:    bartolocli.Markdown("Reads the tools, skills, prompts, resources and capabilities of an MCP server and stores them. If the server cannot be reached or rejects the credentials, the call returns 200 with SYNC_STATUS_FAILED in `sync_state.status`, and gateways leave out its tools and skills until a sync succeeds.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `discovery_variables` (object)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `id` — Unique identifier of the MCP server."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -397,13 +396,13 @@ func registermcpServersCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "update id",
 			Short:   "Update an MCP server",
-			Long:    bartolocli.Markdown("Updates mutable fields of an existing MCP server. Omitted optional fields keep their current values.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `auth` (allOf)\n- `connection` (allOf)\n- `default_tool_exposure` (allOf)\n- `description` (string)\n- `display_name` (string)\n- `health_check` (allOf)\n- `key` (string)\n- `openapi` (allOf)\n- ... and 1 more fields\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `id` — Unique identifier of the MCP server."),
+			Long:    bartolocli.Markdown("Updates mutable fields of an existing MCP server. Omitted optional fields keep their current values.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `auth` (allOf)\n- `connection` (allOf)\n- `default_tool_exposure` (allOf)\n- `description` (string)\n- `display_name` (string)\n- `health_check` (allOf)\n- `openapi` (allOf)\n- `sharing` (allOf)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `id` — Unique identifier of the MCP server."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
 
 				bartolocli.MarkPassedFlags(cmd, params)
-				if bartolocli.PrintBodyExample(params, "{\n  \"auth\": {\n    \"type\": \"MCP_AUTH_TYPE_NONE\"\n  },\n  \"connection\": {\n    \"type\": \"MCP_CONNECTION_TYPE_HTTP\",\n    \"url\": \"url\"\n  },\n  \"default_tool_exposure\": {\n    \"mode\": \"MCP_TOOL_EXPOSURE_MODE_ALL\"\n  },\n  \"description\": \"description\",\n  \"display_name\": \"display_name\",\n  \"health_check\": {\n    \"default_interval\": \"default_interval\",\n    \"enabled\": false,\n    \"interval\": \"interval\",\n    \"min_interval\": \"min_interval\",\n    \"notifier_ids\": [\n      \"notifier_ids\"\n    ],\n    \"recovery_period\": \"recovery_period\"\n  },\n  \"key\": \"key\",\n  \"openapi\": {\n    \"document\": \"document\",\n    \"document_url\": \"document_url\",\n    \"operations\": [\n      \"operations\"\n    ],\n    \"title\": \"title\",\n    \"version\": \"version\"\n  },\n  \"sharing\": {\n    \"all_projects\": {},\n    \"allow_fork\": false,\n    \"allow_version_pin\": false,\n    \"auto_grant_new_projects\": false,\n    \"selected\": {\n      \"project_ids\": [\n        \"project_ids\"\n      ]\n    }\n  }\n}") {
+				if bartolocli.PrintBodyExample(params, "{\n  \"auth\": {\n    \"type\": \"MCP_AUTH_TYPE_NONE\"\n  },\n  \"connection\": {\n    \"type\": \"MCP_CONNECTION_TYPE_HTTP\",\n    \"url\": \"url\"\n  },\n  \"default_tool_exposure\": {\n    \"mode\": \"MCP_TOOL_EXPOSURE_MODE_ALL\"\n  },\n  \"description\": \"description\",\n  \"display_name\": \"display_name\",\n  \"health_check\": {\n    \"enabled\": false,\n    \"interval\": \"interval\",\n    \"notifier_ids\": [\n      \"notifier_ids\"\n    ],\n    \"recovery_period\": \"recovery_period\"\n  },\n  \"openapi\": {\n    \"document\": \"document\",\n    \"document_url\": \"document_url\",\n    \"operations\": [\n      \"operations\"\n    ],\n    \"title\": \"title\",\n    \"version\": \"version\"\n  },\n  \"sharing\": {\n    \"all_projects\": {},\n    \"allow_fork\": false,\n    \"allow_version_pin\": false,\n    \"auto_grant_new_projects\": false,\n    \"selected\": {\n      \"project_ids\": [\n        \"project_ids\"\n      ]\n    }\n  }\n}") {
 					return nil
 				}
 				body, err := bartolocli.GetBodyWithFlags(cmd, "application/json", args[1:], params,
@@ -412,19 +411,19 @@ func registermcpServersCommands(root *cobra.Command) {
 							Name:        "auth",
 							FlagName:    "auth",
 							Type:        "json",
-							Description: "Credentials the gateway sends upstream; send `type: NONE` explicitly for public servers.",
+							Description: "Credentials the gateway sends upstream; send `type: MCP_AUTH_TYPE_NONE` explicitly for public servers.",
 						},
 						{
 							Name:        "connection",
 							FlagName:    "connection",
 							Type:        "json",
-							Description: "How the gateway dials the upstream server.",
+							Description: "How the gateway connects to the server.",
 						},
 						{
 							Name:        "default_tool_exposure",
 							FlagName:    "default-tool-exposure",
 							Type:        "json",
-							Description: "Fallback exposure for a stored gateway link that has no `tool_exposure`. New links must set `tool_exposure`.",
+							Description: "Tools a gateway exposes when its link to this server has no `tool_exposure`. New links must set `tool_exposure`.",
 						},
 						{
 							Name:        "description",
@@ -445,12 +444,6 @@ func registermcpServersCommands(root *cobra.Command) {
 							Description: "Replaces the stored health check configuration; fields left unset take their defaults.",
 						},
 						{
-							Name:        "key",
-							FlagName:    "key",
-							Type:        "string",
-							Description: "Rejected with INVALID_ARGUMENT: the key prefixes this server's tools in\n every gateway that exposes it, so it is immutable after creation. Retained\n so callers get an error rather than a silently ignored field.",
-						},
-						{
 							Name:        "openapi",
 							FlagName:    "openapi",
 							Type:        "json",
@@ -460,7 +453,7 @@ func registermcpServersCommands(root *cobra.Command) {
 							Name:        "sharing",
 							FlagName:    "sharing",
 							Type:        "json",
-							Description: "Which projects in the workspace may use this server. Defaults to every project.",
+							Description: "Which projects in the workspace may use this server. Omit to keep the current setting.",
 						},
 					},
 				)
@@ -490,19 +483,19 @@ func registermcpServersCommands(root *cobra.Command) {
 					Name:        "auth",
 					FlagName:    "auth",
 					Type:        "json",
-					Description: "Credentials the gateway sends upstream; send `type: NONE` explicitly for public servers.",
+					Description: "Credentials the gateway sends upstream; send `type: MCP_AUTH_TYPE_NONE` explicitly for public servers.",
 				},
 				{
 					Name:        "connection",
 					FlagName:    "connection",
 					Type:        "json",
-					Description: "How the gateway dials the upstream server.",
+					Description: "How the gateway connects to the server.",
 				},
 				{
 					Name:        "default_tool_exposure",
 					FlagName:    "default-tool-exposure",
 					Type:        "json",
-					Description: "Fallback exposure for a stored gateway link that has no `tool_exposure`. New links must set `tool_exposure`.",
+					Description: "Tools a gateway exposes when its link to this server has no `tool_exposure`. New links must set `tool_exposure`.",
 				},
 				{
 					Name:        "description",
@@ -523,12 +516,6 @@ func registermcpServersCommands(root *cobra.Command) {
 					Description: "Replaces the stored health check configuration; fields left unset take their defaults.",
 				},
 				{
-					Name:        "key",
-					FlagName:    "key",
-					Type:        "string",
-					Description: "Rejected with INVALID_ARGUMENT: the key prefixes this server's tools in\n every gateway that exposes it, so it is immutable after creation. Retained\n so callers get an error rather than a silently ignored field.",
-				},
-				{
 					Name:        "openapi",
 					FlagName:    "openapi",
 					Type:        "json",
@@ -538,7 +525,7 @@ func registermcpServersCommands(root *cobra.Command) {
 					Name:        "sharing",
 					FlagName:    "sharing",
 					Type:        "json",
-					Description: "Which projects in the workspace may use this server. Defaults to every project.",
+					Description: "Which projects in the workspace may use this server. Omit to keep the current setting.",
 				},
 			},
 		)

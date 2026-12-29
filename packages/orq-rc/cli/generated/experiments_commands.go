@@ -101,7 +101,7 @@ func registerexperimentsCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "create",
 			Short:   "Create an experiment",
-			Long:    bartolocli.Markdown("Creates an experiment and its first run, a draft named Run 1. When dataset_id is set, the run gets one row per datapoint, up to 1000. project_id defaults to the caller's project and is required for API keys that span several projects.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `dataset_id` (string)\n- `display_name` (string, required)\n- `project_id` (string)\n- `source_run` (allOf)\n\nRequired fields: `display_name`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
+			Long:    bartolocli.Markdown("Creates an experiment and its first run, a draft named Run 1. When dataset_id is set, the run gets one row per datapoint, up to 1000. project_id defaults to the caller's project and is required for API keys that span several projects. Returns 409 when another experiment in the workspace has the same display_name.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `dataset_id` (string)\n- `display_name` (string, required)\n- `project_id` (string)\n- `source_run` (allOf)\n\nRequired fields: `display_name`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -122,7 +122,7 @@ func registerexperimentsCommands(root *cobra.Command) {
 							Name:        "display_name",
 							FlagName:    "display-name",
 							Type:        "string",
-							Description: "Experiment name, 1 to 255 characters.",
+							Description: "Experiment name, 1 to 255 characters. Must be unique in the workspace.",
 						},
 						{
 							Name:        "project_id",
@@ -170,7 +170,7 @@ func registerexperimentsCommands(root *cobra.Command) {
 					Name:        "display_name",
 					FlagName:    "display-name",
 					Type:        "string",
-					Description: "Experiment name, 1 to 255 characters.",
+					Description: "Experiment name, 1 to 255 characters. Must be unique in the workspace.",
 				},
 				{
 					Name:        "project_id",
@@ -1651,7 +1651,7 @@ func registerexperimentsCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "update experiment-id",
 			Short:   "Update an experiment",
-			Long:    bartolocli.Markdown("Updates experiment metadata. Omitted optional fields keep their current values.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `display_name` (string)\n- `project_id` (string)\n- `row_height_level` (integer)\n- `selected_run_id` (string)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `experiment-id` — ID of the experiment."),
+			Long:    bartolocli.Markdown("Updates experiment metadata. Omitted optional fields keep their current values. Returns 409 when another experiment in the workspace already has the new display_name.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `display_name` (string)\n- `project_id` (string)\n- `row_height_level` (integer)\n- `selected_run_id` (string)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `experiment-id` — ID of the experiment."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -1666,7 +1666,7 @@ func registerexperimentsCommands(root *cobra.Command) {
 							Name:        "display_name",
 							FlagName:    "display-name",
 							Type:        "string",
-							Description: "New experiment name, 1 to 255 characters.",
+							Description: "New experiment name, 1 to 255 characters. Must be unique in the workspace.",
 						},
 						{
 							Name:        "project_id",
@@ -1714,7 +1714,7 @@ func registerexperimentsCommands(root *cobra.Command) {
 					Name:        "display_name",
 					FlagName:    "display-name",
 					Type:        "string",
-					Description: "New experiment name, 1 to 255 characters.",
+					Description: "New experiment name, 1 to 255 characters. Must be unique in the workspace.",
 				},
 				{
 					Name:        "project_id",

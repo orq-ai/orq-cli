@@ -31,7 +31,7 @@ func registermcpGatewayPoliciesCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "create gateway-id",
 			Short:   "Create an MCP gateway policy",
-			Long:    bartolocli.Markdown("Creates a policy that blocks or monitors calls to a gateway when its condition matches. The change applies to the next call.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `action` (string, required)\n- `condition` (string, required)\n- `condition_config` (object)\n- `description` (string)\n- `display_name` (string, required)\n\nRequired fields: `action`, `condition`, `display_name`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `gateway-id` — Unique identifier of the MCP gateway."),
+			Long:    bartolocli.Markdown("Creates a policy that blocks or monitors calls to a gateway when its condition matches. The change applies to the next call.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `action` (string, required)\n- `condition` (string, required)\n- `description` (string)\n- `display_name` (string, required)\n\nRequired fields: `action`, `condition`, `display_name`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `gateway-id` — Unique identifier or key of the MCP gateway."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -46,7 +46,7 @@ func registermcpGatewayPoliciesCommands(root *cobra.Command) {
 							Name:        "action",
 							FlagName:    "action",
 							Type:        "enum-string",
-							Description: "",
+							Description: "What happens when the policy matches. BLOCK rejects the call, and MONITOR lets it through and records it.",
 							Enum: []string{
 								"MCP_GATEWAY_POLICY_ACTION_BLOCK",
 								"MCP_GATEWAY_POLICY_ACTION_MONITOR",
@@ -59,22 +59,16 @@ func registermcpGatewayPoliciesCommands(root *cobra.Command) {
 							Description: "CEL expression that decides when the policy matches. It must compile and return a boolean.",
 						},
 						{
-							Name:        "condition_config",
-							FlagName:    "condition-config",
-							Type:        "json",
-							Description: "Policy builder state that produced `condition`.",
-						},
-						{
 							Name:        "description",
 							FlagName:    "description",
 							Type:        "string",
-							Description: "",
+							Description: "Note about what the policy is for.",
 						},
 						{
 							Name:        "display_name",
 							FlagName:    "display-name",
 							Type:        "string",
-							Description: "",
+							Description: "Name of the policy.",
 						},
 					},
 				)
@@ -104,7 +98,7 @@ func registermcpGatewayPoliciesCommands(root *cobra.Command) {
 					Name:        "action",
 					FlagName:    "action",
 					Type:        "enum-string",
-					Description: "",
+					Description: "What happens when the policy matches. BLOCK rejects the call, and MONITOR lets it through and records it.",
 					Enum: []string{
 						"MCP_GATEWAY_POLICY_ACTION_BLOCK",
 						"MCP_GATEWAY_POLICY_ACTION_MONITOR",
@@ -117,22 +111,16 @@ func registermcpGatewayPoliciesCommands(root *cobra.Command) {
 					Description: "CEL expression that decides when the policy matches. It must compile and return a boolean.",
 				},
 				{
-					Name:        "condition_config",
-					FlagName:    "condition-config",
-					Type:        "json",
-					Description: "Policy builder state that produced `condition`.",
-				},
-				{
 					Name:        "description",
 					FlagName:    "description",
 					Type:        "string",
-					Description: "",
+					Description: "Note about what the policy is for.",
 				},
 				{
 					Name:        "display_name",
 					FlagName:    "display-name",
 					Type:        "string",
-					Description: "",
+					Description: "Name of the policy.",
 				},
 			},
 		)
@@ -155,7 +143,7 @@ func registermcpGatewayPoliciesCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "delete gateway-id id",
 			Short:   "Delete an MCP gateway policy",
-			Long:    bartolocli.Markdown("Deletes a policy. The response body is empty when the delete succeeds.\n\n## Arguments\n\n- `gateway-id` — Unique identifier of the MCP gateway.\n- `id` — Unique identifier of the policy."),
+			Long:    bartolocli.Markdown("Deletes a policy. The response body is empty when the delete succeeds.\n\n## Arguments\n\n- `gateway-id` — Unique identifier or key of the MCP gateway.\n- `id` — Unique identifier of the policy."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(2),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -199,7 +187,7 @@ func registermcpGatewayPoliciesCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "list gateway-id",
 			Short:   "List MCP gateway policies",
-			Long:    bartolocli.Markdown("Returns the policies that block or monitor what callers use inside a gateway.\n\n## Arguments\n\n- `gateway-id` — Unique identifier of the MCP gateway."),
+			Long:    bartolocli.Markdown("Returns all the policies of an MCP gateway, oldest first. The list is not paginated.\n\n## Arguments\n\n- `gateway-id` — Unique identifier or key of the MCP gateway."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -236,12 +224,106 @@ func registermcpGatewayPoliciesCommands(root *cobra.Command) {
 
 		var examples string
 
+		examples += "  " + parent.CommandPath() + " test gateway-id --example\n"
+
+		cmd := &cobra.Command{
+			Use:     "test gateway-id",
+			Short:   "Test MCP gateway policies",
+			Long:    bartolocli.Markdown("Evaluates the saved policies of an MCP gateway for one caller and returns the decision for each item. The items are not called.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `caller` (allOf, required)\n- `item` (allOf)\n- `skills` (array)\n\nRequired fields: `caller`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `gateway-id` — Unique identifier or key of the MCP gateway."),
+			Example: examples,
+			Args:    cobra.MinimumNArgs(1),
+			RunE: func(cmd *cobra.Command, args []string) error {
+
+				bartolocli.MarkPassedFlags(cmd, params)
+				if bartolocli.PrintBodyExample(params, "{\n  \"caller\": {\n    \"id\": \"id\",\n    \"kind\": \"MCP_ACCESS_CALLER_KIND_MEMBER\"\n  }\n}") {
+					return nil
+				}
+				body, err := bartolocli.GetBodyWithFlags(cmd, "application/json", args[1:], params,
+					[]bartolocli.BodyField{
+						{
+							Name:        "caller",
+							FlagName:    "caller",
+							Type:        "json",
+							Description: "Caller to test; API keys cannot be tested. The test does not check that an IdP group, agent or identity exists.",
+						},
+						{
+							Name:        "item",
+							FlagName:    "item",
+							Type:        "json",
+							Description: "Tool, prompt, resource or skill to test, even if the gateway does not expose it. Omit it to test every exposed tool, prompt and resource, and the skills in `skills`.",
+						},
+						{
+							Name:        "skills",
+							FlagName:    "skills",
+							Type:        "json",
+							Description: "Skills to test when `item` is omitted. A skill that is not listed here is not tested.",
+						},
+					},
+				)
+				if err != nil {
+					return errors.Wrap(err, "unable to get body")
+				}
+
+				_, decoded, err := OpenapiMcpGatewayPolicyTest(args[0], params, body)
+				if err != nil {
+					return bartolocli.OperationError(err)
+				}
+
+				if err := bartolocli.Formatter.Format(decoded); err != nil {
+					return errors.Wrap(err, "formatting failed")
+				}
+
+				return nil
+
+			},
+		}
+		parent.AddCommand(cmd)
+		bartolocli.AddBodyFlags(cmd)
+		bartolocli.AddExampleFlag(cmd)
+		bartolocli.AddBodyFieldFlags(cmd,
+			[]bartolocli.BodyField{
+				{
+					Name:        "caller",
+					FlagName:    "caller",
+					Type:        "json",
+					Description: "Caller to test; API keys cannot be tested. The test does not check that an IdP group, agent or identity exists.",
+				},
+				{
+					Name:        "item",
+					FlagName:    "item",
+					Type:        "json",
+					Description: "Tool, prompt, resource or skill to test, even if the gateway does not expose it. Omit it to test every exposed tool, prompt and resource, and the skills in `skills`.",
+				},
+				{
+					Name:        "skills",
+					FlagName:    "skills",
+					Type:        "json",
+					Description: "Skills to test when `item` is omitted. A skill that is not listed here is not tested.",
+				},
+			},
+		)
+
+		bartolocli.SetCustomFlags(cmd)
+
+		if cmd.Flags().HasFlags() {
+			params.BindPFlags(cmd.Flags())
+		}
+
+	}()
+
+	func() {
+		parent := mcpGatewayPoliciesCmd
+
+		params := viper.New()
+
+		var examples string
+
 		examples += "  " + parent.CommandPath() + " update gateway-id id --example\n"
 
 		cmd := &cobra.Command{
 			Use:     "update gateway-id id",
 			Short:   "Update an MCP gateway policy",
-			Long:    bartolocli.Markdown("Updates a policy. Omitted fields keep their current values.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `action` (string)\n- `condition` (string)\n- `condition_config` (object)\n- `description` (string)\n- `display_name` (string)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `gateway-id` — Unique identifier of the MCP gateway.\n- `id` — Unique identifier of the policy."),
+			Long:    bartolocli.Markdown("Updates a policy. Omitted fields keep their current values.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `action` (string)\n- `condition` (string)\n- `description` (string)\n- `display_name` (string)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `gateway-id` — Unique identifier or key of the MCP gateway.\n- `id` — Unique identifier of the policy."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(2),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -256,7 +338,7 @@ func registermcpGatewayPoliciesCommands(root *cobra.Command) {
 							Name:        "action",
 							FlagName:    "action",
 							Type:        "enum-string",
-							Description: "",
+							Description: "What happens when the policy matches. BLOCK rejects the call, and MONITOR lets it through and records it.",
 							Enum: []string{
 								"MCP_GATEWAY_POLICY_ACTION_BLOCK",
 								"MCP_GATEWAY_POLICY_ACTION_MONITOR",
@@ -269,22 +351,16 @@ func registermcpGatewayPoliciesCommands(root *cobra.Command) {
 							Description: "Replaces the condition. It must compile and return a boolean.",
 						},
 						{
-							Name:        "condition_config",
-							FlagName:    "condition-config",
-							Type:        "json",
-							Description: "Replaces the policy builder state; sent together with `condition`.",
-						},
-						{
 							Name:        "description",
 							FlagName:    "description",
 							Type:        "string",
-							Description: "",
+							Description: "Note about what the policy is for.",
 						},
 						{
 							Name:        "display_name",
 							FlagName:    "display-name",
 							Type:        "string",
-							Description: "",
+							Description: "Name of the policy.",
 						},
 					},
 				)
@@ -314,7 +390,7 @@ func registermcpGatewayPoliciesCommands(root *cobra.Command) {
 					Name:        "action",
 					FlagName:    "action",
 					Type:        "enum-string",
-					Description: "",
+					Description: "What happens when the policy matches. BLOCK rejects the call, and MONITOR lets it through and records it.",
 					Enum: []string{
 						"MCP_GATEWAY_POLICY_ACTION_BLOCK",
 						"MCP_GATEWAY_POLICY_ACTION_MONITOR",
@@ -327,22 +403,16 @@ func registermcpGatewayPoliciesCommands(root *cobra.Command) {
 					Description: "Replaces the condition. It must compile and return a boolean.",
 				},
 				{
-					Name:        "condition_config",
-					FlagName:    "condition-config",
-					Type:        "json",
-					Description: "Replaces the policy builder state; sent together with `condition`.",
-				},
-				{
 					Name:        "description",
 					FlagName:    "description",
 					Type:        "string",
-					Description: "",
+					Description: "Note about what the policy is for.",
 				},
 				{
 					Name:        "display_name",
 					FlagName:    "display-name",
 					Type:        "string",
-					Description: "",
+					Description: "Name of the policy.",
 				},
 			},
 		)

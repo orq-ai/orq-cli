@@ -7049,10 +7049,6 @@ func OpenapiMcpGatewayList(params *viper.Viper) (*gentleman.Response, map[string
 	if bartolocli.FlagPassed(params, "search") || paramSearch != "" {
 		req = req.AddQuery("search", fmt.Sprintf("%v", paramSearch))
 	}
-	paramAllAccessibleProjects := params.GetBool("all-accessible-projects")
-	if bartolocli.FlagPassed(params, "all-accessible-projects") || paramAllAccessibleProjects != false {
-		req = req.AddQuery("all_accessible_projects", fmt.Sprintf("%v", paramAllAccessibleProjects))
-	}
 
 	bartolocli.HandleBefore(handlerPath, params, req)
 
@@ -7370,6 +7366,53 @@ func OpenapiMcpGatewayPolicyList(paramGatewayId string, params *viper.Viper) (*g
 	return resp, decoded, nil
 }
 
+// OpenapiMcpGatewayPolicyTest Test MCP gateway policies
+func OpenapiMcpGatewayPolicyTest(paramGatewayId string, params *viper.Viper, body string) (*gentleman.Response, map[string]interface{}, error) {
+	handlerPath := "mcp-gateway-policies test gateway-id"
+	server := bartolocli.ResolveServer()
+
+	url := server + "/v2/mcp-gateways/{gateway_id}/policies:test"
+	if paramGatewayId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter gateway_id cannot be empty"))
+	}
+
+	url = strings.Replace(url, "{gateway_id}", neturl.PathEscape(paramGatewayId), 1)
+
+	req := bartolocli.Client.Post().URL(url)
+
+	if body != "" {
+		req = req.AddHeader("Content-Type", "application/json").BodyString(body)
+	}
+
+	bartolocli.HandleBefore(handlerPath, params, req)
+
+	resp, err := req.Do()
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "request failed")
+	}
+
+	var decoded map[string]interface{}
+
+	if resp.StatusCode < 400 {
+		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
+		}
+	} else {
+		return nil, nil, bartolocli.ResponseError(resp)
+	}
+
+	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
+	if after != nil {
+		replaced, ok := after.(map[string]interface{})
+		if !ok {
+			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
+		}
+		decoded = replaced
+	}
+
+	return resp, decoded, nil
+}
+
 // OpenapiMcpGatewayPolicyUpdate Update an MCP gateway policy
 func OpenapiMcpGatewayPolicyUpdate(paramGatewayId string, paramId string, params *viper.Viper, body string) (*gentleman.Response, map[string]interface{}, error) {
 	handlerPath := "mcp-gateway-policies update gateway-id id"
@@ -7637,10 +7680,6 @@ func OpenapiMcpServerList(params *viper.Viper) (*gentleman.Response, map[string]
 	paramSearch := params.GetString("search")
 	if bartolocli.FlagPassed(params, "search") || paramSearch != "" {
 		req = req.AddQuery("search", fmt.Sprintf("%v", paramSearch))
-	}
-	paramAllAccessibleProjects := params.GetBool("all-accessible-projects")
-	if bartolocli.FlagPassed(params, "all-accessible-projects") || paramAllAccessibleProjects != false {
-		req = req.AddQuery("all_accessible_projects", fmt.Sprintf("%v", paramAllAccessibleProjects))
 	}
 
 	bartolocli.HandleBefore(handlerPath, params, req)

@@ -52,8 +52,8 @@ func registermcpGatewayClientsCommands(root *cobra.Command) {
 		parent.AddCommand(cmd)
 
 		cmd.Flags().Int64("limit", 0, "Page size between 1 and 200. Defaults to 25.")
-		cmd.Flags().String("starting-after", "", "Cursor for the page after the given client ID.")
-		cmd.Flags().String("ending-before", "", "Cursor for the page before the given client ID.")
+		cmd.Flags().String("starting-after", "", "Cursor for the page after the given client ID. Mutually exclusive with `ending_before`.")
+		cmd.Flags().String("ending-before", "", "Cursor for the page before the given client ID. Mutually exclusive with `starting_after`.")
 		cmd.Flags().String("search", "", "Case-insensitive match against the client name and the email of the user who approved it.")
 
 		bartolocli.SetCustomFlags(cmd)
@@ -74,7 +74,7 @@ func registermcpGatewayClientsCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "revoke mcp-gateway-id id",
 			Short:   "Revoke an MCP gateway client",
-			Long:    bartolocli.Markdown("Revokes an MCP client's OAuth access to a gateway. The client cannot refresh, and its current access token stops working once it expires.\n\n## Arguments\n\n- `mcp-gateway-id` — Unique identifier of the MCP gateway.\n- `id` — Unique identifier of the client to revoke, as returned when listing clients."),
+			Long:    bartolocli.Markdown("Revokes an MCP client's OAuth access to a gateway. Its access token and refresh token stop working immediately.\n\n## Arguments\n\n- `mcp-gateway-id` — Unique identifier of the MCP gateway.\n- `id` — Unique identifier of the client to revoke, as returned when listing clients."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(2),
 			RunE: func(cmd *cobra.Command, args []string) error {
