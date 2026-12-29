@@ -25,6 +25,7 @@ func Register(root *cobra.Command) {
 	registeragentsResponsesCommands(root)
 	registeralertsCommands(root)
 	registerannotationQueuesCommands(root)
+	registerannotationsCommands(root)
 	registerapiKeysCommands(root)
 	registerbudgetsCommands(root)
 	registerchunkingCommands(root)

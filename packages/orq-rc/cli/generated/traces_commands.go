@@ -185,7 +185,7 @@ func registertracesCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "annotate trace-id span-id",
 			Short:   "Annotate a span",
-			Long:    bartolocli.Markdown("Attach one or more annotations to a specific span. A standard annotation references a human review by key and supplies a value. A correction references an existing evaluator output by parent_annotation_id and supplies the corrected value, validated against that evaluator's output schema.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `annotations` (array, required)\n- `metadata` (object)\n\nRequired fields: `annotations`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `trace-id` — Unique identifier of the trace\n- `span-id` — Unique identifier of the span"),
+			Long:    bartolocli.Markdown("Attach one or more annotations to a specific span. A standard annotation references an annotation definition by key and supplies a value. A correction references an existing evaluator output by parent_annotation_id and supplies the corrected value, validated against that evaluator's output schema.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `annotations` (array, required)\n- `metadata` (object)\n\nRequired fields: `annotations`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `trace-id` — Unique identifier of the trace\n- `span-id` — Unique identifier of the span"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(2),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -601,7 +601,7 @@ func registertracesCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "list-filters",
 			Short:   "List trace filters",
-			Long:    bartolocli.Markdown("List the evaluators, human reviews and metadata keys a trace filter can address."),
+			Long:    bartolocli.Markdown("List the evaluators, annotations and metadata keys a trace filter can address."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -623,7 +623,7 @@ func registertracesCommands(root *cobra.Command) {
 		}
 		parent.AddCommand(cmd)
 
-		cmd.Flags().Bool("include-all", false, "Every evaluator and human review in the workspace, not only recent ones.")
+		cmd.Flags().Bool("include-all", false, "Every evaluator and annotation definition in the workspace, not only recent ones.")
 
 		bartolocli.SetCustomFlags(cmd)
 
