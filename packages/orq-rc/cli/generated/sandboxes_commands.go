@@ -248,7 +248,7 @@ func registersandboxesCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "delete-sandbox sandbox-id",
 			Short:   "Delete sandbox",
-			Long:    bartolocli.Markdown("Delete the sandbox and its checkpoints. A busy sandbox must finish or cancel its command first.\n\n## Arguments\n\n- `sandbox-id`"),
+			Long:    bartolocli.Markdown("Delete the sandbox, its workspace and its checkpoints. Wait for all commands to finish or cancel them first.\n\n## Arguments\n\n- `sandbox-id`"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -376,20 +376,21 @@ func registersandboxesCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "get-sandbox-command sandbox-id command-id",
 			Short:   "Get command status and output",
-			Long:    bartolocli.Markdown("Read the status and bounded final output of a command for 24 hours.\n\n## Arguments\n\n- `sandbox-id`\n- `command-id`"),
+			Long:    bartolocli.Markdown("Read status and bounded final output for 24 hours. On interactive images, request text/event-stream for live output. Each connection lasts up to 10 minutes. Reconnect with Last-Event-ID until the done event.\n\n## Arguments\n\n- `sandbox-id`\n- `command-id`"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(2),
 			RunE: func(cmd *cobra.Command, args []string) error {
 
 				bartolocli.MarkPassedFlags(cmd, params)
 
+				bartolocli.StreamEvents(params)
 				_, decoded, err := OpenapiGetSandboxCommand(args[0], args[1], params)
 				if err != nil {
 					return bartolocli.OperationError(err)
 				}
 
-				if err := bartolocli.Formatter.Format(decoded); err != nil {
-					return errors.Wrap(err, "formatting failed")
+				if err := bartolocli.WriteEvents(cmd, decoded, func() error { return bartolocli.Formatter.Format(decoded) }); err != nil {
+					return errors.Wrap(err, "reading the stream failed")
 				}
 
 				return nil
@@ -397,6 +398,8 @@ func registersandboxesCommands(root *cobra.Command) {
 			},
 		}
 		parent.AddCommand(cmd)
+
+		cmd.Flags().Int64("last-event-id", 0, "Last event received when reconnecting with Accept: text/event-stream.")
 
 		bartolocli.SetCustomFlags(cmd)
 
@@ -794,7 +797,7 @@ func registersandboxesCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "run-sandbox-command sandbox-id",
 			Short:   "Run a command",
-			Long:    bartolocli.Markdown("Run one program with arguments in the workspace. A detached command continues after the request returns. Reuse the same API key, idempotency key and arguments for up to 24 hours to retrieve the result while the sandbox exists. If capacity was refused before dispatch, retry with the same key.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `argv` (array, required)\n- `detached` (boolean)\n- `idempotency_key` (string, required)\n- `suspend_after` (boolean)\n- `timeout_seconds` (integer)\n\nRequired fields: `argv`, `idempotency_key`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `sandbox-id`"),
+			Long:    bartolocli.Markdown("Run one program in the shared workspace. A detached command continues after the request returns. At the image's max_concurrent_commands limit, additional commands receive a busy error. Retry with the same API key, idempotency key and settings to retrieve an accepted command for up to 24 hours while the sandbox exists.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `argv` (array, required)\n- `detached` (boolean)\n- `idempotency_key` (string, required)\n- `stdin` (boolean)\n- `suspend_after` (boolean)\n- `timeout_seconds` (integer)\n\nRequired fields: `argv`, `idempotency_key`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\nRenamed flags (the original names belong to global flags):\n- `stdin` is `--body-stdin` (not `--stdin`)\n\n\n## Arguments\n\n- `sandbox-id`"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
@@ -824,16 +827,22 @@ func registersandboxesCommands(root *cobra.Command) {
 							Description: "",
 						},
 						{
+							Name:        "stdin",
+							FlagName:    "body-stdin",
+							Type:        "bool",
+							Description: "Keep standard input open. Requires detached execution and an image with interactive_commands. (body field \"stdin\", renamed to keep the reserved --stdin flag available)",
+						},
+						{
 							Name:        "suspend_after",
 							FlagName:    "suspend-after",
 							Type:        "bool",
-							Description: "Start suspension as soon as the command finishes.",
+							Description: "Suspend as soon as no commands remain after this one finishes. Other commands can still start while work is running.",
 						},
 						{
 							Name:        "timeout_seconds",
 							FlagName:    "timeout-seconds",
 							Type:        "int64",
-							Description: "Defaults to 30 seconds. Check max_command_seconds on the selected image. Use detached execution for long commands.",
+							Description: "Defaults to 30 seconds. Check max_command_seconds on the selected image. Set detached for commands over 600 seconds.",
 						},
 					},
 				)
@@ -878,16 +887,22 @@ func registersandboxesCommands(root *cobra.Command) {
 					Description: "",
 				},
 				{
+					Name:        "stdin",
+					FlagName:    "body-stdin",
+					Type:        "bool",
+					Description: "Keep standard input open. Requires detached execution and an image with interactive_commands. (body field \"stdin\", renamed to keep the reserved --stdin flag available)",
+				},
+				{
 					Name:        "suspend_after",
 					FlagName:    "suspend-after",
 					Type:        "bool",
-					Description: "Start suspension as soon as the command finishes.",
+					Description: "Suspend as soon as no commands remain after this one finishes. Other commands can still start while work is running.",
 				},
 				{
 					Name:        "timeout_seconds",
 					FlagName:    "timeout-seconds",
 					Type:        "int64",
-					Description: "Defaults to 30 seconds. Check max_command_seconds on the selected image. Use detached execution for long commands.",
+					Description: "Defaults to 30 seconds. Check max_command_seconds on the selected image. Set detached for commands over 600 seconds.",
 				},
 			},
 		)
@@ -952,13 +967,13 @@ func registersandboxesCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "update-sandbox sandbox-id",
 			Short:   "Update sandbox",
-			Long:    bartolocli.Markdown("Change the idle timeout using the current sandbox revision.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `idle_timeout_seconds` (integer, required)\n- `revision` (string, required)\n\nRequired fields: `idle_timeout_seconds`, `revision`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `sandbox-id`"),
+			Long:    bartolocli.Markdown("Send the current revision and at least one of idle_timeout_seconds or image_id. To change images, stop the sandbox first. Both images must support interactive commands and the same durable workspace. Changing images preserves /workspace and replaces the rest of the filesystem. Requires sandbox.update and, for image changes, sandbox.execute.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `idle_timeout_seconds` (integer)\n- `image_id` (string)\n- `revision` (string, required)\n\nRequired fields: `revision`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `sandbox-id`"),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
 
 				bartolocli.MarkPassedFlags(cmd, params)
-				if bartolocli.PrintBodyExample(params, "{\n  \"idle_timeout_seconds\": 10,\n  \"revision\": \"revision\"\n}") {
+				if bartolocli.PrintBodyExample(params, "{\n  \"revision\": \"revision\"\n}") {
 					return nil
 				}
 				body, err := bartolocli.GetBodyWithFlags(cmd, "application/json", args[1:], params,
@@ -968,6 +983,12 @@ func registersandboxesCommands(root *cobra.Command) {
 							FlagName:    "idle-timeout-seconds",
 							Type:        "int64",
 							Description: "",
+						},
+						{
+							Name:        "image_id",
+							FlagName:    "image-id",
+							Type:        "string",
+							Description: "Approved image with the same durable workspace class and disk size. Switching images discards changes outside /workspace.",
 						},
 						{
 							Name:        "revision",
@@ -1006,10 +1027,110 @@ func registersandboxesCommands(root *cobra.Command) {
 					Description: "",
 				},
 				{
+					Name:        "image_id",
+					FlagName:    "image-id",
+					Type:        "string",
+					Description: "Approved image with the same durable workspace class and disk size. Switching images discards changes outside /workspace.",
+				},
+				{
 					Name:        "revision",
 					FlagName:    "revision",
 					Type:        "string",
 					Description: "Use the revision from the latest sandbox response.",
+				},
+			},
+		)
+
+		bartolocli.SetCustomFlags(cmd)
+
+		if cmd.Flags().HasFlags() {
+			params.BindPFlags(cmd.Flags())
+		}
+
+	}()
+
+	func() {
+		parent := sandboxesCmd
+
+		params := viper.New()
+
+		var examples string
+
+		examples += "  " + parent.CommandPath() + " write-sandbox-command-input sandbox-id command-id --example\n"
+
+		cmd := &cobra.Command{
+			Use:     "write-sandbox-command-input sandbox-id command-id",
+			Short:   "Write command input",
+			Long:    bartolocli.Markdown("Queue up to 16 KiB for a running command started with stdin enabled. Start at sequence zero. Retry the last write with identical data and sequence while the command is running.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `data` (string)\n- `eof` (boolean)\n- `sequence` (integer, required)\n\nRequired fields: `sequence`\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`).\n\n## Arguments\n\n- `sandbox-id`\n- `command-id`"),
+			Example: examples,
+			Args:    cobra.MinimumNArgs(2),
+			RunE: func(cmd *cobra.Command, args []string) error {
+
+				bartolocli.MarkPassedFlags(cmd, params)
+				if bartolocli.PrintBodyExample(params, "{\n  \"sequence\": 0\n}") {
+					return nil
+				}
+				body, err := bartolocli.GetBodyWithFlags(cmd, "application/json", args[2:], params,
+					[]bartolocli.BodyField{
+						{
+							Name:        "data",
+							FlagName:    "data",
+							Type:        "string",
+							Description: "Base64 input, up to 16 KiB decoded. Required unless eof is true.",
+						},
+						{
+							Name:        "eof",
+							FlagName:    "eof",
+							Type:        "bool",
+							Description: "Close stdin after the final bytes.",
+						},
+						{
+							Name:        "sequence",
+							FlagName:    "sequence",
+							Type:        "int64",
+							Description: "Start at zero and use next_sequence after each accepted write.",
+						},
+					},
+				)
+				if err != nil {
+					return errors.Wrap(err, "unable to get body")
+				}
+
+				_, decoded, err := OpenapiWriteSandboxCommandInput(args[0], args[1], params, body)
+				if err != nil {
+					return bartolocli.OperationError(err)
+				}
+
+				if err := bartolocli.Formatter.Format(decoded); err != nil {
+					return errors.Wrap(err, "formatting failed")
+				}
+
+				return nil
+
+			},
+		}
+		parent.AddCommand(cmd)
+		bartolocli.AddBodyFlags(cmd)
+		bartolocli.AddExampleFlag(cmd)
+		bartolocli.AddBodyFieldFlags(cmd,
+			[]bartolocli.BodyField{
+				{
+					Name:        "data",
+					FlagName:    "data",
+					Type:        "string",
+					Description: "Base64 input, up to 16 KiB decoded. Required unless eof is true.",
+				},
+				{
+					Name:        "eof",
+					FlagName:    "eof",
+					Type:        "bool",
+					Description: "Close stdin after the final bytes.",
+				},
+				{
+					Name:        "sequence",
+					FlagName:    "sequence",
+					Type:        "int64",
+					Description: "Start at zero and use next_sequence after each accepted write.",
 				},
 			},
 		)

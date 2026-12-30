@@ -19617,7 +19617,7 @@ func OpenapiGetSandbox(paramSandboxId string, params *viper.Viper) (*gentleman.R
 }
 
 // OpenapiGetSandboxCommand Get command status and output
-func OpenapiGetSandboxCommand(paramSandboxId string, paramCommandId string, params *viper.Viper) (*gentleman.Response, map[string]interface{}, error) {
+func OpenapiGetSandboxCommand(paramSandboxId string, paramCommandId string, params *viper.Viper) (*gentleman.Response, interface{}, error) {
 	handlerPath := "sandboxes get-sandbox-command sandbox-id command-id"
 	server := bartolocli.ResolveServer()
 
@@ -19634,6 +19634,11 @@ func OpenapiGetSandboxCommand(paramSandboxId string, paramCommandId string, para
 
 	req := bartolocli.Client.Get().URL(url)
 
+	paramLastEventId := params.GetInt64("last-event-id")
+	if bartolocli.FlagPassed(params, "last-event-id") || paramLastEventId != 0 {
+		req = req.AddHeader("Last-Event-ID", fmt.Sprintf("%v", paramLastEventId))
+	}
+
 	bartolocli.HandleBefore(handlerPath, params, req)
 
 	resp, err := req.Do()
@@ -19641,10 +19646,10 @@ func OpenapiGetSandboxCommand(paramSandboxId string, paramCommandId string, para
 		return nil, nil, errors.Wrap(err, "request failed")
 	}
 
-	var decoded map[string]interface{}
+	var decoded interface{}
 
 	if resp.StatusCode < 400 {
-		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+		if err := bartolocli.UnmarshalEventResponse(resp, params, &decoded); err != nil {
 			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
 		}
 	} else {
@@ -19653,11 +19658,7 @@ func OpenapiGetSandboxCommand(paramSandboxId string, paramCommandId string, para
 
 	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
 	if after != nil {
-		replaced, ok := after.(map[string]interface{})
-		if !ok {
-			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
-		}
-		decoded = replaced
+		decoded = after
 	}
 
 	return resp, decoded, nil
@@ -20180,6 +20181,57 @@ func OpenapiUpdateSandbox(paramSandboxId string, params *viper.Viper, body strin
 	url = strings.Replace(url, "{sandbox_id}", neturl.PathEscape(paramSandboxId), 1)
 
 	req := bartolocli.Client.Patch().URL(url)
+
+	if body != "" {
+		req = req.AddHeader("Content-Type", "application/json").BodyString(body)
+	}
+
+	bartolocli.HandleBefore(handlerPath, params, req)
+
+	resp, err := req.Do()
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "request failed")
+	}
+
+	var decoded map[string]interface{}
+
+	if resp.StatusCode < 400 {
+		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
+		}
+	} else {
+		return nil, nil, bartolocli.ResponseError(resp)
+	}
+
+	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
+	if after != nil {
+		replaced, ok := after.(map[string]interface{})
+		if !ok {
+			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
+		}
+		decoded = replaced
+	}
+
+	return resp, decoded, nil
+}
+
+// OpenapiWriteSandboxCommandInput Write command input
+func OpenapiWriteSandboxCommandInput(paramSandboxId string, paramCommandId string, params *viper.Viper, body string) (*gentleman.Response, map[string]interface{}, error) {
+	handlerPath := "sandboxes write-sandbox-command-input sandbox-id command-id"
+	server := bartolocli.ResolveServer()
+
+	url := server + "/v3/sandboxes/{sandbox_id}/commands/{command_id}/stdin"
+	if paramSandboxId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter sandbox_id cannot be empty"))
+	}
+	if paramCommandId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter command_id cannot be empty"))
+	}
+
+	url = strings.Replace(url, "{sandbox_id}", neturl.PathEscape(paramSandboxId), 1)
+	url = strings.Replace(url, "{command_id}", neturl.PathEscape(paramCommandId), 1)
+
+	req := bartolocli.Client.Put().URL(url)
 
 	if body != "" {
 		req = req.AddHeader("Content-Type", "application/json").BodyString(body)
