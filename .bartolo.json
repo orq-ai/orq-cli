@@ -2,7 +2,7 @@
   "app_name": "orq",
   "app_version": "4.19.20",
   "module_path": "orq",
-  "bartolo_version": "0.33.5",
+  "bartolo_version": "0.33.6",
   "env_prefix": "ORQ",
   "serialization_format": "toon",
   "api_key_env_var": "ORQ_API_KEY",
