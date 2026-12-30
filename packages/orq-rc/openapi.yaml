@@ -1230,7 +1230,7 @@ components:
           type: "string"
           enum:
             - "adaptive"
-          description: "Lets the model dynamically determine when and how much to use extended thinking based on the complexity of each request. Supported on Claude Opus 4.6 and Sonnet 4.6."
+          description: "Lets the model dynamically determine when and how much to use extended thinking based on the complexity of each request."
         display:
           type: "string"
           enum:
@@ -2594,7 +2594,7 @@ components:
           properties:
             _id:
               type: "string"
-              default: "reasoning_01may46mtn3x8e3jx4x04ftjgv"
+              default: "reasoning_01mb3amwt0nwnb9h38wzpx6q2d"
               description: "Unique identifier for the part. Format: reasoning_{ulid} (e.g., reasoning_01hxyz...)"
               example: "reasoning_01hxyz123abc"
             kind:
@@ -6965,7 +6965,7 @@ components:
           $ref: "#/components/schemas/MemoryStoreEmbeddingConfig"
         _id:
           type: "string"
-          description: "The Memory's generated `_id` or its `entity_id` store"
+          description: "Unique identifier of the memory store."
     UpdateMemoryStoreRequest:
       required: []
       type: "object"
@@ -9273,6 +9273,210 @@ components:
             - "revoked"
           type: "string"
       type: "object"
+    CreateAnnotationDefinitionRequest:
+      required:
+        - "id"
+        - "type"
+        - "display_name"
+        - "description"
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          description: "A ULID you generate for the definition."
+        key:
+          maxLength: 255
+          type: "string"
+          description: "Unique within the project, ignoring case. A definition without a project shares its key with every project. Generated as orq_ followed by 10 lowercase ULID characters when omitted. Any ASCII letters, numbers and symbols are allowed, except spaces and slashes (/)."
+        type:
+          enum:
+            - "range"
+            - "single_select"
+            - "multi_select"
+            - "correction"
+            - "boolean"
+            - "text"
+          type: "string"
+          description: "One of `range`, `single_select`, `multi_select`, `correction`, `boolean` or `text`."
+        display_name:
+          type: "string"
+        description:
+          type: "string"
+        project_id:
+          type: "string"
+          description: "Defaults to the project of the API key when the key is limited to one project. Required when the caller is restricted to multiple projects."
+        config:
+          $ref: "#/components/schemas/AnnotationDefinitionRangeConfig"
+        options:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/AnnotationDefinitionSelectOptionInput"
+      description: "`config` is required for `range` definitions and `options` for `single_select` and `multi_select` definitions. Other types ignore both."
+    AnnotationDefinition:
+      required:
+        - "id"
+        - "key"
+        - "type"
+        - "display_name"
+        - "description"
+        - "workspace_id"
+      type: "object"
+      properties:
+        id:
+          type: "string"
+        key:
+          type: "string"
+        type:
+          enum:
+            - "range"
+            - "single_select"
+            - "multi_select"
+            - "correction"
+            - "boolean"
+            - "text"
+          type: "string"
+          description: "One of `range`, `single_select`, `multi_select`, `correction`, `boolean` or `text`."
+        display_name:
+          type: "string"
+        description:
+          type: "string"
+        workspace_id:
+          type: "string"
+        project_id:
+          type: "string"
+        domain_id:
+          type: "string"
+        created_by_id:
+          type: "string"
+        updated_by_id:
+          type: "string"
+        config:
+          $ref: "#/components/schemas/AnnotationDefinitionRangeConfig"
+        options:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/AnnotationDefinitionSelectOption"
+        created:
+          type: "string"
+          description: "Set only on definitions that already carried it. This API does not write it."
+        updated:
+          type: "string"
+          description: "Set only on definitions that already carried it. This API does not write it."
+      description: "An annotation definition. `options` is set only for `single_select` and `multi_select` definitions. `config` is set for `range` definitions and can remain after the type changes."
+    DeleteAnnotationDefinitionResponse:
+      required:
+        - "acknowledged"
+        - "deletedCount"
+      type: "object"
+      properties:
+        acknowledged:
+          type: "boolean"
+        deletedCount:
+          type: "integer"
+          format: "int32"
+      description: "`deletedCount` is 0 when no annotation definition matched the id."
+    UpdateAnnotationDefinitionRequest:
+      required:
+        - "type"
+        - "display_name"
+        - "description"
+      type: "object"
+      properties:
+        key:
+          maxLength: 255
+          minLength: 1
+          type: "string"
+          description: "A changed key follows the same rules as on create. A key saved before those rules keeps working as long as you do not change it."
+        type:
+          enum:
+            - "range"
+            - "single_select"
+            - "multi_select"
+            - "correction"
+            - "boolean"
+            - "text"
+          type: "string"
+          description: "One of `range`, `single_select`, `multi_select`, `correction`, `boolean` or `text`."
+        display_name:
+          type: "string"
+        description:
+          type: "string"
+        project_id:
+          type: "string"
+        config:
+          $ref: "#/components/schemas/AnnotationDefinitionRangeConfig"
+        options:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/AnnotationDefinitionSelectOptionInput"
+      description: "Sets `type`, `display_name` and `description`, and `key` and `project_id` when the body carries them. `config` is required when `type` is `range` and `options` is required when `type` is `single_select` or `multi_select`; other types ignore both. Omitting `key` or `project_id` keeps its stored value."
+    AnnotationDefinitionRangeConfig:
+      required:
+        - "min"
+        - "max"
+      type: "object"
+      properties:
+        min:
+          maximum: 100000
+          minimum: -100
+          type: "integer"
+          format: "int32"
+        max:
+          maximum: 100000
+          minimum: -100
+          type: "integer"
+          format: "int32"
+    AnnotationDefinitionSelectOptionInput:
+      required:
+        - "id"
+        - "value"
+        - "description"
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          description: "A ULID you generate for the option."
+        value:
+          type: "string"
+        sentiment:
+          enum:
+            - "neutral"
+            - "positive"
+            - "negative"
+          type: "string"
+          description: "One of `neutral`, `positive` or `negative`. Defaults to `neutral` when omitted."
+        description:
+          type: "string"
+    AnnotationDefinitionSelectOption:
+      required:
+        - "id"
+        - "value"
+        - "sentiment"
+        - "description"
+        - "icon"
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          description: "Option identifier."
+        value:
+          type: "string"
+        sentiment:
+          enum:
+            - "neutral"
+            - "positive"
+            - "negative"
+          type: "string"
+          description: "One of `neutral`, `positive` or `negative`."
+        description:
+          type: "string"
+        icon:
+          enum:
+            - "thumb-up"
+            - "thumb-down"
+            - "minus"
+          type: "string"
+          description: "Icon derived from `sentiment`."
     ListInsightsResponse:
       type: "object"
       properties:
@@ -12384,7 +12588,7 @@ components:
       properties:
         display_name:
           type: "string"
-          description: "Experiment name, 1 to 255 characters."
+          description: "Experiment name, 1 to 255 characters. Must be unique in the workspace."
         project_id:
           type: "string"
           description: "Project the experiment is created in. Defaults to the caller's project:\n the API key's project, or the project open in the AI Studio. Required for\n API keys that span several projects."
@@ -12400,7 +12604,7 @@ components:
       properties:
         display_name:
           type: "string"
-          description: "New experiment name, 1 to 255 characters."
+          description: "New experiment name, 1 to 255 characters. Must be unique in the workspace."
         selected_run_id:
           type: "string"
           description: "Run to show by default. Must be a run of this experiment."
@@ -14425,6 +14629,8 @@ components:
           type: "number"
         pricing:
           $ref: "#/components/schemas/Pricing"
+        primary_pricing_modality:
+          type: "string"
         reasoning_cost:
           format: "double"
           type: "number"
@@ -18021,15 +18227,71 @@ components:
       type: "string"
       enum:
         - "DOMAIN_GROUP_WORKSPACE_ADMIN"
+    ListMcpGatewayClientsResponse:
+      type: "object"
+      properties:
+        object:
+          type: "string"
+          description: "Always \"list\"."
+        data:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/McpGatewayClient"
+          description: "Clients on the current page."
+        has_more:
+          type: "boolean"
+          description: "Whether further items exist beyond this page."
+    RevokeMcpGatewayClientResponse:
+      type: "object"
+      properties:
+        mcp_gateway_client:
+          allOf:
+            - $ref: "#/components/schemas/McpGatewayClient"
+          description: "The client whose access was revoked."
+    McpGatewayClient:
+      type: "object"
+      properties:
+        _id:
+          type: "string"
+          description: "Unique identifier of the client on the gateway."
+        mcp_gateway_id:
+          type: "string"
+          description: "MCP gateway the client can reach."
+        client_id:
+          type: "string"
+          description: "OAuth client ID the MCP client signed in with."
+        client_name:
+          type: "string"
+          description: "Name the MCP client registered with, such as `Claude Code`."
+        authorized_by:
+          type: "string"
+          description: "Email of the user who approved the client."
+        created_by_id:
+          type: "string"
+          description: "User ID of the user who approved the client."
+        scope:
+          type: "array"
+          items:
+            type: "string"
+          description: "OAuth scopes granted to the client."
+        authorized_at:
+          type: "string"
+          description: "Time when the user approved the client, in RFC 3339 format."
+        project_id:
+          type: "string"
+          description: "Project that the client's usage is attributed to."
+      description: "An MCP client that a user approved to reach one gateway through OAuth."
     ListMcpGatewayPoliciesResponse:
       type: "object"
       properties:
         object:
           type: "string"
+          description: "Always \"list\"."
         data:
           type: "array"
           items:
             $ref: "#/components/schemas/McpGatewayPolicy"
+          description: "Policies of the gateway."
     CreateMcpGatewayPolicyRequest:
       required:
         - "display_name"
@@ -18039,21 +18301,23 @@ components:
       properties:
         display_name:
           type: "string"
+          description: "Name of the policy."
         description:
           type: "string"
+          description: "Note about what the policy is for."
         action:
+          description: "What happens when the policy matches. BLOCK rejects the call, and MONITOR lets it through and records it."
           $ref: "#/components/schemas/McpGatewayPolicyAction"
         condition:
           type: "string"
           description: "CEL expression that decides when the policy matches. It must compile and return a boolean."
-        condition_config:
-          type: "object"
-          description: "Policy builder state that produced `condition`."
     CreateMcpGatewayPolicyResponse:
       type: "object"
       properties:
         policy:
-          $ref: "#/components/schemas/McpGatewayPolicy"
+          allOf:
+            - $ref: "#/components/schemas/McpGatewayPolicy"
+          description: "The created policy."
     DeleteMcpGatewayPolicyResponse:
       type: "object"
       properties: {}
@@ -18064,67 +18328,210 @@ components:
       properties:
         display_name:
           type: "string"
+          description: "Name of the policy."
         description:
           type: "string"
+          description: "Note about what the policy is for."
         action:
+          description: "What happens when the policy matches. BLOCK rejects the call, and MONITOR lets it through and records it."
           $ref: "#/components/schemas/McpGatewayPolicyAction"
         condition:
           type: "string"
           description: "Replaces the condition. It must compile and return a boolean."
-        condition_config:
-          type: "object"
-          description: "Replaces the policy builder state; sent together with `condition`."
     UpdateMcpGatewayPolicyResponse:
       type: "object"
       properties:
         policy:
-          $ref: "#/components/schemas/McpGatewayPolicy"
+          allOf:
+            - $ref: "#/components/schemas/McpGatewayPolicy"
+          description: "The updated policy."
+    TestMcpGatewayPoliciesRequest:
+      required:
+        - "caller"
+      type: "object"
+      properties:
+        caller:
+          allOf:
+            - $ref: "#/components/schemas/McpAccessCaller"
+          description: "Caller to test; API keys cannot be tested. The test does not check that an IdP group, agent or identity exists."
+        item:
+          allOf:
+            - $ref: "#/components/schemas/McpGatewayPolicyTestItem"
+          description: "Tool, prompt, resource or skill to test, even if the gateway does not expose it. Omit it to test every exposed tool, prompt and resource, and the skills in `skills`."
+        skills:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/McpAccessSkillRef"
+          description: "Skills to test when `item` is omitted. A skill that is not listed here is not tested."
+    TestMcpGatewayPoliciesResponse:
+      type: "object"
+      properties:
+        results:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/McpGatewayPolicyTestResult"
+          description: "Result of `item`, or of every item that a policy matches or may match. When `revoked` is true, it includes every item."
+        allowed_count:
+          type: "integer"
+          description: "Number of items whose decision is ALLOWED, including the ones left out of `results`. It is 0 when `item` is sent."
+          format: "int32"
+        revoked:
+          type: "boolean"
+          description: "True when the caller is a gateway user that is no longer active, which blocks every item."
     McpGatewayPolicy:
       type: "object"
       properties:
-        id:
+        _id:
           readOnly: true
           type: "string"
           description: "Unique identifier of the policy."
-        workspace_id:
-          readOnly: true
-          type: "string"
         gateway_id:
           readOnly: true
           type: "string"
           description: "Gateway the policy belongs to."
         display_name:
           type: "string"
+          description: "Name of the policy."
         description:
           type: "string"
+          description: "Note about what the policy is for."
         action:
+          description: "What happens when the policy matches. BLOCK rejects the call, and MONITOR lets it through and records it."
           $ref: "#/components/schemas/McpGatewayPolicyAction"
         condition:
           type: "string"
           description: "CEL expression that decides when the policy matches. It reads `caller.principals`, `caller.claims`, `item.id`, `item.refs`, `item.name`, `item.kind`, `item.server`, `item.annotations`, `args` and `project`."
-        condition_config:
-          type: "object"
-          description: "Policy builder state that produced `condition`, kept so Studio can edit it again."
         created_at:
           readOnly: true
           type: "string"
+          description: "Time when the policy was created, in RFC 3339 format."
           format: "date-time"
         updated_at:
           readOnly: true
           type: "string"
+          description: "Time of the last change to the policy, in RFC 3339 format."
           format: "date-time"
         created_by_id:
           readOnly: true
           type: "string"
+          description: "ID of the user or Management Key that created the policy."
         updated_by_id:
           readOnly: true
           type: "string"
-      description: "McpGatewayPolicy blocks or monitors what callers use inside an MCP gateway. Everything a caller reaches through the gateway stays usable unless a BLOCK policy matches."
+          description: "ID of the user or Management Key that last changed the policy."
+      description: "Blocks or monitors the use of a gateway's tools, prompts, resources and skills. They stay available unless a BLOCK policy matches."
     McpGatewayPolicyAction:
       type: "string"
       enum:
         - "MCP_GATEWAY_POLICY_ACTION_BLOCK"
         - "MCP_GATEWAY_POLICY_ACTION_MONITOR"
+    McpAccessCaller:
+      required:
+        - "kind"
+        - "id"
+      type: "object"
+      properties:
+        kind:
+          description: "Kind of caller the ID belongs to."
+          $ref: "#/components/schemas/McpAccessCallerKind"
+        id:
+          type: "string"
+          description: "Account ID of a member, ID of a Team, gateway user or agent, group ID from the identity provider, or external ID of an identity."
+    McpGatewayPolicyTestItem:
+      required:
+        - "type"
+        - "name"
+      type: "object"
+      properties:
+        type:
+          description: "Type of the item."
+          $ref: "#/components/schemas/McpAccessItemType"
+        server_id:
+          type: "string"
+          description: "MCP server the item comes from, or `workspace` for an agent or deployment. Empty for a workspace skill."
+        name:
+          type: "string"
+          description: "Name of the tool on its server, name of the prompt or skill, or URI of the resource."
+    McpAccessSkillRef:
+      required:
+        - "name"
+      type: "object"
+      properties:
+        server_id:
+          type: "string"
+          description: "MCP server the skill comes from. Empty for a workspace skill."
+        name:
+          type: "string"
+          description: "Name of the skill."
+    McpGatewayPolicyTestResult:
+      type: "object"
+      properties:
+        type:
+          description: "Type of the item."
+          $ref: "#/components/schemas/McpAccessItemType"
+        server_id:
+          type: "string"
+          description: "MCP server the item comes from, or `workspace` for an agent or deployment. Empty for a workspace skill."
+        name:
+          type: "string"
+          description: "Name of the tool on its server, name of the prompt or skill, or URI of the resource."
+        exposed:
+          type: "boolean"
+          description: "Whether the gateway exposes the item to its callers. Always true for a skill, because the test does not check that it exists."
+        decision:
+          description: "BLOCKED when a BLOCK policy matches, DEPENDS_ON_CALL when a BLOCK policy reads the arguments or the project of the call, ALLOWED otherwise."
+          $ref: "#/components/schemas/McpGatewayPolicyTestDecision"
+        policies:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/McpGatewayPolicyTestMatch"
+          description: "Policies that apply to the item, or may apply depending on the call."
+    McpAccessCallerKind:
+      type: "string"
+      enum:
+        - "MCP_ACCESS_CALLER_KIND_MEMBER"
+        - "MCP_ACCESS_CALLER_KIND_TEAM"
+        - "MCP_ACCESS_CALLER_KIND_IDP_GROUP"
+        - "MCP_ACCESS_CALLER_KIND_GATEWAY_USER"
+        - "MCP_ACCESS_CALLER_KIND_API_KEY"
+        - "MCP_ACCESS_CALLER_KIND_AGENT"
+        - "MCP_ACCESS_CALLER_KIND_IDENTITY"
+    McpAccessItemType:
+      type: "string"
+      enum:
+        - "MCP_ACCESS_ITEM_TYPE_TOOL"
+        - "MCP_ACCESS_ITEM_TYPE_PROMPT"
+        - "MCP_ACCESS_ITEM_TYPE_RESOURCE"
+        - "MCP_ACCESS_ITEM_TYPE_SKILL"
+    McpGatewayPolicyTestDecision:
+      type: "string"
+      enum:
+        - "MCP_GATEWAY_POLICY_TEST_DECISION_ALLOWED"
+        - "MCP_GATEWAY_POLICY_TEST_DECISION_BLOCKED"
+        - "MCP_GATEWAY_POLICY_TEST_DECISION_DEPENDS_ON_CALL"
+    McpGatewayPolicyTestMatch:
+      type: "object"
+      properties:
+        policy_id:
+          type: "string"
+          description: "Unique identifier of the policy."
+        policy_name:
+          type: "string"
+          description: "Name of the policy."
+        action:
+          description: "What the policy does when it matches."
+          $ref: "#/components/schemas/McpGatewayPolicyAction"
+        outcome:
+          description: "MATCHED when the policy applies to the item, or DEPENDS_ON_CALL when its condition reads the arguments or the project of the call."
+          $ref: "#/components/schemas/McpGatewayPolicyTestOutcome"
+        error:
+          type: "string"
+          description: "Why the condition could not be evaluated. A condition that fails counts as a match."
+    McpGatewayPolicyTestOutcome:
+      type: "string"
+      enum:
+        - "MCP_GATEWAY_POLICY_TEST_OUTCOME_MATCHED"
+        - "MCP_GATEWAY_POLICY_TEST_OUTCOME_DEPENDS_ON_CALL"
     ListMcpGatewaysResponse:
       type: "object"
       properties:
@@ -18158,12 +18565,16 @@ components:
           type: "array"
           items:
             $ref: "#/components/schemas/McpGatewayServerLink"
-          description: "Upstream servers this gateway aggregates."
+          description: "MCP servers linked to this gateway."
         tool_naming:
-          description: "How upstream tool names are namespaced before they are exposed. Defaults to PREFIX_ON_COLLISION."
+          description: "How tool names are built for MCP clients. PREFIX_WITH_SERVER_KEY always adds `{server_key}__`, and PREFIX_ON_COLLISION only to repeated names. Defaults to PREFIX_ON_COLLISION."
           $ref: "#/components/schemas/McpToolNaming"
+        runtime_limits:
+          allOf:
+            - $ref: "#/components/schemas/McpRuntimeLimits"
+          description: "Limits applied to the traffic this gateway serves. An omitted limit gets its default."
         mode:
-          description: "Shape of the tool surface presented to MCP clients: CODE or DIRECT. Defaults to CODE."
+          description: "How MCP clients see the tools. CODE lists a few tools to search and run the others, and DIRECT lists every tool. Defaults to CODE."
           $ref: "#/components/schemas/McpGatewayMode"
         sharing:
           allOf:
@@ -18206,7 +18617,9 @@ components:
       type: "object"
       properties:
         mcp_gateway:
-          $ref: "#/components/schemas/McpGateway"
+          allOf:
+            - $ref: "#/components/schemas/McpGateway"
+          description: "The MCP gateway."
     ListMcpGatewayToolsResponse:
       type: "object"
       properties:
@@ -18225,7 +18638,9 @@ components:
       type: "object"
       properties:
         mcp_gateway:
-          $ref: "#/components/schemas/McpGateway"
+          allOf:
+            - $ref: "#/components/schemas/McpGateway"
+          description: "The MCP gateway."
     DeleteMcpGatewayResponse:
       type: "object"
       properties: {}
@@ -18234,9 +18649,6 @@ components:
       required: []
       type: "object"
       properties:
-        key:
-          type: "string"
-          description: "Rejected with INVALID_ARGUMENT: the key backs the gateway's public MCP URL\n and is immutable after creation. Retained so callers get an error rather\n than a silently ignored field."
         display_name:
           type: "string"
           description: "Human readable name shown in the workspace."
@@ -18249,10 +18661,14 @@ components:
             $ref: "#/components/schemas/McpGatewayServerLink"
           description: "Replaces the current links. An empty array is treated as no change; use `clear_server_links` to remove them all."
         tool_naming:
-          description: "How upstream tool names are namespaced before they are exposed."
+          description: "How tool names are built for MCP clients. PREFIX_WITH_SERVER_KEY always adds `{server_key}__`, and PREFIX_ON_COLLISION only to repeated names."
           $ref: "#/components/schemas/McpToolNaming"
+        runtime_limits:
+          allOf:
+            - $ref: "#/components/schemas/McpRuntimeLimits"
+          description: "Limits applied to the traffic this gateway serves. An omitted limit keeps its current value."
         mode:
-          description: "Shape of the tool surface presented to MCP clients: CODE or DIRECT."
+          description: "How MCP clients see the tools. CODE lists a few tools to search and run the others, and DIRECT lists every tool."
           $ref: "#/components/schemas/McpGatewayMode"
         sharing:
           allOf:
@@ -18265,7 +18681,7 @@ components:
           type: "array"
           items:
             $ref: "#/components/schemas/McpGatewayPlugin"
-          description: "Plugins run on every tool call this gateway serves. An omitted field leaves\n the list unchanged; an explicit empty array removes every plugin."
+          description: "Plugins run on every tool call this gateway serves. An omitted field leaves the list unchanged, and an explicit empty array removes every plugin."
         skill_ids:
           type: "array"
           items:
@@ -18281,7 +18697,7 @@ components:
           description: "Replaces the advertised icons when nonempty or when replace_icons is true."
         replace_icons:
           type: "boolean"
-          description: "Set true with an empty icons list to restore default ORQ branding."
+          description: "Set true with an empty `icons` list to restore the default orq.ai icons."
         website_url:
           type: "string"
           description: "Empty restores the default ORQ documentation website."
@@ -18289,7 +18705,7 @@ components:
           type: "array"
           items:
             $ref: "#/components/schemas/GuardrailRuleGuardrail"
-          description: "Guardrails run on the arguments and result of every tool call this gateway\n serves. An omitted field leaves the list unchanged; an explicit empty array\n removes every guardrail."
+          description: "Guardrails run on the arguments and result of every tool call this gateway serves. An omitted field leaves the list unchanged, and an explicit empty array removes every guardrail."
         expected_updated:
           type: "string"
           description: "Latest observed `McpGateway.updated` value. Required when sending resource exposure, prompt exposure, or caller context, or re-enabling a link with stored resource or prompt exposure."
@@ -18297,27 +18713,23 @@ components:
           type: "array"
           items:
             $ref: "#/components/schemas/McpWorkspaceTool"
-          description: "Replaces the served agents and deployments. An empty array is treated as no change; use `clear_workspace_tools` to remove them all."
-        clear_workspace_tools:
-          type: "boolean"
-          description: "Set true to stop serving every agent and deployment; cannot be combined with `workspace_tools`."
+          description: "Replaces the served agents and deployments. An omitted field leaves the list unchanged, and an explicit empty array removes them all."
         tool_overrides:
           type: "array"
           items:
             $ref: "#/components/schemas/McpToolOverride"
-          description: "Replaces every tool override. An empty array is treated as no change; use `clear_tool_overrides` to remove them all. Unlinking a server removes the overrides of its tools."
-        clear_tool_overrides:
-          type: "boolean"
-          description: "Set true to restore the upstream values of every tool; cannot be combined with `tool_overrides`."
+          description: "Replaces every tool override. An omitted field leaves the list unchanged, and an explicit empty array removes them all. Unlinking a server removes the overrides of its tools."
     UpdateMcpGatewayResponse:
       type: "object"
       properties:
         mcp_gateway:
-          $ref: "#/components/schemas/McpGateway"
+          allOf:
+            - $ref: "#/components/schemas/McpGateway"
+          description: "The MCP gateway."
     McpGateway:
       type: "object"
       properties:
-        id:
+        _id:
           type: "string"
           description: "Unique identifier of the MCP gateway."
         key:
@@ -18333,10 +18745,14 @@ components:
           type: "array"
           items:
             $ref: "#/components/schemas/McpGatewayServerLink"
-          description: "Upstream servers this gateway aggregates."
+          description: "MCP servers linked to this gateway."
         tool_naming:
-          description: "How upstream tool names are namespaced before they are exposed."
+          description: "How tool names are built for MCP clients. PREFIX_WITH_SERVER_KEY always adds `{server_key}__`, and PREFIX_ON_COLLISION only to repeated names."
           $ref: "#/components/schemas/McpToolNaming"
+        runtime_limits:
+          allOf:
+            - $ref: "#/components/schemas/McpRuntimeLimits"
+          description: "Limits applied to the traffic this gateway serves."
         public_url:
           type: "string"
           description: "Endpoint MCP clients connect to; relative when the deployment has no public base URL configured."
@@ -18348,10 +18764,10 @@ components:
           description: "ISO 8601 timestamp of the most recent change to the gateway."
         exposed_tools_count:
           type: "integer"
-          description: "Number of tools currently exposed across all enabled links."
+          description: "Number of tools exposed across all enabled links, capped at `runtime_limits.max_tools_per_gateway`."
           format: "int32"
         mode:
-          description: "Shape of the tool surface presented to MCP clients: CODE or DIRECT."
+          description: "How MCP clients see the tools. CODE lists a few tools to search and run the others, and DIRECT lists every tool."
           $ref: "#/components/schemas/McpGatewayMode"
         sharing:
           allOf:
@@ -18383,7 +18799,7 @@ components:
         created_by_id:
           readOnly: true
           type: "string"
-          description: "Account that created the gateway."
+          description: "ID of the user or Management Key that created the gateway."
         workspace_tools:
           type: "array"
           items:
@@ -18403,13 +18819,13 @@ components:
       properties:
         mcp_server_id:
           type: "string"
-          description: "Upstream MCP server this gateway aggregates."
+          description: "Unique identifier of the linked MCP server. It must be synced before it is linked, and shared with every project of the gateway."
         alias:
           type: "string"
-          description: "Prefix used instead of the server key when namespacing this server's tool names. Must be unique within the gateway."
+          description: "Name of the link, unique within the gateway. It prefixes the URIs of the server's skills; tool names use the server key."
         enabled:
           type: "boolean"
-          description: "Whether this link contributes tools to the gateway. Defaults to false, so omitting it leaves the link disabled."
+          description: "Whether the gateway exposes this server's tools, prompts, resources and skills. Defaults to false."
         tool_exposure:
           allOf:
             - $ref: "#/components/schemas/McpToolExposure"
@@ -18423,7 +18839,9 @@ components:
             - $ref: "#/components/schemas/McpResourceExposure"
           description: "Which upstream resources and templates this gateway exposes. Omission preserves an existing link's selection and exposes none on a new link."
         prompt_exposure:
-          $ref: "#/components/schemas/McpPromptExposure"
+          allOf:
+            - $ref: "#/components/schemas/McpPromptExposure"
+          description: "Which of the server's prompts this gateway exposes. Omission preserves an existing link's selection and exposes none on a new link."
         caller_context:
           allOf:
             - $ref: "#/components/schemas/McpCallerContext"
@@ -18433,6 +18851,37 @@ components:
       enum:
         - "MCP_TOOL_NAMING_PREFIX_WITH_SERVER_KEY"
         - "MCP_TOOL_NAMING_PREFIX_ON_COLLISION"
+    McpRuntimeLimits:
+      type: "object"
+      properties:
+        request_timeout_ms:
+          type: "integer"
+          description: "Milliseconds allowed for one request to a linked MCP server, and for a whole execute plan in CODE mode. Defaults to 30000. With 0, plans have no deadline and each request gets 10 minutes."
+          format: "int32"
+        tool_timeout_ms:
+          type: "integer"
+          description: "Milliseconds allowed for one tool call, including the connection to the MCP server. Defaults to 30000. 0 turns this limit off."
+          format: "int32"
+        max_request_bytes:
+          type: "integer"
+          description: "Largest request body in bytes. Defaults to 1048576. Bodies above 4194304 bytes are rejected whatever the value, including 0."
+          format: "int32"
+        max_response_bytes:
+          type: "integer"
+          description: "Largest response in bytes accepted from an MCP server, and largest tools/list result returned. Defaults to 1048576. The maximum is 16777216, which also applies when it is 0."
+          format: "int32"
+        max_tools_per_gateway:
+          type: "integer"
+          description: "Number of tools exposed across all linked servers; the rest are left out of the catalog. Defaults to 0, which exposes every tool."
+          format: "int32"
+        per_token_requests_per_minute:
+          type: "integer"
+          description: "Requests per minute for one access token. Defaults to 60. 0 turns this limit off."
+          format: "int32"
+        per_gateway_requests_per_minute:
+          type: "integer"
+          description: "Requests per minute for the whole gateway. Defaults to 1000. 0 turns this limit off."
+          format: "int32"
     McpGatewayMode:
       type: "string"
       enum:
@@ -18443,27 +18892,32 @@ components:
       properties:
         id:
           type: "string"
-          description: "Plugin discriminator."
+          description: "Which plugin runs: `pii_redaction` masks personal data, and `trace_scrubbing` hides fields of the stored traces."
         language:
           type: "string"
+          description: "Language of the text for `pii_redaction`: `en` or `nl`. Detected automatically when omitted."
         entities:
           type: "array"
           items:
             type: "string"
+          description: "Types of personal data that `pii_redaction` masks."
         on_failure:
           type: "string"
+          description: "What `pii_redaction` does when it cannot run: `block` stops the call, and `passthrough` lets it through unmasked. Defaults to `block`."
         threshold:
           type: "number"
+          description: "Minimum confidence, from 0 to 1, for `pii_redaction` to mask a value."
           format: "double"
         mask:
           type: "array"
           items:
             type: "string"
+          description: "Trace fields that `trace_scrubbing` hides: `system`, `input`, `output`, `metadata`, `variables` or `all`."
         regions:
           type: "array"
           items:
             type: "string"
-          description: "Regions of coverage by ISO 3166-1 alpha-2 code, or [\"all\"]. Combines with entities: the two selections are unioned."
+          description: "Regions whose personal data formats `pii_redaction` detects, by ISO 3166-1 alpha-2 code, or [\"all\"]. Adds to `entities`."
         entity_thresholds:
           type: "object"
           additionalProperties:
@@ -18494,6 +18948,7 @@ components:
       type: "object"
       properties:
         type:
+          description: "Whether the tool is an agent or a deployment."
           $ref: "#/components/schemas/McpWorkspaceToolType"
         id:
           type: "string"
@@ -18540,7 +18995,7 @@ components:
           description: "Alias configured on the gateway link the tool comes from."
         exposed_name:
           type: "string"
-          description: "Name MCP clients call; namespaced per the gateway's `tool_naming` and capped at 64 characters."
+          description: "Name that MCP clients call, built with the gateway's `tool_naming` and shortened to 64 characters."
         description:
           type: "string"
           description: "Tool description sent to MCP clients: the one in the gateway's `tool_overrides`, or the one advertised upstream."
@@ -18552,7 +19007,7 @@ components:
           description: "Upstream server the exposed tool resolves to, or `workspace` for an agent or deployment."
         upstream_tool_name:
           type: "string"
-          description: "Bare tool name on the upstream server, before namespacing."
+          description: "Name of the tool on its server."
         title:
           type: "string"
           description: "Human-readable label sent to MCP clients, when `tool_overrides` or the server sets one."
@@ -18574,18 +19029,13 @@ components:
           readOnly: true
           type: "string"
           description: "`McpTool.id` of the tool, or the ID of the agent or deployment; identifies the tool in `tool_overrides`."
-        upstream:
-          readOnly: true
-          allOf:
-            - $ref: "#/components/schemas/McpGatewayToolUpstream"
-          description: "Values before the gateway's `tool_overrides`; set only when the gateway overrides the tool."
     McpToolExposure:
       required:
         - "mode"
       type: "object"
       properties:
         mode:
-          description: "Selection strategy: ALL, SELECTED or NONE."
+          description: "ALL exposes every tool, including ones added later. SELECTED exposes only `tool_ids`."
           $ref: "#/components/schemas/McpToolExposureMode"
         read_only:
           type: "boolean"
@@ -18595,18 +19045,13 @@ components:
           items:
             type: "string"
           description: "`McpTool.id` values to expose when mode is SELECTED; a tool renamed upstream gets a new id on the next sync."
-        excluded_tool_ids:
-          type: "array"
-          items:
-            type: "string"
-          description: "`McpTool.id` values deliberately left unexposed when mode is SELECTED; an active tool in neither list is new to this selection."
     McpSkillExposure:
       required:
         - "mode"
       type: "object"
       properties:
         mode:
-          description: "Selection strategy: ALL, SELECTED or NONE. An unset exposure exposes no skills."
+          description: "ALL exposes every skill, including ones added later. SELECTED exposes only `skill_uris`."
           $ref: "#/components/schemas/McpToolExposureMode"
         skill_uris:
           type: "array"
@@ -18637,11 +19082,13 @@ components:
       type: "object"
       properties:
         mode:
+          description: "ALL exposes every prompt, including ones added later. SELECTED exposes only `prompt_ids`."
           $ref: "#/components/schemas/McpToolExposureMode"
         prompt_ids:
           type: "array"
           items:
             type: "string"
+          description: "`McpPrompt.selection_id` values to expose when mode is SELECTED."
     McpCallerContext:
       type: "object"
       properties:
@@ -18680,34 +19127,20 @@ components:
       properties:
         read_only:
           type: "boolean"
-          description: "Upstream claims the tool does not modify state."
+          description: "The tool does not modify state."
         destructive:
           type: "boolean"
-          description: "Upstream claims the tool can perform destructive updates; unset when the upstream sent no hint, which MCP reads as true."
+          description: "The tool can perform destructive updates; unset when no hint was sent, which MCP reads as true."
         idempotent:
           type: "boolean"
-          description: "Upstream claims repeated calls with the same arguments have no extra effect."
+          description: "Repeated calls with the same arguments have no extra effect."
         open_world:
           type: "boolean"
-          description: "Upstream claims the tool reaches systems outside its own domain; unset when the upstream sent no hint, which MCP reads as true."
+          description: "The tool reaches systems outside its own domain; unset when no hint was sent, which MCP reads as true."
         title:
           type: "string"
-          description: "Display name the upstream sent in its annotations."
+          description: "Display name sent in the tool's annotations."
       description: "Hints claimed by the upstream server; the gateway does not enforce them."
-    McpGatewayToolUpstream:
-      type: "object"
-      properties:
-        title:
-          type: "string"
-          description: "Human-readable label, when the source sends one."
-        description:
-          type: "string"
-          description: "Tool description."
-        annotations:
-          allOf:
-            - $ref: "#/components/schemas/McpToolAnnotations"
-          description: "Behaviour hints."
-      description: "What an overridden tool advertises at its source."
     McpToolExposureMode:
       type: "string"
       enum:
@@ -18734,7 +19167,6 @@ components:
         - "display_name"
         - "connection"
         - "auth"
-        - "default_tool_exposure"
       type: "object"
       properties:
         key:
@@ -18749,15 +19181,15 @@ components:
         connection:
           allOf:
             - $ref: "#/components/schemas/McpConnection"
-          description: "How the gateway dials the upstream server."
+          description: "How the gateway connects to the server."
         auth:
           allOf:
             - $ref: "#/components/schemas/McpAuthConfig"
-          description: "Credentials the gateway sends upstream; send `type: NONE` explicitly for public servers."
+          description: "Credentials the gateway sends upstream; send `type: MCP_AUTH_TYPE_NONE` explicitly for public servers."
         default_tool_exposure:
           allOf:
             - $ref: "#/components/schemas/McpToolExposure"
-          description: "Fallback exposure for a stored gateway link that has no `tool_exposure`. New links must set `tool_exposure`."
+          description: "Tools a gateway exposes when its link to this server has no `tool_exposure`. Defaults to every tool. New links must set `tool_exposure`."
         sharing:
           allOf:
             - $ref: "#/components/schemas/Sharing"
@@ -18767,17 +19199,23 @@ components:
             - $ref: "#/components/schemas/McpOpenApiConfig"
           description: "Required when `connection.type` is `MCP_CONNECTION_TYPE_OPENAPI`; set `document` or `document_url`."
         health_check:
-          $ref: "#/components/schemas/McpHealthCheckConfig"
+          allOf:
+            - $ref: "#/components/schemas/McpHealthCheckConfig"
+          description: "Scheduled health checks of the server. Omit it to leave them off."
     CreateMcpServerResponse:
       type: "object"
       properties:
         mcp_server:
-          $ref: "#/components/schemas/McpServer"
+          allOf:
+            - $ref: "#/components/schemas/McpServer"
+          description: "The MCP server."
     GetMcpServerResponse:
       type: "object"
       properties:
         mcp_server:
-          $ref: "#/components/schemas/McpServer"
+          allOf:
+            - $ref: "#/components/schemas/McpServer"
+          description: "The MCP server."
     DeleteMcpServerResponse:
       type: "object"
       properties: {}
@@ -18786,9 +19224,6 @@ components:
       required: []
       type: "object"
       properties:
-        key:
-          type: "string"
-          description: "Rejected with INVALID_ARGUMENT: the key prefixes this server's tools in\n every gateway that exposes it, so it is immutable after creation. Retained\n so callers get an error rather than a silently ignored field."
         display_name:
           type: "string"
           description: "Human readable name shown in the workspace."
@@ -18798,19 +19233,19 @@ components:
         connection:
           allOf:
             - $ref: "#/components/schemas/McpConnection"
-          description: "How the gateway dials the upstream server."
+          description: "How the gateway connects to the server."
         auth:
           allOf:
             - $ref: "#/components/schemas/McpAuthConfig"
-          description: "Credentials the gateway sends upstream; send `type: NONE` explicitly for public servers."
+          description: "Credentials the gateway sends upstream; send `type: MCP_AUTH_TYPE_NONE` explicitly for public servers."
         default_tool_exposure:
           allOf:
             - $ref: "#/components/schemas/McpToolExposure"
-          description: "Fallback exposure for a stored gateway link that has no `tool_exposure`. New links must set `tool_exposure`."
+          description: "Tools a gateway exposes when its link to this server has no `tool_exposure`. New links must set `tool_exposure`."
         sharing:
           allOf:
             - $ref: "#/components/schemas/Sharing"
-          description: "Which projects in the workspace may use this server. Defaults to every project."
+          description: "Which projects in the workspace may use this server. Omit to keep the current setting."
         openapi:
           allOf:
             - $ref: "#/components/schemas/McpOpenApiConfig"
@@ -18823,28 +19258,9 @@ components:
       type: "object"
       properties:
         mcp_server:
-          $ref: "#/components/schemas/McpServer"
-    TestMcpServerToolRequest:
-      required:
-        - "tool_name"
-      type: "object"
-      properties:
-        tool_name:
-          type: "string"
-          description: "Bare upstream tool name, not a gateway's namespaced `exposed_name`."
-        arguments:
-          type: "object"
-          description: "Arguments passed to the tool, matching its `input_schema`."
-        discovery_variables:
-          type: "object"
-          additionalProperties:
-            type: "string"
-          description: "Values for the server's `template_variables`; treated as sensitive and not persisted."
-    TestMcpServerToolResponse:
-      type: "object"
-      properties:
-        result:
-          $ref: "#/components/schemas/McpGatewayToolTestResult"
+          allOf:
+            - $ref: "#/components/schemas/McpServer"
+          description: "The MCP server."
     SyncMcpServerRequest:
       required: []
       type: "object"
@@ -18858,11 +19274,13 @@ components:
       type: "object"
       properties:
         mcp_server:
-          $ref: "#/components/schemas/McpServer"
+          allOf:
+            - $ref: "#/components/schemas/McpServer"
+          description: "The MCP server."
     McpServer:
       type: "object"
       properties:
-        id:
+        _id:
           type: "string"
           description: "Unique identifier of the MCP server."
         key:
@@ -18877,19 +19295,19 @@ components:
         connection:
           allOf:
             - $ref: "#/components/schemas/McpConnection"
-          description: "How the gateway dials the upstream server."
+          description: "How the gateway connects to the server."
         auth:
           allOf:
             - $ref: "#/components/schemas/McpAuthConfig"
-          description: "Credentials the gateway sends upstream; send `type: NONE` explicitly for public servers."
+          description: "Credentials the gateway sends upstream; send `type: MCP_AUTH_TYPE_NONE` explicitly for public servers."
         default_tool_exposure:
           allOf:
             - $ref: "#/components/schemas/McpToolExposure"
-          description: "Fallback exposure for a stored gateway link that has no `tool_exposure`. New links must set `tool_exposure`."
+          description: "Tools a gateway exposes when its link to this server has no `tool_exposure`. New links must set `tool_exposure`."
         sync_state:
           allOf:
             - $ref: "#/components/schemas/McpSyncState"
-          description: "Result of the last `:sync`; a new server has no tools until synced."
+          description: "Result of the last sync. Unset until the first sync."
         tools:
           type: "array"
           items:
@@ -18915,7 +19333,7 @@ components:
         created_by_id:
           readOnly: true
           type: "string"
-          description: "Account that created the server."
+          description: "ID of the user or Management Key that created the server."
         skills:
           readOnly: true
           type: "array"
@@ -18940,18 +19358,26 @@ components:
           readOnly: true
           allOf:
             - $ref: "#/components/schemas/McpServerCapabilities"
-          description: "Capabilities from shared MCP discovery or the caller's current sync."
+          description: "Capabilities the server advertised in the last sync. When they depend on the caller's credentials or variables, only the sync response includes them."
         resource_catalog:
           readOnly: true
           allOf:
             - $ref: "#/components/schemas/McpResourceCatalog"
-          description: "Get returns the shared catalog. Sync returns the caller's catalog for user-specific credentials or discovery variables. List omits this field."
+          description: "Resources and resource templates found in the last sync, omitted when listing servers. When they depend on the caller's credentials or variables, only the sync response includes them."
         prompt_catalog:
-          $ref: "#/components/schemas/McpPromptCatalog"
+          readOnly: true
+          allOf:
+            - $ref: "#/components/schemas/McpPromptCatalog"
+          description: "Prompts found in the last sync, omitted when listing servers. When they depend on the caller's credentials or variables, only the sync response includes them."
         health:
-          $ref: "#/components/schemas/McpServerHealth"
+          readOnly: true
+          allOf:
+            - $ref: "#/components/schemas/McpServerHealth"
+          description: "Result of the health checks."
         health_check:
-          $ref: "#/components/schemas/McpHealthCheckConfig"
+          allOf:
+            - $ref: "#/components/schemas/McpHealthCheckConfig"
+          description: "Scheduled health checks of the server."
     McpConnection:
       required:
         - "type"
@@ -18959,18 +19385,18 @@ components:
       type: "object"
       properties:
         type:
-          description: "Transport the gateway uses to dial the upstream server: `HTTP` or `SSE`.\n `STDIO` is rejected with `MCPGATEWAY_STDIO_NOT_SUPPORTED`; `OPENAPI` serves tools from an OpenAPI document."
+          description: "How the gateway connects to the server. OPENAPI builds the tools from an OpenAPI document."
           $ref: "#/components/schemas/McpConnectionType"
         url:
           type: "string"
-          description: "Upstream endpoint; must use the http or https scheme."
+          description: "URL of the MCP server, or base URL of the API for OPENAPI. Must use the http or https scheme."
     McpAuthConfig:
       required:
         - "type"
       type: "object"
       properties:
         type:
-          description: "Credential scheme used to authenticate to this upstream server."
+          description: "How the gateway authenticates to the server. ENTERPRISE_MANAGED gets a token for each signed-in user through the workspace's SSO identity provider."
           $ref: "#/components/schemas/McpAuthType"
         static_headers:
           type: "array"
@@ -18981,11 +19407,6 @@ components:
           allOf:
             - $ref: "#/components/schemas/McpOAuthConfig"
           description: "OAuth client for the upstream authorization server; set when type is OAUTH_CLIENT_CREDENTIALS, PER_USER_OAUTH or ENTERPRISE_MANAGED."
-        enterprise:
-          deprecated: true
-          allOf:
-            - $ref: "#/components/schemas/McpEnterpriseAuthConfig"
-          description: "Superseded by `oauth` for ENTERPRISE_MANAGED; accepted on write and mirrored on read."
         outbound_connection_id:
           type: "string"
           description: "Outbound workload federation connection that supplies the bearer token; set when type is WORKLOAD_FEDERATION."
@@ -19017,15 +19438,10 @@ components:
       properties:
         enabled:
           type: "boolean"
+          description: "Whether the server is checked on a schedule. Defaults to false."
         interval:
           type: "string"
-          description: "Defaults to 5m. Intervals below 5m require Enterprise."
-        min_interval:
-          readOnly: true
-          type: "string"
-        default_interval:
-          readOnly: true
-          type: "string"
+          description: "Time between checks, 5m by default. Intervals below 5m require Enterprise."
         notifier_ids:
           type: "array"
           items:
@@ -19034,27 +19450,6 @@ components:
         recovery_period:
           type: "string"
           description: "How long an unhealthy server must pass checks before it counts as recovered; empty is 3 minutes."
-    McpGatewayToolTestResult:
-      type: "object"
-      properties:
-        ok:
-          type: "boolean"
-          description: "Whether the tool call completed successfully."
-        result:
-          type: "object"
-          description: "Payload returned by the upstream tool."
-        latency_ms:
-          type: "integer"
-          description: "Round trip time of the tool call in milliseconds."
-          format: "int32"
-        error_message:
-          type: "string"
-          description: "Human-readable reason the call failed."
-        errors:
-          type: "array"
-          items:
-            type: "string"
-          description: "Additional failure details collected during the call."
     McpSyncState:
       type: "object"
       properties:
@@ -19063,15 +19458,15 @@ components:
           $ref: "#/components/schemas/SyncStatus"
         tools_total:
           type: "integer"
-          description: "Tools in the catalog after the last sync."
+          description: "Active tools in the catalog after the last sync."
           format: "int32"
         tools_added:
           type: "integer"
-          description: "Tools the last sync discovered for the first time."
+          description: "Tools that the last sync added."
           format: "int32"
         tools_removed:
           type: "integer"
-          description: "Tools the last sync no longer found upstream and marked MISSING."
+          description: "Tools that the last sync no longer found on the server."
           format: "int32"
         last_synced_at:
           type: "string"
@@ -19080,7 +19475,7 @@ components:
           type: "array"
           items:
             type: "string"
-          description: "Failures reported by the last sync."
+          description: "Problems found in the last sync. A successful sync can report some too."
         skills_total:
           type: "integer"
           description: "Skills in the catalog after the last sync."
@@ -19097,10 +19492,7 @@ components:
         input_schema:
           type: "object"
           description: "JSON Schema for the tool arguments, as advertised upstream."
-        status:
-          type: "string"
-          description: "`ACTIVE`, or `MISSING` when the last sync no longer found the tool upstream."
-        id:
+        _id:
           readOnly: true
           type: "string"
           description: "Assigned once on first discovery and preserved across sync."
@@ -19156,12 +19548,16 @@ components:
       properties:
         tools:
           type: "boolean"
+          description: "Whether the server offers tools."
         resources:
           type: "boolean"
+          description: "Whether the server offers resources."
         prompts:
           type: "boolean"
+          description: "Whether the server offers prompts."
         completions:
           type: "boolean"
+          description: "Whether the server suggests values for prompt and resource template arguments."
       description: "Capability families advertised by the upstream MCP server during discovery."
     McpResourceCatalog:
       type: "object"
@@ -19170,13 +19566,17 @@ components:
           type: "array"
           items:
             $ref: "#/components/schemas/McpResource"
+          description: "Resources that the server offers."
         resource_templates:
           type: "array"
           items:
             $ref: "#/components/schemas/McpResourceTemplate"
+          description: "Resource templates that the server offers."
         resources_status:
+          description: "Result of listing the resources. FAILED keeps the resources of the last successful sync."
           $ref: "#/components/schemas/McpDiscoveryStatus"
         resource_templates_status:
+          description: "Result of listing the templates. FAILED keeps the templates of the last successful sync."
           $ref: "#/components/schemas/McpDiscoveryStatus"
     McpPromptCatalog:
       type: "object"
@@ -19185,38 +19585,46 @@ components:
           type: "array"
           items:
             $ref: "#/components/schemas/McpPrompt"
+          description: "Prompts that the server offers."
         status:
+          description: "Result of listing the prompts. FAILED keeps the prompts of the last successful sync."
           $ref: "#/components/schemas/McpDiscoveryStatus"
     McpServerHealth:
       type: "object"
       properties:
         status:
+          description: "DEGRADED after one failed check, UNHEALTHY after two in a row. It stays UNHEALTHY until checks pass for the whole `recovery_period`. Unset before the first check."
           $ref: "#/components/schemas/McpHealthStatus"
         coverage:
+          description: "What a check verifies: FULL connects and lists the tools, REACHABILITY only connects, and NONE means that the server is not checked."
           $ref: "#/components/schemas/McpHealthCoverage"
         last_checked_at:
           type: "string"
+          description: "Time of the last check, in RFC 3339 format."
         last_healthy_at:
           type: "string"
+          description: "Time of the last check that passed, in RFC 3339 format."
         latency_ms:
           type: "integer"
+          description: "Duration of the last check in milliseconds."
           format: "int32"
         consecutive_failures:
           type: "integer"
+          description: "Failed checks in a row."
           format: "int32"
         error_message:
           type: "string"
+          description: "Why the last check failed."
         recent_checks:
           type: "array"
           items:
             $ref: "#/components/schemas/McpHealthCheckResult"
-          description: "Oldest first."
+          description: "Last 48 checks, oldest first."
     McpConnectionType:
       type: "string"
       enum:
         - "MCP_CONNECTION_TYPE_HTTP"
         - "MCP_CONNECTION_TYPE_SSE"
-        - "MCP_CONNECTION_TYPE_STDIO"
         - "MCP_CONNECTION_TYPE_OPENAPI"
     McpAuthType:
       type: "string"
@@ -19238,6 +19646,7 @@ components:
           type: "string"
           description: "Header value; accepted on write and never returned."
         masked_value:
+          readOnly: true
           type: "string"
           description: "Redacted preview of `value`, returned in its place."
     McpOAuthConfig:
@@ -19259,44 +19668,21 @@ components:
             type: "string"
           description: "Scopes requested when minting upstream access tokens."
         masked_value:
+          readOnly: true
           type: "string"
           description: "Redacted preview of `client_secret`, returned in its place."
         issuer:
           type: "string"
-          description: "Exact authorization-server issuer; pins discovery for PER_USER_OAUTH and ENTERPRISE_MANAGED."
+          description: "Issuer URL of the authorization server, for PER_USER_OAUTH and ENTERPRISE_MANAGED. When omitted, it is discovered from `resource`."
         resource:
           type: "string"
           description: "Protected resource identifier; defaults to the upstream connection URL."
-      description: "McpOAuthConfig is the OAuth client orq presents to the upstream authorization\n server for OAUTH_CLIENT_CREDENTIALS, PER_USER_OAUTH and ENTERPRISE_MANAGED."
-    McpEnterpriseAuthConfig:
-      deprecated: true
-      type: "object"
-      properties:
-        resource:
-          type: "string"
-          description: "RFC 9728 resource identifier the tokens are bound to; defaults to the connection URL."
-        client_id:
-          type: "string"
-          description: "OAuth client identifier registered at the upstream authorization server."
-        client_secret:
-          writeOnly: true
-          type: "string"
-          description: "OAuth client secret; accepted on write and never returned."
-        masked_value:
-          type: "string"
-          description: "Redacted preview of `client_secret`, returned in its place."
-        scopes:
-          type: "array"
-          items:
-            type: "string"
-          description: "Scopes requested when redeeming the identity assertion grant."
-      description: "McpEnterpriseAuthConfig is superseded by McpOAuthConfig: ENTERPRISE_MANAGED servers\n read and write `oauth`. It is still accepted on write and mirrored on read."
+      description: "OAuth client the gateway uses to get access tokens for the server."
     SyncStatus:
       type: "string"
       enum:
         - "SYNC_STATUS_SYNCED"
         - "SYNC_STATUS_FAILED"
-        - "SYNC_STATUS_PENDING"
     McpHttpOperation:
       type: "object"
       properties:
@@ -19324,55 +19710,72 @@ components:
       properties:
         uri:
           type: "string"
+          description: "URI of the resource."
         name:
           type: "string"
+          description: "Name of the resource."
         title:
           type: "string"
+          description: "Human-readable name of the resource."
         description:
           type: "string"
+          description: "What the resource contains."
         mime_type:
           type: "string"
+          description: "MIME type of the resource."
         size:
           type: "string"
+          description: "Size of the resource in bytes."
         annotations:
-          $ref: "#/components/schemas/McpResourceAnnotations"
+          allOf:
+            - $ref: "#/components/schemas/McpResourceAnnotations"
+          description: "Hints about who the resource is for and how important it is."
         icons:
           type: "array"
           items:
             $ref: "#/components/schemas/McpIcon"
+          description: "Icons of the resource."
         meta:
           type: "object"
           description: "Resource `_meta` advertised upstream."
         selection_id:
           readOnly: true
           type: "string"
-          description: "Opaque selection ID scoped to this saved server and its upstream origin. Omitted on connection probes."
+          description: "Opaque ID that selects this resource in `resource_ids` of a gateway link."
     McpResourceTemplate:
       type: "object"
       properties:
         uri_template:
           type: "string"
+          description: "URI template (RFC 6570) of the resources."
         name:
           type: "string"
+          description: "Name of the template."
         title:
           type: "string"
+          description: "Human-readable name of the template."
         description:
           type: "string"
+          description: "What the template's resources contain."
         mime_type:
           type: "string"
+          description: "MIME type of the template's resources."
         annotations:
-          $ref: "#/components/schemas/McpResourceAnnotations"
+          allOf:
+            - $ref: "#/components/schemas/McpResourceAnnotations"
+          description: "Hints about who the resources are for and how important they are."
         icons:
           type: "array"
           items:
             $ref: "#/components/schemas/McpIcon"
+          description: "Icons of the template."
         meta:
           type: "object"
           description: "Resource template `_meta` advertised upstream."
         selection_id:
           readOnly: true
           type: "string"
-          description: "Opaque ID for strict selection on a saved server. Omitted on probes and when template variables cannot be matched unambiguously."
+          description: "Opaque ID that selects this template in `resource_template_ids` of a gateway link. Omitted when the template cannot be selected."
     McpDiscoveryStatus:
       type: "string"
       enum:
@@ -19384,23 +19787,30 @@ components:
       properties:
         name:
           type: "string"
+          description: "Name of the prompt on its server."
         title:
           type: "string"
+          description: "Human-readable name of the prompt."
         description:
           type: "string"
+          description: "What the prompt does."
         arguments:
           type: "array"
           items:
             $ref: "#/components/schemas/McpPromptArgument"
+          description: "Arguments that the prompt accepts."
         icons:
           type: "array"
           items:
             $ref: "#/components/schemas/McpIcon"
+          description: "Icons of the prompt."
         meta:
           type: "object"
+          description: "Prompt `_meta` sent by the server."
         selection_id:
           readOnly: true
           type: "string"
+          description: "ID that selects this prompt in `prompt_ids` of a gateway link."
     McpHealthStatus:
       type: "string"
       enum:
@@ -19418,10 +19828,13 @@ components:
       properties:
         checked_at:
           type: "string"
+          description: "Time of the check, in RFC 3339 format."
         ok:
           type: "boolean"
+          description: "Whether the check passed."
         latency_ms:
           type: "integer"
+          description: "Duration of the check in milliseconds."
           format: "int32"
     McpResourceAnnotations:
       type: "object"
@@ -19430,10 +19843,13 @@ components:
           type: "array"
           items:
             type: "string"
+          description: "Who the resource is for: `user`, `assistant` or both."
         last_modified:
           type: "string"
+          description: "Time of the last change to the resource, in ISO 8601 format."
         priority:
           type: "number"
+          description: "Importance of the resource, from 0 to 1. Omitted when the server sent none or 0."
           format: "double"
       description: "Upstream annotations shared by resource and resource template descriptors."
     McpPromptArgument:
@@ -19441,10 +19857,13 @@ components:
       properties:
         name:
           type: "string"
+          description: "Name of the argument."
         description:
           type: "string"
+          description: "What the argument is for."
         required:
           type: "boolean"
+          description: "Whether the argument is required."
     ListModelCatalogResponse:
       required:
         - "object"
@@ -30174,6 +30593,12 @@ components:
               items:
                 description: "An input item. The \"type\" field determines the item kind: \"message\", \"function_call\", \"function_call_output\", \"item_reference\", etc."
                 properties:
+                  approval_request_id:
+                    description: "ID of the MCP approval request being answered."
+                    type: "string"
+                  approve:
+                    description: "Approve or decline this MCP tool call."
+                    type: "boolean"
                   arguments:
                     anyOf:
                       - type: "string"
@@ -30548,6 +30973,9 @@ components:
                   encrypted_content:
                     description: "Encrypted reasoning or compaction content. Send the item back unchanged to continue the turn."
                     type: "string"
+                  error:
+                    description: "Error reported by MCP discovery or a tool call."
+                    type: "string"
                   execution:
                     description: "Execution mode of a tool search item."
                     enum:
@@ -30565,6 +30993,9 @@ components:
                     type: "string"
                   output:
                     description: "The output of the function call (for function_call_output type)."
+                    type: "string"
+                  reason:
+                    description: "Optional reason for the approval decision."
                     type: "string"
                   reasoning:
                     description: "Reasoning settings applied by a configuration_update item."
@@ -30591,6 +31022,9 @@ components:
                       - "system"
                       - "developer"
                     type: "string"
+                  server_label:
+                    description: "Label of the MCP server."
+                    type: "string"
                   signature:
                     description: "A provider signature over the reasoning content (for reasoning items)."
                     type: "string"
@@ -30600,6 +31034,7 @@ components:
                       - "in_progress"
                       - "completed"
                       - "incomplete"
+                      - "failed"
                     type: "string"
                   summary:
                     description: "A summary of the reasoning (for reasoning items)."
@@ -30668,7 +31103,7 @@ components:
                     description: "An opaque signature some providers, such as Google Gemini, attach to their output. Send it back unchanged with the item so the model can continue its reasoning."
                     type: "string"
                   tools:
-                    description: "Tool definitions returned in tool_search_output or provided by additional_tools."
+                    description: "Tool definitions returned in tool_search_output or mcp_list_tools, or provided by additional_tools."
                     items:
                       additionalProperties: true
                       type: "object"
@@ -30897,6 +31332,23 @@ components:
                 - "name"
               title: "Specific function"
               type: "object"
+            - description: "Select an MCP server and optionally a specific tool."
+              properties:
+                name:
+                  description: "Name of the tool to call on this server."
+                  type: "string"
+                server_label:
+                  description: "Label of the MCP server."
+                  type: "string"
+                type:
+                  enum:
+                    - "mcp"
+                  type: "string"
+              required:
+                - "type"
+                - "server_label"
+              title: "MCP tool"
+              type: "object"
             - description: "Restrict callable tools without changing their definitions. Native OpenAI Responses API only."
               properties:
                 mode:
@@ -31096,7 +31548,7 @@ components:
                   - "tools"
                 title: "OpenAI Tool Namespace"
                 type: "object"
-              - description: "A remote MCP server or connector called by the native OpenAI Responses API."
+              - description: "An MCP server or connector. On compatible non-native routes, use server_url. The Router requests approval by default. Resend the server declarations and credentials with one or more mcp_approval_response items. Use previous_response_id or include prior output items in input, including mcp_list_tools to reuse discovery. Unanswered approvals remain pending. Approvals are single-use and expire with workspace retention. Set require_approval to never to allow automatic calls."
                 properties:
                   allowed_tools:
                     anyOf:
@@ -40498,6 +40950,7 @@ paths:
                                 - "embedding"
                                 - "image"
                                 - "video"
+                                - "realtime"
                                 - "tts"
                                 - "stt"
                                 - "rerank"
@@ -41006,6 +41459,7 @@ paths:
                                 - "embedding"
                                 - "image"
                                 - "video"
+                                - "realtime"
                                 - "tts"
                                 - "stt"
                                 - "rerank"
@@ -41413,6 +41867,7 @@ paths:
                                   - "embedding"
                                   - "image"
                                   - "video"
+                                  - "realtime"
                                   - "tts"
                                   - "stt"
                                   - "rerank"
@@ -41771,7 +42226,7 @@ paths:
                                 type: "string"
                                 format: "ulid"
                                 pattern: "^[0-9A-HJKMNP-TV-Z]{26}$"
-                                default: "01MAY46MT5E8EWF674E1NPBBHT"
+                                default: "01MB3AMWS81F8EZZ0C88BAAHVY"
                                 readOnly: true
                                 description: "The unique identifier of the playground knowledge base"
                               knowledge_id:
@@ -42912,6 +43367,7 @@ paths:
                       - "embedding"
                       - "image"
                       - "video"
+                      - "realtime"
                       - "tts"
                       - "stt"
                       - "rerank"
@@ -51314,7 +51770,7 @@ paths:
                                       properties:
                                         id:
                                           type: "string"
-                                          default: "01MAY46MVB6M88TK4C0Y25HQZV"
+                                          default: "01MB3AMWV3X2TEBW1ZXBYB4HEM"
                                         name:
                                           type: "string"
                                         description:
@@ -52967,7 +53423,7 @@ paths:
                                       properties:
                                         id:
                                           type: "string"
-                                          default: "01MAY46MVHMGSH278ZC4NK20FJ"
+                                          default: "01MB3AMWVD3GCXR3Z7265TN96N"
                                         name:
                                           type: "string"
                                         description:
@@ -53621,6 +54077,7 @@ paths:
                                 - "embedding"
                                 - "image"
                                 - "video"
+                                - "realtime"
                                 - "tts"
                                 - "stt"
                                 - "rerank"
@@ -55496,6 +55953,7 @@ paths:
                           - "embedding"
                           - "image"
                           - "video"
+                          - "realtime"
                           - "tts"
                           - "stt"
                           - "rerank"
@@ -56661,6 +57119,7 @@ paths:
                           - "embedding"
                           - "image"
                           - "video"
+                          - "realtime"
                           - "tts"
                           - "stt"
                           - "rerank"
@@ -58558,6 +59017,7 @@ paths:
                           - "embedding"
                           - "image"
                           - "video"
+                          - "realtime"
                           - "tts"
                           - "stt"
                           - "rerank"
@@ -59778,6 +60238,7 @@ paths:
                                     - "embedding"
                                     - "image"
                                     - "video"
+                                    - "realtime"
                                     - "tts"
                                     - "stt"
                                     - "rerank"
@@ -60944,6 +61405,7 @@ paths:
                               - "embedding"
                               - "image"
                               - "video"
+                              - "realtime"
                               - "tts"
                               - "stt"
                               - "rerank"
@@ -65215,7 +65677,7 @@ paths:
                         - $ref: "#/components/schemas/ThinkingConfigAdaptiveSchema"
                         - $ref: "#/components/schemas/ThinkingConfigBetweenToolsSchema"
                         - type: "null"
-                      description: "Configuration for the thinking mode capability. Set type to `adaptive` for models that support adaptive thinking (e.g. Claude Opus 4.6, Sonnet 4.6), or `enabled` with `budget_tokens` for manual control."
+                      description: "Configuration for the thinking mode capability. Set type to `adaptive` for models that support adaptive thinking, or `enabled` with `budget_tokens` for manual control."
                     plugins:
                       type: "array"
                       items:
@@ -74790,11 +75252,310 @@ paths:
           source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nconst result = await client.apiKeys.update({\n  apiKeyId: '01HZXW2K7Y8Q9M0N1P2R3S4T5V',\n  requestBody: {\n    status: 'disabled',\n  },\n});\n\nconsole.log(result.status);\n"
       security:
         - ApiKey: []
+  /v2/annotations:
+    get:
+      tags:
+        - "Annotations"
+      summary: "List annotation definitions"
+      description: "List annotation definitions in the workspace, ordered by display name."
+      operationId: "AnnotationsList"
+      parameters:
+        - name: "project_id"
+          in: "query"
+          description: "Return only definitions assigned to this project (excludes workspace-level definitions)."
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                type: "array"
+                items:
+                  $ref: "#/components/schemas/AnnotationDefinition"
+        "401":
+          description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "The API key lacks the human-evals.view permission or access to the requested project."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+      x-speakeasy-group: "annotationDefinitions"
+      x-speakeasy-name-override: "list"
+      x-cli-group: "annotations"
+      x-cli-name: "list"
+      x-cli-help-section: "Observability"
+      x-code-samples:
+        - lang: "curl"
+          label: "Core - List annotation definitions"
+          source: "curl --get 'https://my.orq.ai/v2/annotations' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --data-urlencode 'project_id=01KT1FCSA8N3YD1K8YBPVTAV9P'\n"
+        - lang: "typescript"
+          label: "Node.js - List annotation definitions"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst orq = new Orq({ apiKey: process.env.ORQ_API_KEY });\nconst definitions = await orq.annotationDefinitions.list({\n  projectId: '01KT1FCSA8N3YD1K8YBPVTAV9P',\n});\n\nfor (const definition of definitions) {\n  console.log(definition.key, definition.type);\n}\n"
+        - lang: "python"
+          label: "Python - List annotation definitions"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\ndefinitions = client.annotation_definitions.list(\n    project_id=\"01KT1FCSA8N3YD1K8YBPVTAV9P\",\n)\n\nfor definition in definitions:\n    print(definition.key, definition.type)\n"
+      security:
+        - ApiKey: []
+    post:
+      tags:
+        - "Annotations"
+      summary: "Create an annotation definition"
+      description: "Create an annotation definition in the workspace."
+      operationId: "AnnotationsCreate"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAnnotationDefinitionRequest"
+        required: true
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnnotationDefinition"
+        "400":
+          description: "The definition is invalid: a required field is missing, project_id was omitted by a multi-project caller, an id is not a ULID, the key is blank, too long or has unsupported characters, the type or a sentiment is unknown, a range config is missing or has min greater than max, or a select definition has no options."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "The API key lacks the human-evals.create permission or access to the target project."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A definition with this id already exists, or the key is taken in the target project, by a workspace-level definition, or (for a workspace-level or global key) by any project."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+      x-speakeasy-group: "annotationDefinitions"
+      x-speakeasy-name-override: "create"
+      x-cli-group: "annotations"
+      x-cli-name: "create"
+      x-cli-help-section: "Observability"
+      x-code-samples:
+        - lang: "curl"
+          label: "Core - Create an annotation definition"
+          source: "curl --request POST 'https://my.orq.ai/v2/annotations' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"id\": \"01KT1FCSA8N3YD1K8YBPVTAV9Q\",\n    \"key\": \"star-rating\",\n    \"type\": \"range\",\n    \"display_name\": \"Star rating\",\n    \"description\": \"Rate the answer from 1 to 5\",\n    \"project_id\": \"01KT1FCSA8N3YD1K8YBPVTAV9P\",\n    \"config\": { \"min\": 1, \"max\": 5 }\n  }'\n"
+        - lang: "typescript"
+          label: "Node.js - Create an annotation definition"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst orq = new Orq({ apiKey: process.env.ORQ_API_KEY });\nconst definition = await orq.annotationDefinitions.create({\n  id: '01KT1FCSA8N3YD1K8YBPVTAV9Q',\n  key: 'star-rating',\n  type: 'range',\n  displayName: 'Star rating',\n  description: 'Rate the answer from 1 to 5',\n  projectId: '01KT1FCSA8N3YD1K8YBPVTAV9P',\n  config: { min: 1, max: 5 },\n});\n\nconsole.log(definition.key);\n"
+        - lang: "python"
+          label: "Python - Create an annotation definition"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\ndefinition = client.annotation_definitions.create(\n    id=\"01KT1FCSA8N3YD1K8YBPVTAV9Q\",\n    key=\"star-rating\",\n    type=\"range\",\n    display_name=\"Star rating\",\n    description=\"Rate the answer from 1 to 5\",\n    project_id=\"01KT1FCSA8N3YD1K8YBPVTAV9P\",\n    config={\"min\": 1, \"max\": 5},\n)\n\nprint(definition.key)\n"
+      security:
+        - ApiKey: []
+  /v2/annotations/{id}:
+    get:
+      tags:
+        - "Annotations"
+      summary: "Retrieve an annotation definition"
+      description: "Retrieve one annotation definition by id."
+      operationId: "AnnotationsGet"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnnotationDefinition"
+        "400":
+          description: "The annotation definition id is not a valid ULID."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "The API key lacks the human-evals.view permission."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "The annotation definition does not exist."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+      x-speakeasy-group: "annotationDefinitions"
+      x-speakeasy-name-override: "get"
+      x-cli-group: "annotations"
+      x-cli-name: "get"
+      x-cli-help-section: "Observability"
+      x-code-samples:
+        - lang: "curl"
+          label: "Core - Retrieve an annotation definition"
+          source: "curl 'https://my.orq.ai/v2/annotations/01KT1FCSA8N3YD1K8YBPVTAV9Q' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\"\n"
+        - lang: "typescript"
+          label: "Node.js - Retrieve an annotation definition"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst orq = new Orq({ apiKey: process.env.ORQ_API_KEY });\nconst definition = await orq.annotationDefinitions.get({\n  id: '01KT1FCSA8N3YD1K8YBPVTAV9Q',\n});\n\nconsole.log(definition.displayName);\n"
+        - lang: "python"
+          label: "Python - Retrieve an annotation definition"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\ndefinition = client.annotation_definitions.get(\n    id=\"01KT1FCSA8N3YD1K8YBPVTAV9Q\",\n)\n\nprint(definition.display_name)\n"
+      security:
+        - ApiKey: []
+    delete:
+      tags:
+        - "Annotations"
+      summary: "Delete an annotation definition"
+      description: "Delete an annotation definition by id. Answers 200 with deletedCount 0 when nothing matched."
+      operationId: "AnnotationsDelete"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteAnnotationDefinitionResponse"
+        "400":
+          description: "The annotation definition id is not a valid ULID."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "The API key lacks the human-evals.delete permission."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+      x-speakeasy-group: "annotationDefinitions"
+      x-speakeasy-name-override: "delete"
+      x-cli-group: "annotations"
+      x-cli-name: "delete"
+      x-cli-help-section: "Observability"
+      x-code-samples:
+        - lang: "curl"
+          label: "Core - Delete an annotation definition"
+          source: "curl --request DELETE 'https://my.orq.ai/v2/annotations/01KT1FCSA8N3YD1K8YBPVTAV9Q' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\"\n"
+        - lang: "typescript"
+          label: "Node.js - Delete an annotation definition"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst orq = new Orq({ apiKey: process.env.ORQ_API_KEY });\nawait orq.annotationDefinitions.delete({\n  id: '01KT1FCSA8N3YD1K8YBPVTAV9Q',\n});\n"
+        - lang: "python"
+          label: "Python - Delete an annotation definition"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\nclient.annotation_definitions.delete(\n    id=\"01KT1FCSA8N3YD1K8YBPVTAV9Q\",\n)\n"
+      security:
+        - ApiKey: []
+    patch:
+      tags:
+        - "Annotations"
+      summary: "Update an annotation definition"
+      description: "Update an annotation definition. Send `type`, `display_name` and `description` on every call, `config` when `type` is `range`, and `options` when `type` is `single_select` or `multi_select`. Omitting `key` or `project_id` keeps its stored value."
+      operationId: "AnnotationsUpdate"
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAnnotationDefinitionRequest"
+        required: true
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnnotationDefinition"
+        "400":
+          description: "The update is invalid: type, display_name or description is missing, the key is blank, too long or has unsupported characters, the type or a sentiment is unknown, a range config is missing or has min greater than max, or a select definition has no options."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "The API key lacks the human-evals.update permission or access to the target project."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "The annotation definition does not exist."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "The key is taken in the target project, by a workspace-level definition, or (for a workspace-level or global key) by any project."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+      x-speakeasy-group: "annotationDefinitions"
+      x-speakeasy-name-override: "update"
+      x-cli-group: "annotations"
+      x-cli-name: "update"
+      x-cli-help-section: "Observability"
+      x-code-samples:
+        - lang: "curl"
+          label: "Core - Update an annotation definition"
+          source: "curl --request PATCH 'https://my.orq.ai/v2/annotations/01KT1FCSA8N3YD1K8YBPVTAV9Q' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"type\": \"range\",\n    \"display_name\": \"Star rating\",\n    \"description\": \"Rate the answer from 1 to 10\",\n    \"config\": { \"min\": 1, \"max\": 10 }\n  }'\n"
+        - lang: "typescript"
+          label: "Node.js - Update an annotation definition"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst orq = new Orq({ apiKey: process.env.ORQ_API_KEY });\nconst definition = await orq.annotationDefinitions.update({\n  id: '01KT1FCSA8N3YD1K8YBPVTAV9Q',\n  updateAnnotationDefinitionRequest: {\n    type: 'range',\n    displayName: 'Star rating',\n    description: 'Rate the answer from 1 to 10',\n    config: { min: 1, max: 10 },\n  },\n});\n\nconsole.log(definition.config);\n"
+        - lang: "python"
+          label: "Python - Update an annotation definition"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\ndefinition = client.annotation_definitions.update(\n    id=\"01KT1FCSA8N3YD1K8YBPVTAV9Q\",\n    type=\"range\",\n    display_name=\"Star rating\",\n    description=\"Rate the answer from 1 to 10\",\n    config={\"min\": 1, \"max\": 10},\n)\n\nprint(definition.config)\n"
+      security:
+        - ApiKey: []
   /v2/traces/{trace_id}/spans/{span_id}/annotation:
     post:
-      tags: []
+      tags:
+        - "Annotations"
       summary: "Annotate a span"
-      description: "Attach one or more annotations to a specific span. A standard annotation references a human review by key and supplies a value. A correction references an existing evaluator output by parent_annotation_id and supplies the corrected value, validated against that evaluator's output schema."
+      description: "Attach one or more annotations to a specific span. A standard annotation references an annotation definition by key and supplies a value. A correction references an existing evaluator output by parent_annotation_id and supplies the corrected value, validated against that evaluator's output schema."
       operationId: "CreateAnnotation"
       parameters:
         - name: "trace_id"
@@ -74914,7 +75675,8 @@ paths:
       security:
         - ApiKey: []
     delete:
-      tags: []
+      tags:
+        - "Annotations"
       summary: "Remove an annotation from a span"
       description: "Remove one or more annotations from a specific span by their evaluator keys, or remove corrections by the eval ids of their parent annotations."
       operationId: "DeleteAnnotation"
@@ -77032,12 +77794,12 @@ paths:
       tags:
         - "Traces"
       summary: "List trace filters"
-      description: "List the evaluators, human reviews and metadata keys a trace filter can address."
+      description: "List the evaluators, annotations and metadata keys a trace filter can address."
       operationId: "TracesListFilters"
       parameters:
         - name: "include_all"
           in: "query"
-          description: "Every evaluator and human review in the workspace, not only recent ones."
+          description: "Every evaluator and annotation definition in the workspace, not only recent ones."
           schema:
             type: "boolean"
       responses:
@@ -78322,7 +79084,7 @@ paths:
       tags:
         - "Experiments"
       summary: "Create an experiment"
-      description: "Creates an experiment and its first run, a draft named Run 1. When dataset_id is set, the run gets one row per datapoint, up to 1000. project_id defaults to the caller's project and is required for API keys that span several projects."
+      description: "Creates an experiment and its first run, a draft named Run 1. When dataset_id is set, the run gets one row per datapoint, up to 1000. project_id defaults to the caller's project and is required for API keys that span several projects. Returns 409 when another experiment in the workspace has the same display_name."
       operationId: "ExperimentCreate"
       requestBody:
         content:
@@ -78447,7 +79209,7 @@ paths:
       tags:
         - "Experiments"
       summary: "Update an experiment"
-      description: "Updates experiment metadata. Omitted optional fields keep their current values."
+      description: "Updates experiment metadata. Omitted optional fields keep their current values. Returns 409 when another experiment in the workspace already has the new display_name."
       operationId: "ExperimentUpdate"
       parameters:
         - name: "experiment_id"
@@ -85124,17 +85886,156 @@ paths:
       x-cli-help-section: "Administration"
       security:
         - ApiKey: []
+  /v2/mcp-gateways/{mcp_gateway_id}/clients:
+    get:
+      tags:
+        - "MCP Gateway"
+      summary: "List MCP gateway clients"
+      description: "Returns the MCP clients holding OAuth access to a gateway, newest first. Members who cannot manage the gateway only get their own connections."
+      operationId: "McpGatewayClientList"
+      parameters:
+        - name: "mcp_gateway_id"
+          in: "path"
+          description: "Unique identifier of the MCP gateway."
+          required: true
+          schema:
+            type: "string"
+        - name: "limit"
+          in: "query"
+          description: "Page size between 1 and 200. Defaults to 25."
+          schema:
+            type: "integer"
+            format: "int32"
+        - name: "starting_after"
+          in: "query"
+          description: "Cursor for the page after the given client ID. Mutually exclusive with `ending_before`."
+          schema:
+            type: "string"
+        - name: "ending_before"
+          in: "query"
+          description: "Cursor for the page before the given client ID. Mutually exclusive with `starting_after`."
+          schema:
+            type: "string"
+        - name: "search"
+          in: "query"
+          description: "Case-insensitive match against the client name and the email of the user who approved it."
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListMcpGatewayClientsResponse"
+        "400":
+          description: "The limit or a cursor is invalid."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "The MCP gateway does not exist."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+      x-speakeasy-group: "mcpGatewayClients"
+      x-speakeasy-name-override: "list"
+      x-cli-group: "mcpGatewayClients"
+      x-cli-name: "list"
+      x-cli-help-section: "AI Gateway"
+      x-code-samples:
+        - lang: "curl"
+          label: "Core - List MCP gateway clients"
+          source: "curl --request GET \\\n  --url 'https://my.orq.ai/v2/mcp-gateways/mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD/clients' \\\n  --header \"Authorization: Bearer $ORQ_MANAGEMENT_KEY\"\n"
+        - lang: "python"
+          label: "Python - List MCP gateway clients"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_MANAGEMENT_KEY\"])\n\nclients = client.mcp_gateway_clients.list(mcp_gateway_id=\"mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD\")\n\nfor gateway_client in clients.data:\n    print(gateway_client.client_name, gateway_client.authorized_by)\n"
+        - lang: "typescript"
+          label: "Node.js - List MCP gateway clients"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_MANAGEMENT_KEY,\n});\n\nconst clients = await client.mcpGatewayClients.list({\n  mcpGatewayId: 'mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD',\n});\n\nfor (const gatewayClient of clients.data) {\n  console.log(gatewayClient.clientName, gatewayClient.authorizedBy);\n}\n"
+      security:
+        - ApiKey: []
+  /v2/mcp-gateways/{mcp_gateway_id}/clients/{id}:
+    delete:
+      tags:
+        - "MCP Gateway"
+      summary: "Revoke an MCP gateway client"
+      description: "Revokes an MCP client's OAuth access to a gateway. Its access token and refresh token stop working immediately."
+      operationId: "McpGatewayClientRevoke"
+      parameters:
+        - name: "mcp_gateway_id"
+          in: "path"
+          description: "Unique identifier of the MCP gateway."
+          required: true
+          schema:
+            type: "string"
+        - name: "id"
+          in: "path"
+          description: "Unique identifier of the client to revoke, as returned when listing clients."
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RevokeMcpGatewayClientResponse"
+        "401":
+          description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "The key is not a management key with the mcp-gateway.update permission."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "The MCP gateway or the client does not exist."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+      x-speakeasy-group: "mcpGatewayClients"
+      x-speakeasy-name-override: "revoke"
+      x-cli-group: "mcpGatewayClients"
+      x-cli-name: "revoke"
+      x-cli-help-section: "AI Gateway"
+      x-code-samples:
+        - lang: "curl"
+          label: "Core - Revoke MCP gateway client"
+          source: "curl --request DELETE \\\n  --url 'https://my.orq.ai/v2/mcp-gateways/mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD/clients/67d9f2c4a1b8e35f70c61d2a' \\\n  --header \"Authorization: Bearer $ORQ_MANAGEMENT_KEY\"\n"
+        - lang: "python"
+          label: "Python - Revoke MCP gateway client"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_MANAGEMENT_KEY\"])\n\nresult = client.mcp_gateway_clients.revoke(\n    mcp_gateway_id=\"mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD\",\n    id=\"67d9f2c4a1b8e35f70c61d2a\",\n)\n\nprint(result.mcp_gateway_client.client_name)\n"
+        - lang: "typescript"
+          label: "Node.js - Revoke MCP gateway client"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_MANAGEMENT_KEY,\n});\n\nconst result = await client.mcpGatewayClients.revoke({\n  mcpGatewayId: 'mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD',\n  id: '67d9f2c4a1b8e35f70c61d2a',\n});\n\nconsole.log(result.mcpGatewayClient?.clientName);\n"
+      security:
+        - ApiKey: []
   /v2/mcp-gateways/{gateway_id}/policies:
     get:
       tags:
         - "MCP Gateway"
       summary: "List MCP gateway policies"
-      description: "Returns the policies that block or monitor what callers use inside a gateway."
+      description: "Returns all the policies of an MCP gateway, oldest first. The list is not paginated."
       operationId: "McpGatewayPolicyList"
       parameters:
         - name: "gateway_id"
           in: "path"
-          description: "Unique identifier of the MCP gateway."
+          description: "Unique identifier or key of the MCP gateway."
           required: true
           schema:
             type: "string"
@@ -85151,6 +86052,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "The key is not a management key with the mcp-gateway.view permission."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "The MCP gateway does not exist."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
       x-speakeasy-group: "mcpGatewayPolicies"
       x-speakeasy-name-override: "list"
       x-cli-group: "mcpGatewayPolicies"
@@ -85159,13 +86072,13 @@ paths:
       x-code-samples:
         - lang: "curl"
           label: "Core - List MCP gateway policies"
-          source: "curl --request GET \\\n  --url 'https://my.orq.ai/v2/mcp-gateways/mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD/policies' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\"\n"
+          source: "curl --request GET \\\n  --url 'https://my.orq.ai/v2/mcp-gateways/mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD/policies' \\\n  --header \"Authorization: Bearer $ORQ_MANAGEMENT_KEY\"\n"
         - lang: "python"
           label: "Python - List MCP gateway policies"
-          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\npolicies = client.mcp_gateway_policies.list(gateway_id=\"mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD\")\n\nfor policy in policies.data:\n    print(policy.display_name, policy.action)\n"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_MANAGEMENT_KEY\"])\n\npolicies = client.mcp_gateway_policies.list(gateway_id=\"mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD\")\n\nfor policy in policies.data:\n    print(policy.display_name, policy.action)\n"
         - lang: "typescript"
           label: "Node.js - List MCP gateway policies"
-          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nconst policies = await client.mcpGatewayPolicies.list({\n  gatewayId: 'mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD',\n});\n\nfor (const policy of policies.data) {\n  console.log(policy.displayName, policy.action);\n}\n"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_MANAGEMENT_KEY,\n});\n\nconst policies = await client.mcpGatewayPolicies.list({\n  gatewayId: 'mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD',\n});\n\nfor (const policy of policies.data) {\n  console.log(policy.displayName, policy.action);\n}\n"
       security:
         - ApiKey: []
     post:
@@ -85177,7 +86090,7 @@ paths:
       parameters:
         - name: "gateway_id"
           in: "path"
-          description: "Unique identifier of the MCP gateway."
+          description: "Unique identifier or key of the MCP gateway."
           required: true
           schema:
             type: "string"
@@ -85194,8 +86107,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CreateMcpGatewayPolicyResponse"
+        "400":
+          description: "The display name, action or condition is invalid."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "The key is not a management key with the mcp-gateway.update permission."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "The MCP gateway does not exist."
           content:
             application/json:
               schema:
@@ -85208,13 +86139,13 @@ paths:
       x-code-samples:
         - lang: "curl"
           label: "Core - Create MCP gateway policy"
-          source: "curl --request POST \\\n  --url 'https://my.orq.ai/v2/mcp-gateways/mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD/policies' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"display_name\": \"Only Core Team deletes issues\",\n    \"action\": \"MCP_GATEWAY_POLICY_ACTION_BLOCK\",\n    \"condition\": \"\\\"tool:mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD:delete_issue\\\" in item.refs && !(\\\"team:3f0c6a52-8d0e-4c1b-9a55-2f6b1f7c9d10\\\" in caller.principals)\"\n  }'\n"
+          source: "curl --request POST \\\n  --url 'https://my.orq.ai/v2/mcp-gateways/mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD/policies' \\\n  --header \"Authorization: Bearer $ORQ_MANAGEMENT_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"display_name\": \"Only Core Team deletes issues\",\n    \"action\": \"MCP_GATEWAY_POLICY_ACTION_BLOCK\",\n    \"condition\": \"\\\"tool:mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD:delete_issue\\\" in item.refs && !(\\\"team:3f0c6a52-8d0e-4c1b-9a55-2f6b1f7c9d10\\\" in caller.principals)\"\n  }'\n"
         - lang: "python"
           label: "Python - Create MCP gateway policy"
-          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\nresult = client.mcp_gateway_policies.create(\n    display_name=\"Only Core Team deletes issues\",\n    gateway_id=\"mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD\",\n    action=\"MCP_GATEWAY_POLICY_ACTION_BLOCK\",\n    condition='\"tool:mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD:delete_issue\" in item.refs && !(\"team:3f0c6a52-8d0e-4c1b-9a55-2f6b1f7c9d10\" in caller.principals)',\n)\n\nprint(result.policy.id)\n"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_MANAGEMENT_KEY\"])\n\nresult = client.mcp_gateway_policies.create(\n    display_name=\"Only Core Team deletes issues\",\n    gateway_id=\"mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD\",\n    action=\"MCP_GATEWAY_POLICY_ACTION_BLOCK\",\n    condition='\"tool:mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD:delete_issue\" in item.refs && !(\"team:3f0c6a52-8d0e-4c1b-9a55-2f6b1f7c9d10\" in caller.principals)',\n)\n\nprint(result.policy.id)\n"
         - lang: "typescript"
           label: "Node.js - Create MCP gateway policy"
-          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nconst result = await client.mcpGatewayPolicies.create({\n  gatewayId: 'mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD',\n  createMcpGatewayPolicyRequest: {\n    displayName: 'Only Core Team deletes issues',\n    action: 'MCP_GATEWAY_POLICY_ACTION_BLOCK',\n    condition: '\"tool:mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD:delete_issue\" in item.refs && !(\"team:3f0c6a52-8d0e-4c1b-9a55-2f6b1f7c9d10\" in caller.principals)',\n  },\n});\n\nconsole.log(result.policy?.id);\n"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_MANAGEMENT_KEY,\n});\n\nconst result = await client.mcpGatewayPolicies.create({\n  gatewayId: 'mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD',\n  createMcpGatewayPolicyRequest: {\n    displayName: 'Only Core Team deletes issues',\n    action: 'MCP_GATEWAY_POLICY_ACTION_BLOCK',\n    condition: '\"tool:mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD:delete_issue\" in item.refs && !(\"team:3f0c6a52-8d0e-4c1b-9a55-2f6b1f7c9d10\" in caller.principals)',\n  },\n});\n\nconsole.log(result.policy?.id);\n"
       security:
         - ApiKey: []
   /v2/mcp-gateways/{gateway_id}/policies/{id}:
@@ -85227,7 +86158,7 @@ paths:
       parameters:
         - name: "gateway_id"
           in: "path"
-          description: "Unique identifier of the MCP gateway."
+          description: "Unique identifier or key of the MCP gateway."
           required: true
           schema:
             type: "string"
@@ -85250,6 +86181,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "The key is not a management key with the mcp-gateway.update permission."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "The MCP gateway or the policy does not exist."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
       x-speakeasy-group: "mcpGatewayPolicies"
       x-speakeasy-name-override: "delete"
       x-cli-group: "mcpGatewayPolicies"
@@ -85258,13 +86201,13 @@ paths:
       x-code-samples:
         - lang: "curl"
           label: "Core - Delete MCP gateway policy"
-          source: "curl --request DELETE \\\n  --url 'https://my.orq.ai/v2/mcp-gateways/mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD/policies/mcp_gateway_policy_01JQ0M2D7Y4V9K3X8T5W1R6PQZ' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\"\n"
+          source: "curl --request DELETE \\\n  --url 'https://my.orq.ai/v2/mcp-gateways/mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD/policies/mcp_gateway_policy_01JQ0M2D7Y4V9K3X8T5W1R6PQZ' \\\n  --header \"Authorization: Bearer $ORQ_MANAGEMENT_KEY\"\n"
         - lang: "python"
           label: "Python - Delete MCP gateway policy"
-          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\nclient.mcp_gateway_policies.delete(\n    gateway_id=\"mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD\",\n    id=\"mcp_gateway_policy_01JQ0M2D7Y4V9K3X8T5W1R6PQZ\",\n)\n"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_MANAGEMENT_KEY\"])\n\nclient.mcp_gateway_policies.delete(\n    gateway_id=\"mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD\",\n    id=\"mcp_gateway_policy_01JQ0M2D7Y4V9K3X8T5W1R6PQZ\",\n)\n"
         - lang: "typescript"
           label: "Node.js - Delete MCP gateway policy"
-          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nawait client.mcpGatewayPolicies.delete({\n  gatewayId: 'mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD',\n  id: 'mcp_gateway_policy_01JQ0M2D7Y4V9K3X8T5W1R6PQZ',\n});\n"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_MANAGEMENT_KEY,\n});\n\nawait client.mcpGatewayPolicies.delete({\n  gatewayId: 'mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD',\n  id: 'mcp_gateway_policy_01JQ0M2D7Y4V9K3X8T5W1R6PQZ',\n});\n"
       security:
         - ApiKey: []
     patch:
@@ -85276,7 +86219,7 @@ paths:
       parameters:
         - name: "gateway_id"
           in: "path"
-          description: "Unique identifier of the MCP gateway."
+          description: "Unique identifier or key of the MCP gateway."
           required: true
           schema:
             type: "string"
@@ -85299,8 +86242,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UpdateMcpGatewayPolicyResponse"
+        "400":
+          description: "The display name, action or condition is invalid."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "The key is not a management key with the mcp-gateway.update permission."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "The MCP gateway or the policy does not exist."
           content:
             application/json:
               schema:
@@ -85313,13 +86274,81 @@ paths:
       x-code-samples:
         - lang: "curl"
           label: "Core - Update MCP gateway policy"
-          source: "curl --request PATCH \\\n  --url 'https://my.orq.ai/v2/mcp-gateways/mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD/policies/mcp_gateway_policy_01JQ0M2D7Y4V9K3X8T5W1R6PQZ' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{ \"action\": \"MCP_GATEWAY_POLICY_ACTION_MONITOR\" }'\n"
+          source: "curl --request PATCH \\\n  --url 'https://my.orq.ai/v2/mcp-gateways/mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD/policies/mcp_gateway_policy_01JQ0M2D7Y4V9K3X8T5W1R6PQZ' \\\n  --header \"Authorization: Bearer $ORQ_MANAGEMENT_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{ \"action\": \"MCP_GATEWAY_POLICY_ACTION_MONITOR\" }'\n"
         - lang: "python"
           label: "Python - Update MCP gateway policy"
-          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\nresult = client.mcp_gateway_policies.update(\n    gateway_id=\"mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD\",\n    id=\"mcp_gateway_policy_01JQ0M2D7Y4V9K3X8T5W1R6PQZ\",\n    action=\"MCP_GATEWAY_POLICY_ACTION_MONITOR\",\n)\n\nprint(result.policy.action)\n"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_MANAGEMENT_KEY\"])\n\nresult = client.mcp_gateway_policies.update(\n    gateway_id=\"mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD\",\n    id=\"mcp_gateway_policy_01JQ0M2D7Y4V9K3X8T5W1R6PQZ\",\n    action=\"MCP_GATEWAY_POLICY_ACTION_MONITOR\",\n)\n\nprint(result.policy.action)\n"
         - lang: "typescript"
           label: "Node.js - Update MCP gateway policy"
-          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nconst result = await client.mcpGatewayPolicies.update({\n  gatewayId: 'mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD',\n  id: 'mcp_gateway_policy_01JQ0M2D7Y4V9K3X8T5W1R6PQZ',\n  updateMcpGatewayPolicyRequest: { action: 'MCP_GATEWAY_POLICY_ACTION_MONITOR' },\n});\n\nconsole.log(result.policy?.action);\n"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_MANAGEMENT_KEY,\n});\n\nconst result = await client.mcpGatewayPolicies.update({\n  gatewayId: 'mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD',\n  id: 'mcp_gateway_policy_01JQ0M2D7Y4V9K3X8T5W1R6PQZ',\n  updateMcpGatewayPolicyRequest: { action: 'MCP_GATEWAY_POLICY_ACTION_MONITOR' },\n});\n\nconsole.log(result.policy?.action);\n"
+      security:
+        - ApiKey: []
+  /v2/mcp-gateways/{gateway_id}/policies:test:
+    post:
+      tags:
+        - "MCP Gateway"
+      summary: "Test MCP gateway policies"
+      description: "Evaluates the saved policies of an MCP gateway for one caller and returns the decision for each item. The items are not called."
+      operationId: "McpGatewayPolicyTest"
+      parameters:
+        - name: "gateway_id"
+          in: "path"
+          description: "Unique identifier or key of the MCP gateway."
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TestMcpGatewayPoliciesRequest"
+        required: true
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TestMcpGatewayPoliciesResponse"
+        "400":
+          description: "The caller or the item is invalid."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "The key is not a management key with the mcp-gateway.update permission."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "The MCP gateway, the caller or the item does not exist."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+      x-speakeasy-group: "mcpGatewayPolicies"
+      x-speakeasy-name-override: "test"
+      x-cli-group: "mcpGatewayPolicies"
+      x-cli-name: "test"
+      x-cli-help-section: "AI Gateway"
+      x-code-samples:
+        - lang: "curl"
+          label: "Core - Test MCP gateway policies"
+          source: "curl --request POST \\\n  --url 'https://my.orq.ai/v2/mcp-gateways/mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD/policies:test' \\\n  --header \"Authorization: Bearer $ORQ_MANAGEMENT_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"caller\": {\n      \"kind\": \"MCP_ACCESS_CALLER_KIND_TEAM\",\n      \"id\": \"3f0c6a52-8d0e-4c1b-9a55-2f6b1f7c9d10\"\n    },\n    \"item\": {\n      \"type\": \"MCP_ACCESS_ITEM_TYPE_TOOL\",\n      \"server_id\": \"mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD\",\n      \"name\": \"delete_issue\"\n    }\n  }'\n"
+        - lang: "python"
+          label: "Python - Test MCP gateway policies"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_MANAGEMENT_KEY\"])\n\nresult = client.mcp_gateway_policies.test(\n    gateway_id=\"mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD\",\n    caller={\n        \"kind\": \"MCP_ACCESS_CALLER_KIND_TEAM\",\n        \"id\": \"3f0c6a52-8d0e-4c1b-9a55-2f6b1f7c9d10\",\n    },\n    item={\n        \"type\": \"MCP_ACCESS_ITEM_TYPE_TOOL\",\n        \"server_id\": \"mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD\",\n        \"name\": \"delete_issue\",\n    },\n)\n\nprint(result.results[0].decision)\n"
+        - lang: "typescript"
+          label: "Node.js - Test MCP gateway policies"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_MANAGEMENT_KEY,\n});\n\nconst result = await client.mcpGatewayPolicies.test({\n  gatewayId: 'mcp_gateway_01JQ0K5R8N2ZC7X4M9T3V6HWBD',\n  testMcpGatewayPoliciesRequest: {\n    caller: {\n      kind: 'MCP_ACCESS_CALLER_KIND_TEAM',\n      id: '3f0c6a52-8d0e-4c1b-9a55-2f6b1f7c9d10',\n    },\n    item: {\n      type: 'MCP_ACCESS_ITEM_TYPE_TOOL',\n      serverId: 'mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD',\n      name: 'delete_issue',\n    },\n  },\n});\n\nconsole.log(result.results?.[0]?.decision);\n"
       security:
         - ApiKey: []
   /v2/mcp-gateways:
@@ -85351,11 +86380,6 @@ paths:
           description: "Case-insensitive match against the gateway key and display name."
           schema:
             type: "string"
-        - name: "all_accessible_projects"
-          in: "query"
-          description: "Spans every project the caller belongs to instead of a single active\n project. An API key uses its `project_scope`, not a header; a key created\n without one reaches every project."
-          schema:
-            type: "boolean"
       responses:
         "200":
           description: "OK"
@@ -85363,6 +86387,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ListMcpGatewaysResponse"
+        "400":
+          description: "The limit or a cursor is invalid."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
           content:
@@ -85377,20 +86407,20 @@ paths:
       x-code-samples:
         - lang: "curl"
           label: "Core - List MCP gateways"
-          source: "curl --get 'https://my.orq.ai/v2/mcp-gateways' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --data-urlencode 'limit=25'\n"
+          source: "curl --get 'https://my.orq.ai/v2/mcp-gateways' \\\n  --header \"Authorization: Bearer $ORQ_MANAGEMENT_KEY\" \\\n  --data-urlencode 'limit=25'\n"
         - lang: "python"
           label: "Python - List MCP gateways"
-          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\npage = client.mcp_gateways.list(limit=25)\n\nfor gateway in page.data:\n    print(gateway.key, gateway.public_url, gateway.exposed_tools_count)\n"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_MANAGEMENT_KEY\"])\n\npage = client.mcp_gateways.list(limit=25)\n\nfor gateway in page.data:\n    print(gateway.key, gateway.public_url, gateway.exposed_tools_count)\n"
         - lang: "typescript"
           label: "Node.js - List MCP gateways"
-          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nconst page = await client.mcpGateways.list({\n  limit: 25,\n});\n\nfor (const gateway of page.data) {\n  console.log(gateway.key, gateway.publicUrl, gateway.exposedToolsCount);\n}\n"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_MANAGEMENT_KEY,\n});\n\nconst page = await client.mcpGateways.list({\n  limit: 25,\n});\n\nfor (const gateway of page.data) {\n  console.log(gateway.key, gateway.publicUrl, gateway.exposedToolsCount);\n}\n"
       security:
         - ApiKey: []
     post:
       tags:
         - "MCP Gateway"
       summary: "Create an MCP gateway"
-      description: "Creates a client-facing MCP gateway that links one or more synced upstream servers and exposes a unified MCP endpoint."
+      description: "Creates an MCP gateway: one endpoint for the tools, prompts, resources and skills of its linked MCP servers."
       operationId: "McpGatewayCreate"
       requestBody:
         content:
@@ -85406,7 +86436,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/CreateMcpGatewayResponse"
         "400":
-          description: "The gateway is invalid: the key is empty, longer than 64 characters or not a slug, the tool naming or mode is unknown, a server link repeats a server or an alias, or a linked server is missing, has no synced tools, or is shared more narrowly than the gateway."
+          description: "The key, tool naming, mode or a server link is invalid."
           content:
             application/json:
               schema:
@@ -85431,13 +86461,13 @@ paths:
       x-code-samples:
         - lang: "curl"
           label: "Core - Create MCP gateway"
-          source: "curl --request POST \\\n  --url 'https://my.orq.ai/v2/mcp-gateways' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"key\": \"support-desk\",\n    \"display_name\": \"Support Desk\",\n    \"description\": \"Tools the support agent is allowed to call.\",\n    \"server_links\": [\n      {\n        \"mcp_server_id\": \"mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD\",\n        \"alias\": \"github\",\n        \"enabled\": true,\n        \"tool_exposure\": { \"mode\": \"MCP_TOOL_EXPOSURE_MODE_ALL\" }\n      }\n    ],\n    \"tool_naming\": \"MCP_TOOL_NAMING_PREFIX_ON_COLLISION\",\n    \"mode\": \"MCP_GATEWAY_MODE_DIRECT\"\n  }'\n"
+          source: "curl --request POST \\\n  --url 'https://my.orq.ai/v2/mcp-gateways' \\\n  --header \"Authorization: Bearer $ORQ_MANAGEMENT_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"key\": \"support-desk\",\n    \"display_name\": \"Support Desk\",\n    \"description\": \"Tools the support agent is allowed to call.\",\n    \"server_links\": [\n      {\n        \"mcp_server_id\": \"mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD\",\n        \"alias\": \"github\",\n        \"enabled\": true,\n        \"tool_exposure\": { \"mode\": \"MCP_TOOL_EXPOSURE_MODE_ALL\" }\n      }\n    ],\n    \"tool_naming\": \"MCP_TOOL_NAMING_PREFIX_ON_COLLISION\",\n    \"mode\": \"MCP_GATEWAY_MODE_DIRECT\"\n  }'\n"
         - lang: "python"
           label: "Python - Create MCP gateway"
-          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\n# Each link needs an alias and a tool_exposure; both are required.\nresult = client.mcp_gateways.create(\n    key=\"support-desk\",\n    display_name=\"Support Desk\",\n    description=\"Tools the support agent is allowed to call.\",\n    server_links=[\n        {\n            \"mcp_server_id\": \"mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD\",\n            \"alias\": \"github\",\n            \"enabled\": True,\n            \"tool_exposure\": {\"mode\": \"MCP_TOOL_EXPOSURE_MODE_ALL\"},\n        },\n    ],\n    tool_naming=\"MCP_TOOL_NAMING_PREFIX_ON_COLLISION\",\n    mode=\"MCP_GATEWAY_MODE_DIRECT\",\n)\n\nprint(result.mcp_gateway.public_url)\n"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_MANAGEMENT_KEY\"])\n\n# Each link needs an alias and a tool_exposure; both are required.\nresult = client.mcp_gateways.create(\n    key=\"support-desk\",\n    display_name=\"Support Desk\",\n    description=\"Tools the support agent is allowed to call.\",\n    server_links=[\n        {\n            \"mcp_server_id\": \"mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD\",\n            \"alias\": \"github\",\n            \"enabled\": True,\n            \"tool_exposure\": {\"mode\": \"MCP_TOOL_EXPOSURE_MODE_ALL\"},\n        },\n    ],\n    tool_naming=\"MCP_TOOL_NAMING_PREFIX_ON_COLLISION\",\n    mode=\"MCP_GATEWAY_MODE_DIRECT\",\n)\n\nprint(result.mcp_gateway.public_url)\n"
         - lang: "typescript"
           label: "Node.js - Create MCP gateway"
-          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\n// Each link needs an alias and a toolExposure; both are required.\nconst result = await client.mcpGateways.create({\n  key: 'support-desk',\n  displayName: 'Support Desk',\n  description: 'Tools the support agent is allowed to call.',\n  serverLinks: [\n    {\n      mcpServerId: 'mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD',\n      alias: 'github',\n      enabled: true,\n      toolExposure: { mode: 'MCP_TOOL_EXPOSURE_MODE_ALL' },\n    },\n  ],\n  toolNaming: 'MCP_TOOL_NAMING_PREFIX_ON_COLLISION',\n  mode: 'MCP_GATEWAY_MODE_DIRECT',\n});\n\nconsole.log(result.mcpGateway.publicUrl);\n"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_MANAGEMENT_KEY,\n});\n\n// Each link needs an alias and a toolExposure; both are required.\nconst result = await client.mcpGateways.create({\n  key: 'support-desk',\n  displayName: 'Support Desk',\n  description: 'Tools the support agent is allowed to call.',\n  serverLinks: [\n    {\n      mcpServerId: 'mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD',\n      alias: 'github',\n      enabled: true,\n      toolExposure: { mode: 'MCP_TOOL_EXPOSURE_MODE_ALL' },\n    },\n  ],\n  toolNaming: 'MCP_TOOL_NAMING_PREFIX_ON_COLLISION',\n  mode: 'MCP_GATEWAY_MODE_DIRECT',\n});\n\nconsole.log(result.mcpGateway.publicUrl);\n"
       security:
         - ApiKey: []
   /v2/mcp-gateways/{gateway_id}/tools:
@@ -85445,7 +86475,7 @@ paths:
       tags:
         - "MCP Gateway"
       summary: "List exposed tools for a gateway"
-      description: "Returns the namespaced tool view for a gateway."
+      description: "Returns the tools an MCP gateway exposes, with the name that MCP clients call. Policies are not applied to this list."
       operationId: "McpGatewayListTools"
       parameters:
         - name: "gateway_id"
@@ -85482,6 +86512,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ListMcpGatewayToolsResponse"
+        "400":
+          description: "The limit or a cursor is invalid."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
           content:
@@ -85502,16 +86538,16 @@ paths:
       x-code-samples:
         - lang: "curl"
           label: "Core - List the tools a gateway exposes"
-          source: "curl --get 'https://my.orq.ai/v2/mcp-gateways/mcp_gateway_01JQ0M8W4T5YB2Q7N1F6K3PZRC/tools' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --data-urlencode 'limit=100'\n"
+          source: "curl --get 'https://my.orq.ai/v2/mcp-gateways/mcp_gateway_01JQ0M8W4T5YB2Q7N1F6K3PZRC/tools' \\\n  --header \"Authorization: Bearer $ORQ_MANAGEMENT_KEY\" \\\n  --data-urlencode 'limit=100'\n"
         - lang: "curl"
           label: "Core - List the tools contributed by one server"
-          source: "curl --get 'https://my.orq.ai/v2/mcp-gateways/mcp_gateway_01JQ0M8W4T5YB2Q7N1F6K3PZRC/tools' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --data-urlencode 'mcp_server_id=mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD'\n"
+          source: "curl --get 'https://my.orq.ai/v2/mcp-gateways/mcp_gateway_01JQ0M8W4T5YB2Q7N1F6K3PZRC/tools' \\\n  --header \"Authorization: Bearer $ORQ_MANAGEMENT_KEY\" \\\n  --data-urlencode 'mcp_server_id=mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD'\n"
         - lang: "python"
           label: "Python - List the tools a gateway exposes"
-          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\npage = client.mcp_gateways.list_tools(\n    gateway_id=\"mcp_gateway_01JQ0M8W4T5YB2Q7N1F6K3PZRC\",\n    limit=100,\n)\n\n# exposed_name is what MCP clients call; upstream_tool_name is the original.\nfor tool in page.data:\n    print(tool.exposed_name, \"->\", tool.upstream_tool_name)\n"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_MANAGEMENT_KEY\"])\n\npage = client.mcp_gateways.list_tools(\n    gateway_id=\"mcp_gateway_01JQ0M8W4T5YB2Q7N1F6K3PZRC\",\n    limit=100,\n)\n\n# exposed_name is what MCP clients call; upstream_tool_name is the original.\nfor tool in page.data:\n    print(tool.exposed_name, \"->\", tool.upstream_tool_name)\n"
         - lang: "typescript"
           label: "Node.js - List the tools a gateway exposes"
-          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nconst page = await client.mcpGateways.listTools({\n  gatewayId: 'mcp_gateway_01JQ0M8W4T5YB2Q7N1F6K3PZRC',\n  limit: 100,\n});\n\n// exposedName is what MCP clients call; upstreamToolName is the original.\nfor (const tool of page.data) {\n  console.log(tool.exposedName, '->', tool.upstreamToolName);\n}\n"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_MANAGEMENT_KEY,\n});\n\nconst page = await client.mcpGateways.listTools({\n  gatewayId: 'mcp_gateway_01JQ0M8W4T5YB2Q7N1F6K3PZRC',\n  limit: 100,\n});\n\n// exposedName is what MCP clients call; upstreamToolName is the original.\nfor (const tool of page.data) {\n  console.log(tool.exposedName, '->', tool.upstreamToolName);\n}\n"
       security:
         - ApiKey: []
   /v2/mcp-gateways/{id}:
@@ -85555,13 +86591,13 @@ paths:
       x-code-samples:
         - lang: "curl"
           label: "Core - Retrieve an MCP gateway"
-          source: "curl --get 'https://my.orq.ai/v2/mcp-gateways/mcp_gateway_01JQ0M8W4T5YB2Q7N1F6K3PZRC' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\"\n"
+          source: "curl --get 'https://my.orq.ai/v2/mcp-gateways/mcp_gateway_01JQ0M8W4T5YB2Q7N1F6K3PZRC' \\\n  --header \"Authorization: Bearer $ORQ_MANAGEMENT_KEY\"\n"
         - lang: "python"
           label: "Python - Retrieve an MCP gateway"
-          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\nresult = client.mcp_gateways.retrieve(id=\"mcp_gateway_01JQ0M8W4T5YB2Q7N1F6K3PZRC\")\n\n# public_url is the endpoint MCP clients connect to.\nprint(result.mcp_gateway.public_url)\n"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_MANAGEMENT_KEY\"])\n\nresult = client.mcp_gateways.retrieve(id=\"mcp_gateway_01JQ0M8W4T5YB2Q7N1F6K3PZRC\")\n\n# public_url is the endpoint MCP clients connect to.\nprint(result.mcp_gateway.public_url)\n"
         - lang: "typescript"
           label: "Node.js - Retrieve an MCP gateway"
-          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nconst result = await client.mcpGateways.retrieve({\n  id: 'mcp_gateway_01JQ0M8W4T5YB2Q7N1F6K3PZRC',\n});\n\n// publicUrl is the endpoint MCP clients connect to.\nconsole.log(result.mcpGateway.publicUrl);\n"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_MANAGEMENT_KEY,\n});\n\nconst result = await client.mcpGateways.retrieve({\n  id: 'mcp_gateway_01JQ0M8W4T5YB2Q7N1F6K3PZRC',\n});\n\n// publicUrl is the endpoint MCP clients connect to.\nconsole.log(result.mcpGateway.publicUrl);\n"
       security:
         - ApiKey: []
     delete:
@@ -85604,13 +86640,13 @@ paths:
       x-code-samples:
         - lang: "curl"
           label: "Core - Delete an MCP gateway"
-          source: "curl --request DELETE \\\n  --url 'https://my.orq.ai/v2/mcp-gateways/mcp_gateway_01JQ0M8W4T5YB2Q7N1F6K3PZRC' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\"\n"
+          source: "curl --request DELETE \\\n  --url 'https://my.orq.ai/v2/mcp-gateways/mcp_gateway_01JQ0M8W4T5YB2Q7N1F6K3PZRC' \\\n  --header \"Authorization: Bearer $ORQ_MANAGEMENT_KEY\"\n"
         - lang: "python"
           label: "Python - Delete an MCP gateway"
-          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\n# Connected MCP clients start receiving \"gateway not found\".\nclient.mcp_gateways.delete(id=\"mcp_gateway_01JQ0M8W4T5YB2Q7N1F6K3PZRC\")\n"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_MANAGEMENT_KEY\"])\n\n# Connected MCP clients start receiving \"gateway not found\".\nclient.mcp_gateways.delete(id=\"mcp_gateway_01JQ0M8W4T5YB2Q7N1F6K3PZRC\")\n"
         - lang: "typescript"
           label: "Node.js - Delete an MCP gateway"
-          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\n// Connected MCP clients start receiving \"gateway not found\".\nawait client.mcpGateways.delete({ id: 'mcp_gateway_01JQ0M8W4T5YB2Q7N1F6K3PZRC' });\n"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_MANAGEMENT_KEY,\n});\n\n// Connected MCP clients start receiving \"gateway not found\".\nawait client.mcpGateways.delete({ id: 'mcp_gateway_01JQ0M8W4T5YB2Q7N1F6K3PZRC' });\n"
       security:
         - ApiKey: []
     patch:
@@ -85640,7 +86676,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/UpdateMcpGatewayResponse"
         "400":
-          description: "The update is invalid: the key is immutable, the tool naming or mode is unknown, clear_server_links or clear_skill_ids is combined with a replacement, a server link repeats a server or an alias, a link lacks its tool exposure, a link supplies an exposure without expected_updated, or a newly linked server is missing or has no synced tools."
+          description: "The key cannot be changed, or another supplied field is invalid."
           content:
             application/json:
               schema:
@@ -85652,13 +86688,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
-          description: "The gateway does not exist."
+          description: "The MCP gateway does not exist."
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: "expected_updated does not match the current updated timestamp of the gateway because another change landed first, or a server-links replacement re-enables a disabled link that carries stored exposures without sending expected_updated."
+          description: "The gateway changed after `expected_updated`, or this update requires `expected_updated`."
           content:
             application/json:
               schema:
@@ -85671,13 +86707,13 @@ paths:
       x-code-samples:
         - lang: "curl"
           label: "Core - Narrow the tools a gateway exposes"
-          source: "curl --request PATCH \\\n  --url 'https://my.orq.ai/v2/mcp-gateways/mcp_gateway_01JQ0M8W4T5YB2Q7N1F6K3PZRC' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"server_links\": [\n      {\n        \"mcp_server_id\": \"mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD\",\n        \"alias\": \"github\",\n        \"enabled\": true,\n        \"tool_exposure\": {\n          \"mode\": \"MCP_TOOL_EXPOSURE_MODE_SELECTED\",\n          \"tool_ids\": [\n            \"01JQ0KA2M7VD9E4R6T8Y1U3XSB\",\n            \"01JQ0KB5P9WF2G7H4J6K8L1NQD\"\n          ]\n        }\n      }\n    ]\n  }'\n"
+          source: "curl --request PATCH \\\n  --url 'https://my.orq.ai/v2/mcp-gateways/mcp_gateway_01JQ0M8W4T5YB2Q7N1F6K3PZRC' \\\n  --header \"Authorization: Bearer $ORQ_MANAGEMENT_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"server_links\": [\n      {\n        \"mcp_server_id\": \"mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD\",\n        \"alias\": \"github\",\n        \"enabled\": true,\n        \"tool_exposure\": {\n          \"mode\": \"MCP_TOOL_EXPOSURE_MODE_SELECTED\",\n          \"tool_ids\": [\n            \"01JQ0KA2M7VD9E4R6T8Y1U3XSB\",\n            \"01JQ0KB5P9WF2G7H4J6K8L1NQD\"\n          ]\n        }\n      }\n    ]\n  }'\n"
         - lang: "python"
           label: "Python - Narrow the tools a gateway exposes"
-          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\n# tool_ids come from McpTool.id. A tool renamed upstream gets a new id\n# on the next sync, which drops it from this allowlist.\nresult = client.mcp_gateways.update(\n    id=\"mcp_gateway_01JQ0M8W4T5YB2Q7N1F6K3PZRC\",\n    server_links=[\n        {\n            \"mcp_server_id\": \"mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD\",\n            \"alias\": \"github\",\n            \"enabled\": True,\n            \"tool_exposure\": {\n                \"mode\": \"MCP_TOOL_EXPOSURE_MODE_SELECTED\",\n                \"tool_ids\": [\n                    \"01JQ0KA2M7VD9E4R6T8Y1U3XSB\",\n                    \"01JQ0KB5P9WF2G7H4J6K8L1NQD\",\n                ],\n            },\n        },\n    ],\n)\n\nprint(result.mcp_gateway.exposed_tools_count)\n"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_MANAGEMENT_KEY\"])\n\n# tool_ids come from McpTool.id. A tool renamed upstream gets a new id\n# on the next sync, which drops it from this allowlist.\nresult = client.mcp_gateways.update(\n    id=\"mcp_gateway_01JQ0M8W4T5YB2Q7N1F6K3PZRC\",\n    server_links=[\n        {\n            \"mcp_server_id\": \"mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD\",\n            \"alias\": \"github\",\n            \"enabled\": True,\n            \"tool_exposure\": {\n                \"mode\": \"MCP_TOOL_EXPOSURE_MODE_SELECTED\",\n                \"tool_ids\": [\n                    \"01JQ0KA2M7VD9E4R6T8Y1U3XSB\",\n                    \"01JQ0KB5P9WF2G7H4J6K8L1NQD\",\n                ],\n            },\n        },\n    ],\n)\n\nprint(result.mcp_gateway.exposed_tools_count)\n"
         - lang: "typescript"
           label: "Node.js - Narrow the tools a gateway exposes"
-          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\n// toolIds come from McpTool.id. A tool renamed upstream gets a new id\n// on the next sync, which drops it from this allowlist.\nconst result = await client.mcpGateways.update({\n  id: 'mcp_gateway_01JQ0M8W4T5YB2Q7N1F6K3PZRC',\n  updateMcpGatewayRequest: {\n    serverLinks: [\n      {\n        mcpServerId: 'mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD',\n        alias: 'github',\n        enabled: true,\n        toolExposure: {\n          mode: 'MCP_TOOL_EXPOSURE_MODE_SELECTED',\n          toolIds: [\n            '01JQ0KA2M7VD9E4R6T8Y1U3XSB',\n            '01JQ0KB5P9WF2G7H4J6K8L1NQD',\n          ],\n        },\n      },\n    ],\n  },\n});\n\nconsole.log(result.mcpGateway.exposedToolsCount);\n"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_MANAGEMENT_KEY,\n});\n\n// toolIds come from McpTool.id. A tool renamed upstream gets a new id\n// on the next sync, which drops it from this allowlist.\nconst result = await client.mcpGateways.update({\n  id: 'mcp_gateway_01JQ0M8W4T5YB2Q7N1F6K3PZRC',\n  updateMcpGatewayRequest: {\n    serverLinks: [\n      {\n        mcpServerId: 'mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD',\n        alias: 'github',\n        enabled: true,\n        toolExposure: {\n          mode: 'MCP_TOOL_EXPOSURE_MODE_SELECTED',\n          toolIds: [\n            '01JQ0KA2M7VD9E4R6T8Y1U3XSB',\n            '01JQ0KB5P9WF2G7H4J6K8L1NQD',\n          ],\n        },\n      },\n    ],\n  },\n});\n\nconsole.log(result.mcpGateway.exposedToolsCount);\n"
       security:
         - ApiKey: []
   /v2/mcp-servers:
@@ -85709,11 +86745,6 @@ paths:
           description: "Case-insensitive match against the server key and display name."
           schema:
             type: "string"
-        - name: "all_accessible_projects"
-          in: "query"
-          description: "Spans every project the caller belongs to instead of a single active\n project. An API key uses its `project_scope`, not a header; a key created\n without one reaches every project."
-          schema:
-            type: "boolean"
       responses:
         "200":
           description: "OK"
@@ -85721,6 +86752,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ListMcpServersResponse"
+        "400":
+          description: "The limit or a cursor is invalid."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
           content:
@@ -85735,20 +86772,20 @@ paths:
       x-code-samples:
         - lang: "curl"
           label: "Core - List MCP servers"
-          source: "curl --get 'https://my.orq.ai/v2/mcp-servers' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --data-urlencode 'limit=25' \\\n  --data-urlencode 'search=github'\n"
+          source: "curl --get 'https://my.orq.ai/v2/mcp-servers' \\\n  --header \"Authorization: Bearer $ORQ_MANAGEMENT_KEY\" \\\n  --data-urlencode 'limit=25' \\\n  --data-urlencode 'search=github'\n"
         - lang: "python"
           label: "Python - List MCP servers"
-          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\npage = client.mcp_servers.list(\n    limit=25,\n    search=\"github\",\n)\n\nfor server in page.data:\n    print(server.key, server.sync_state.tools_total)\n"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_MANAGEMENT_KEY\"])\n\npage = client.mcp_servers.list(\n    limit=25,\n    search=\"github\",\n)\n\nfor server in page.data:\n    print(server.key, server.sync_state.tools_total)\n"
         - lang: "typescript"
           label: "Node.js - List MCP servers"
-          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nconst page = await client.mcpServers.list({\n  limit: 25,\n  search: 'github',\n});\n\nfor (const server of page.data) {\n  console.log(server.key, server.syncState.toolsTotal);\n}\n"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_MANAGEMENT_KEY,\n});\n\nconst page = await client.mcpServers.list({\n  limit: 25,\n  search: 'github',\n});\n\nfor (const server of page.data) {\n  console.log(server.key, server.syncState.toolsTotal);\n}\n"
       security:
         - ApiKey: []
     post:
       tags:
         - "MCP Gateway"
       summary: "Create an MCP server"
-      description: "Creates a new upstream MCP server connection in the workspace."
+      description: "Adds an MCP server to the workspace without connecting to it. Its tools are available after the first sync, or immediately for an OPENAPI server."
       operationId: "McpServerCreate"
       requestBody:
         content:
@@ -85763,8 +86800,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CreateMcpServerResponse"
+        "400":
+          description: "The key, connection, auth, sharing or health check is invalid."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "401":
           description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "The key lacks the mcp-server.create permission in this workspace."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A server with this key already exists in the workspace."
           content:
             application/json:
               schema:
@@ -85777,13 +86832,13 @@ paths:
       x-code-samples:
         - lang: "curl"
           label: "Core - Create MCP server"
-          source: "curl --request POST \\\n  --url 'https://my.orq.ai/v2/mcp-servers' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"key\": \"github\",\n    \"display_name\": \"GitHub\",\n    \"description\": \"Repository and issue tools for the platform team.\",\n    \"connection\": {\n      \"type\": \"MCP_CONNECTION_TYPE_HTTP\",\n      \"url\": \"https://api.githubcopilot.com/mcp/\"\n    },\n    \"auth\": {\n      \"type\": \"MCP_AUTH_TYPE_STATIC_HEADERS\",\n      \"static_headers\": [\n        { \"key\": \"Authorization\", \"value\": \"Bearer ghp_example_token\" }\n      ]\n    },\n    \"default_tool_exposure\": { \"mode\": \"MCP_TOOL_EXPOSURE_MODE_ALL\" }\n  }'\n"
+          source: "curl --request POST \\\n  --url 'https://my.orq.ai/v2/mcp-servers' \\\n  --header \"Authorization: Bearer $ORQ_MANAGEMENT_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"key\": \"github\",\n    \"display_name\": \"GitHub\",\n    \"description\": \"Repository and issue tools for the platform team.\",\n    \"connection\": {\n      \"type\": \"MCP_CONNECTION_TYPE_HTTP\",\n      \"url\": \"https://api.githubcopilot.com/mcp/\"\n    },\n    \"auth\": {\n      \"type\": \"MCP_AUTH_TYPE_STATIC_HEADERS\",\n      \"static_headers\": [\n        { \"key\": \"Authorization\", \"value\": \"Bearer ghp_example_token\" }\n      ]\n    },\n    \"default_tool_exposure\": { \"mode\": \"MCP_TOOL_EXPOSURE_MODE_ALL\" }\n  }'\n"
         - lang: "python"
           label: "Python - Create MCP server"
-          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\nresult = client.mcp_servers.create(\n    key=\"github\",\n    display_name=\"GitHub\",\n    description=\"Repository and issue tools for the platform team.\",\n    connection={\n        \"type\": \"MCP_CONNECTION_TYPE_HTTP\",\n        \"url\": \"https://api.githubcopilot.com/mcp/\",\n    },\n    auth={\n        \"type\": \"MCP_AUTH_TYPE_STATIC_HEADERS\",\n        \"static_headers\": [\n            {\"key\": \"Authorization\", \"value\": \"Bearer ghp_example_token\"},\n        ],\n    },\n    default_tool_exposure={\"mode\": \"MCP_TOOL_EXPOSURE_MODE_ALL\"},\n)\n\n# A new server has no tools until it is synced.\nprint(result.mcp_server.key)\n"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_MANAGEMENT_KEY\"])\n\nresult = client.mcp_servers.create(\n    key=\"github\",\n    display_name=\"GitHub\",\n    description=\"Repository and issue tools for the platform team.\",\n    connection={\n        \"type\": \"MCP_CONNECTION_TYPE_HTTP\",\n        \"url\": \"https://api.githubcopilot.com/mcp/\",\n    },\n    auth={\n        \"type\": \"MCP_AUTH_TYPE_STATIC_HEADERS\",\n        \"static_headers\": [\n            {\"key\": \"Authorization\", \"value\": \"Bearer ghp_example_token\"},\n        ],\n    },\n    default_tool_exposure={\"mode\": \"MCP_TOOL_EXPOSURE_MODE_ALL\"},\n)\n\n# A new server has no tools until it is synced.\nprint(result.mcp_server.key)\n"
         - lang: "typescript"
           label: "Node.js - Create MCP server"
-          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nconst result = await client.mcpServers.create({\n  key: 'github',\n  displayName: 'GitHub',\n  description: 'Repository and issue tools for the platform team.',\n  connection: {\n    type: 'MCP_CONNECTION_TYPE_HTTP',\n    url: 'https://api.githubcopilot.com/mcp/',\n  },\n  auth: {\n    type: 'MCP_AUTH_TYPE_STATIC_HEADERS',\n    staticHeaders: [\n      { key: 'Authorization', value: 'Bearer ghp_example_token' },\n    ],\n  },\n  defaultToolExposure: { mode: 'MCP_TOOL_EXPOSURE_MODE_ALL' },\n});\n\n// A new server has no tools until it is synced.\nconsole.log(result.mcpServer.key);\n"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_MANAGEMENT_KEY,\n});\n\nconst result = await client.mcpServers.create({\n  key: 'github',\n  displayName: 'GitHub',\n  description: 'Repository and issue tools for the platform team.',\n  connection: {\n    type: 'MCP_CONNECTION_TYPE_HTTP',\n    url: 'https://api.githubcopilot.com/mcp/',\n  },\n  auth: {\n    type: 'MCP_AUTH_TYPE_STATIC_HEADERS',\n    staticHeaders: [\n      { key: 'Authorization', value: 'Bearer ghp_example_token' },\n    ],\n  },\n  defaultToolExposure: { mode: 'MCP_TOOL_EXPOSURE_MODE_ALL' },\n});\n\n// A new server has no tools until it is synced.\nconsole.log(result.mcpServer.key);\n"
       security:
         - ApiKey: []
   /v2/mcp-servers/{id}:
@@ -85827,13 +86882,13 @@ paths:
       x-code-samples:
         - lang: "curl"
           label: "Core - Retrieve an MCP server"
-          source: "curl --get 'https://my.orq.ai/v2/mcp-servers/mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\"\n"
+          source: "curl --get 'https://my.orq.ai/v2/mcp-servers/mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD' \\\n  --header \"Authorization: Bearer $ORQ_MANAGEMENT_KEY\"\n"
         - lang: "python"
           label: "Python - Retrieve an MCP server"
-          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\nresult = client.mcp_servers.retrieve(id=\"mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD\")\n\nfor tool in result.mcp_server.tools:\n    print(tool.name, tool.status)\n"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_MANAGEMENT_KEY\"])\n\nresult = client.mcp_servers.retrieve(id=\"mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD\")\n\nfor tool in result.mcp_server.tools:\n    print(tool.name, tool.status)\n"
         - lang: "typescript"
           label: "Node.js - Retrieve an MCP server"
-          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nconst result = await client.mcpServers.retrieve({\n  id: 'mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD',\n});\n\nfor (const tool of result.mcpServer.tools) {\n  console.log(tool.name, tool.status);\n}\n"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_MANAGEMENT_KEY,\n});\n\nconst result = await client.mcpServers.retrieve({\n  id: 'mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD',\n});\n\nfor (const tool of result.mcpServer.tools) {\n  console.log(tool.name, tool.status);\n}\n"
       security:
         - ApiKey: []
     delete:
@@ -85882,13 +86937,13 @@ paths:
       x-code-samples:
         - lang: "curl"
           label: "Core - Delete an MCP server"
-          source: "curl --request DELETE \\\n  --url 'https://my.orq.ai/v2/mcp-servers/mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\"\n"
+          source: "curl --request DELETE \\\n  --url 'https://my.orq.ai/v2/mcp-servers/mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD' \\\n  --header \"Authorization: Bearer $ORQ_MANAGEMENT_KEY\"\n"
         - lang: "python"
           label: "Python - Delete an MCP server"
-          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\n# Fails while any gateway still links this server.\nclient.mcp_servers.delete(id=\"mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD\")\n"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_MANAGEMENT_KEY\"])\n\n# Fails while any gateway still links this server.\nclient.mcp_servers.delete(id=\"mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD\")\n"
         - lang: "typescript"
           label: "Node.js - Delete an MCP server"
-          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\n// Fails while any gateway still links this server.\nawait client.mcpServers.delete({ id: 'mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD' });\n"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_MANAGEMENT_KEY,\n});\n\n// Fails while any gateway still links this server.\nawait client.mcpServers.delete({ id: 'mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD' });\n"
       security:
         - ApiKey: []
     patch:
@@ -85918,7 +86973,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/UpdateMcpServerResponse"
         "400":
-          description: "The update is invalid: the key is immutable, the connection type is stdio or unknown, a required field is missing, the upstream server is unreachable, or its OpenAPI document is missing, invalid or too large."
+          description: "The key cannot be changed, another supplied field is invalid, or the upstream server is unreachable."
           content:
             application/json:
               schema:
@@ -85936,7 +86991,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: "The server changed while the update ran, so the new values were not stored."
+          description: "The server changed during the update, which was not saved."
           content:
             application/json:
               schema:
@@ -85949,75 +87004,13 @@ paths:
       x-code-samples:
         - lang: "curl"
           label: "Core - Update an MCP server"
-          source: "curl --request PATCH \\\n  --url 'https://my.orq.ai/v2/mcp-servers/mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"display_name\": \"GitHub (read only)\",\n    \"default_tool_exposure\": {\n      \"mode\": \"MCP_TOOL_EXPOSURE_MODE_ALL\",\n      \"read_only\": true\n    }\n  }'\n"
+          source: "curl --request PATCH \\\n  --url 'https://my.orq.ai/v2/mcp-servers/mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD' \\\n  --header \"Authorization: Bearer $ORQ_MANAGEMENT_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"display_name\": \"GitHub (read only)\",\n    \"default_tool_exposure\": {\n      \"mode\": \"MCP_TOOL_EXPOSURE_MODE_ALL\",\n      \"read_only\": true\n    }\n  }'\n"
         - lang: "python"
           label: "Python - Update an MCP server"
-          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\n# The key is immutable; sending a different one is rejected.\nresult = client.mcp_servers.update(\n    id=\"mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD\",\n    display_name=\"GitHub (read only)\",\n    default_tool_exposure={\n        \"mode\": \"MCP_TOOL_EXPOSURE_MODE_ALL\",\n        \"read_only\": True,\n    },\n)\n\nprint(result.mcp_server.display_name)\n"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_MANAGEMENT_KEY\"])\n\n# The key is immutable; sending a different one is rejected.\nresult = client.mcp_servers.update(\n    id=\"mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD\",\n    display_name=\"GitHub (read only)\",\n    default_tool_exposure={\n        \"mode\": \"MCP_TOOL_EXPOSURE_MODE_ALL\",\n        \"read_only\": True,\n    },\n)\n\nprint(result.mcp_server.display_name)\n"
         - lang: "typescript"
           label: "Node.js - Update an MCP server"
-          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\n// The key is immutable; sending a different one is rejected.\nconst result = await client.mcpServers.update({\n  id: 'mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD',\n  updateMcpServerRequest: {\n    displayName: 'GitHub (read only)',\n    defaultToolExposure: {\n      mode: 'MCP_TOOL_EXPOSURE_MODE_ALL',\n      readOnly: true,\n    },\n  },\n});\n\nconsole.log(result.mcpServer.displayName);\n"
-      security:
-        - ApiKey: []
-  /v2/mcp-servers/{id}/tools:test:
-    post:
-      tags:
-        - "MCP Gateway"
-      summary: "Test an MCP server tool"
-      description: "Executes a single tool on an upstream MCP server for testing. Connects to the server, invokes the tool with the provided arguments, and returns the result."
-      operationId: "McpServerTestTool"
-      parameters:
-        - name: "id"
-          in: "path"
-          description: "Unique identifier of the MCP server."
-          required: true
-          schema:
-            type: "string"
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/TestMcpServerToolRequest"
-        required: true
-      responses:
-        "200":
-          description: "OK"
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/TestMcpServerToolResponse"
-        "400":
-          description: "The server cannot be reached: it has no stored connection, is a stdio server, or a required discovery variable is missing."
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "401":
-          description: "Authentication required. See https://docs.orq.ai/reference/errors for the error codes."
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "404":
-          description: "The MCP server does not exist."
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-      x-speakeasy-group: "mcpServers"
-      x-speakeasy-name-override: "testTool"
-      x-cli-group: "mcpServers"
-      x-cli-name: "testTool"
-      x-cli-help-section: "AI Gateway"
-      x-code-samples:
-        - lang: "curl"
-          label: "Core - Test a single tool"
-          source: "curl --request POST \\\n  --url 'https://my.orq.ai/v2/mcp-servers/mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD/tools:test' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"tool_name\": \"search_issues\",\n    \"arguments\": { \"query\": \"repo:orq-ai/orq-cli is:open label:bug\" }\n  }'\n"
-        - lang: "python"
-          label: "Python - Test a single tool"
-          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\n# tool_name is the upstream name, not a gateway's namespaced exposed_name.\nresult = client.mcp_servers.test_tool(\n    id=\"mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD\",\n    tool_name=\"search_issues\",\n    arguments={\"query\": \"repo:orq-ai/orq-cli is:open label:bug\"},\n)\n\nprint(result.result.ok, result.result.latency_ms)\n"
-        - lang: "typescript"
-          label: "Node.js - Test a single tool"
-          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\n// toolName is the upstream name, not a gateway's namespaced exposedName.\nconst { result } = await client.mcpServers.testTool({\n  id: 'mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD',\n  testMcpServerToolRequest: {\n    toolName: 'search_issues',\n    arguments: { query: 'repo:orq-ai/orq-cli is:open label:bug' },\n  },\n});\n\nconsole.log(result.ok, result.latencyMs);\n"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_MANAGEMENT_KEY,\n});\n\n// The key is immutable; sending a different one is rejected.\nconst result = await client.mcpServers.update({\n  id: 'mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD',\n  updateMcpServerRequest: {\n    displayName: 'GitHub (read only)',\n    defaultToolExposure: {\n      mode: 'MCP_TOOL_EXPOSURE_MODE_ALL',\n      readOnly: true,\n    },\n  },\n});\n\nconsole.log(result.mcpServer.displayName);\n"
       security:
         - ApiKey: []
   /v2/mcp-servers/{id}:sync:
@@ -86025,7 +87018,7 @@ paths:
       tags:
         - "MCP Gateway"
       summary: "Sync an MCP server"
-      description: "Syncs the upstream catalogs and returns discovery outcomes. Resource catalogs and capabilities discovered with user-specific credentials or discovery variables are returned only to the caller. A discovery failure that comes from the upstream server, such as a refused connection or rejected credentials, does not fail the request: the call answers 200 with sync_state.status SYNC_STATUS_FAILED and the reason in sync_state.errors, and the server's tools stay out of every gateway until a sync succeeds."
+      description: "Reads the tools, skills, prompts, resources and capabilities of an MCP server and stores them. If the server cannot be reached or rejects the credentials, the call returns 200 with SYNC_STATUS_FAILED in `sync_state.status`, and gateways leave out its tools and skills until a sync succeeds."
       operationId: "McpServerSync"
       parameters:
         - name: "id"
@@ -86048,7 +87041,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/SyncMcpServerResponse"
         "400":
-          description: "The sync cannot run: the server has no stored connection, is a stdio server, lacks a discovery variable the upstream requires, or has a missing or invalid OpenAPI document."
+          description: "The connection, the discovery variables or the OpenAPI document is missing or invalid."
           content:
             application/json:
               schema:
@@ -86066,7 +87059,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: "The server changed while the sync ran, so the discovered tools were not stored."
+          description: "The server changed during the sync, which was not saved."
           content:
             application/json:
               schema:
@@ -86079,16 +87072,16 @@ paths:
       x-code-samples:
         - lang: "curl"
           label: "Core - Sync the tool catalog"
-          source: "curl --request POST \\\n  --url 'https://my.orq.ai/v2/mcp-servers/mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD:sync' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{}'\n"
+          source: "curl --request POST \\\n  --url 'https://my.orq.ai/v2/mcp-servers/mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD:sync' \\\n  --header \"Authorization: Bearer $ORQ_MANAGEMENT_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{}'\n"
         - lang: "curl"
           label: "Core - Sync a server that uses template variables"
-          source: "curl --request POST \\\n  --url 'https://my.orq.ai/v2/mcp-servers/mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD:sync' \\\n  --header \"Authorization: Bearer $ORQ_API_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"discovery_variables\": { \"github_token\": \"ghp_example_token\" }\n  }'\n"
+          source: "curl --request POST \\\n  --url 'https://my.orq.ai/v2/mcp-servers/mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD:sync' \\\n  --header \"Authorization: Bearer $ORQ_MANAGEMENT_KEY\" \\\n  --header 'Content-Type: application/json' \\\n  --data '{\n    \"discovery_variables\": { \"github_token\": \"ghp_example_token\" }\n  }'\n"
         - lang: "python"
           label: "Python - Sync the tool catalog"
-          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_API_KEY\"])\n\nresult = client.mcp_servers.sync(id=\"mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD\")\n\nstate = result.mcp_server.sync_state\n# A sync that discovers nothing still reports SYNCED with tools_total 0.\nprint(state.status, state.tools_added, state.tools_removed)\n"
+          source: "import os\nfrom orq_ai_sdk import Orq\n\nclient = Orq(api_key=os.environ[\"ORQ_MANAGEMENT_KEY\"])\n\nresult = client.mcp_servers.sync(id=\"mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD\")\n\nstate = result.mcp_server.sync_state\n# A sync that discovers nothing still reports SYNCED with tools_total 0.\nprint(state.status, state.tools_added, state.tools_removed)\n"
         - lang: "typescript"
           label: "Node.js - Sync the tool catalog"
-          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_API_KEY,\n});\n\nconst result = await client.mcpServers.sync({\n  id: 'mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD',\n  syncMcpServerRequest: {},\n});\n\nconst state = result.mcpServer.syncState;\n// A sync that discovers nothing still reports SYNCED with toolsTotal 0.\nconsole.log(state.status, state.toolsAdded, state.toolsRemoved);\n"
+          source: "import { Orq } from '@orq-ai/node';\n\nconst client = new Orq({\n  apiKey: process.env.ORQ_MANAGEMENT_KEY,\n});\n\nconst result = await client.mcpServers.sync({\n  id: 'mcp_server_01JQ0K5R8N2ZC7X4M9T3V6HWBD',\n  syncMcpServerRequest: {},\n});\n\nconst state = result.mcpServer.syncState;\n// A sync that discovers nothing still reports SYNCED with toolsTotal 0.\nconsole.log(state.status, state.toolsAdded, state.toolsRemoved);\n"
       security:
         - ApiKey: []
   /v2/model-catalog:
@@ -104244,6 +105237,12 @@ paths:
                       items:
                         description: "An input item. The \"type\" field determines the item kind: \"message\", \"function_call\", \"function_call_output\", \"item_reference\", etc."
                         properties:
+                          approval_request_id:
+                            description: "ID of the MCP approval request being answered."
+                            type: "string"
+                          approve:
+                            description: "Approve or decline this MCP tool call."
+                            type: "boolean"
                           arguments:
                             anyOf:
                               - type: "string"
@@ -104618,6 +105617,9 @@ paths:
                           encrypted_content:
                             description: "Encrypted reasoning or compaction content. Send the item back unchanged to continue the turn."
                             type: "string"
+                          error:
+                            description: "Error reported by MCP discovery or a tool call."
+                            type: "string"
                           execution:
                             description: "Execution mode of a tool search item."
                             enum:
@@ -104635,6 +105637,9 @@ paths:
                             type: "string"
                           output:
                             description: "The output of the function call (for function_call_output type)."
+                            type: "string"
+                          reason:
+                            description: "Optional reason for the approval decision."
                             type: "string"
                           reasoning:
                             description: "Reasoning settings applied by a configuration_update item."
@@ -104661,6 +105666,9 @@ paths:
                               - "system"
                               - "developer"
                             type: "string"
+                          server_label:
+                            description: "Label of the MCP server."
+                            type: "string"
                           signature:
                             description: "A provider signature over the reasoning content (for reasoning items)."
                             type: "string"
@@ -104670,6 +105678,7 @@ paths:
                               - "in_progress"
                               - "completed"
                               - "incomplete"
+                              - "failed"
                             type: "string"
                           summary:
                             description: "A summary of the reasoning (for reasoning items)."
@@ -104738,7 +105747,7 @@ paths:
                             description: "An opaque signature some providers, such as Google Gemini, attach to their output. Send it back unchanged with the item so the model can continue its reasoning."
                             type: "string"
                           tools:
-                            description: "Tool definitions returned in tool_search_output or provided by additional_tools."
+                            description: "Tool definitions returned in tool_search_output or mcp_list_tools, or provided by additional_tools."
                             items:
                               additionalProperties: true
                               type: "object"
@@ -104967,6 +105976,23 @@ paths:
                         - "name"
                       title: "Specific function"
                       type: "object"
+                    - description: "Select an MCP server and optionally a specific tool."
+                      properties:
+                        name:
+                          description: "Name of the tool to call on this server."
+                          type: "string"
+                        server_label:
+                          description: "Label of the MCP server."
+                          type: "string"
+                        type:
+                          enum:
+                            - "mcp"
+                          type: "string"
+                      required:
+                        - "type"
+                        - "server_label"
+                      title: "MCP tool"
+                      type: "object"
                     - description: "Restrict callable tools without changing their definitions. Native OpenAI Responses API only."
                       properties:
                         mode:
@@ -105166,7 +106192,7 @@ paths:
                           - "tools"
                         title: "OpenAI Tool Namespace"
                         type: "object"
-                      - description: "A remote MCP server or connector called by the native OpenAI Responses API."
+                      - description: "An MCP server or connector. On compatible non-native routes, use server_url. The Router requests approval by default. Resend the server declarations and credentials with one or more mcp_approval_response items. Use previous_response_id or include prior output items in input, including mcp_list_tools to reuse discovery. Unanswered approvals remain pending. Approvals are single-use and expire with workspace retention. Set require_approval to never to allow automatic calls."
                         properties:
                           allowed_tools:
                             anyOf:
@@ -106611,6 +107637,8 @@ tags:
     description: "Run an evaluator against a conversation and its result"
   - description: "API keys authenticate programmatic access to the workspace. They expose opaque tokens, per-domain access grants, and budget and rate-limit constraints."
     name: "API keys"
+  - name: "Annotations"
+    description: "Annotation definitions and the annotations they describe on spans."
   - name: "Insights"
     description: "Analyze a project's conversations on a schedule or on demand, then read the resulting runs, clusters, quality measurements and recommended actions. This API is in beta. The Node.js examples use the 4.20 release candidate of `@orq-ai/node`."
   - name: "Logs"
@@ -106654,7 +107682,7 @@ tags:
   - name: "Management keys"
     description: "Management keys are workspace-scoped credentials that authenticate programmatic access to workspace administration surfaces (API keys, budgets). Unlike project-scoped API keys, a management key always operates at the workspace level."
   - name: "MCP Gateway"
-    description: "Register upstream MCP servers, discover and sync their tools, and assemble gateways that expose a curated tool surface to MCP clients."
+    description: "Register MCP servers, sync their tools, and create gateways that expose them to MCP clients."
   - name: "Model Catalog"
     description: "Browse the orq.ai model catalog: every model orq offers, across every provider, with pricing, capabilities and benchmark data. List endpoints only return models that are not deprecated. This API is public, requires no authentication, and is rate limited to 120 requests per minute per IP. Responses carry a 5-minute cache-control max-age."
   - name: "Model Fusions"

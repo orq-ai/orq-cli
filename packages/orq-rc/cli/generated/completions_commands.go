@@ -160,7 +160,7 @@ func registercompletionsCommands(root *cobra.Command) {
 							Name:        "thinking",
 							FlagName:    "thinking",
 							Type:        "json",
-							Description: "Configuration for the thinking mode capability. Set type to `adaptive` for models that support adaptive thinking (e.g. Claude Opus 4.6, Sonnet 4.6), or `enabled` with `budget_tokens` for manual control.",
+							Description: "Configuration for the thinking mode capability. Set type to `adaptive` for models that support adaptive thinking, or `enabled` with `budget_tokens` for manual control.",
 						},
 						{
 							Name:        "timeout",
@@ -323,7 +323,7 @@ func registercompletionsCommands(root *cobra.Command) {
 					Name:        "thinking",
 					FlagName:    "thinking",
 					Type:        "json",
-					Description: "Configuration for the thinking mode capability. Set type to `adaptive` for models that support adaptive thinking (e.g. Claude Opus 4.6, Sonnet 4.6), or `enabled` with `budget_tokens` for manual control.",
+					Description: "Configuration for the thinking mode capability. Set type to `adaptive` for models that support adaptive thinking, or `enabled` with `budget_tokens` for manual control.",
 				},
 				{
 					Name:        "timeout",

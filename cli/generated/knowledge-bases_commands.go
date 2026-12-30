@@ -276,7 +276,7 @@ func registerknowledgeBasesCommands(root *cobra.Command) {
 							Name:        "file_id",
 							FlagName:    "file-id",
 							Type:        "string",
-							Description: "",
+							Description: "The `file_id` of a file in the Files API (`/v2/files`).",
 						},
 						{
 							Name:        "id",
@@ -342,7 +342,7 @@ func registerknowledgeBasesCommands(root *cobra.Command) {
 					Name:        "file_id",
 					FlagName:    "file-id",
 					Type:        "string",
-					Description: "",
+					Description: "The `file_id` of a file in the Files API (`/v2/files`).",
 				},
 				{
 					Name:        "id",
@@ -989,7 +989,7 @@ func registerknowledgeBasesCommands(root *cobra.Command) {
 							Name:        "file_id",
 							FlagName:    "file-id",
 							Type:        "string",
-							Description: "",
+							Description: "The `file_id` of a file in the Files API (`/v2/files`).",
 						},
 					},
 				)
@@ -1025,7 +1025,7 @@ func registerknowledgeBasesCommands(root *cobra.Command) {
 					Name:        "file_id",
 					FlagName:    "file-id",
 					Type:        "string",
-					Description: "",
+					Description: "The `file_id` of a file in the Files API (`/v2/files`).",
 				},
 			},
 		)

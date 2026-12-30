@@ -1,6 +1,6 @@
 {
   "app_name": "orq",
-  "app_version": "4.20.0-rc.82",
+  "app_version": "4.20.0-rc.92",
   "module_path": "orq-rc",
   "bartolo_version": "0.33.5",
   "env_prefix": "ORQ",
