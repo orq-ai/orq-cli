@@ -71,17 +71,23 @@ func registerpiiCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "detect",
 			Short:   "Detect PII",
-			Long:    bartolocli.Markdown("Reports whether the supplied text contains personally identifiable information, optionally with a per-type entity breakdown.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `entities` (array)\n- `entity_thresholds` (object)\n- `include_entities` (boolean)\n- `language` (string)\n- `regions` (array)\n- `text` (string)\n- `threshold` (number)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
+			Long:    bartolocli.Markdown("Reports whether the supplied text contains personally identifiable information, optionally with a per-type entity breakdown.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `custom_entities` (array)\n- `entities` (array)\n- `entity_thresholds` (object)\n- `include_entities` (boolean)\n- `language` (string)\n- `regions` (array)\n- `text` (string)\n- `threshold` (number)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
 
 				bartolocli.MarkPassedFlags(cmd, params)
-				if bartolocli.PrintBodyExample(params, "{\n  \"entities\": [\n    \"entities\"\n  ],\n  \"entity_thresholds\": {},\n  \"include_entities\": false,\n  \"language\": \"language\",\n  \"regions\": [\n    \"regions\"\n  ],\n  \"text\": \"text\",\n  \"threshold\": 0\n}") {
+				if bartolocli.PrintBodyExample(params, "{\n  \"custom_entities\": [\n    {\n      \"context_keywords\": [\n        \"context_keywords\"\n      ],\n      \"name\": \"name\",\n      \"pattern\": \"pattern\",\n      \"window\": 0\n    }\n  ],\n  \"entities\": [\n    \"entities\"\n  ],\n  \"entity_thresholds\": {},\n  \"include_entities\": false,\n  \"language\": \"language\",\n  \"regions\": [\n    \"regions\"\n  ],\n  \"text\": \"text\",\n  \"threshold\": 0\n}") {
 					return nil
 				}
 				body, err := bartolocli.GetBodyWithFlags(cmd, "application/json", args[0:], params,
 					[]bartolocli.BodyField{
+						{
+							Name:        "custom_entities",
+							FlagName:    "custom-entities",
+							Type:        "json",
+							Description: "Entity types defined on this request only, each a regex plus optional\n context keywords. Always detected when supplied; a custom name may also\n appear in `entities`. Up to 10 per request; the detector rejects unsafe\n patterns.",
+						},
 						{
 							Name:        "entities",
 							FlagName:    "entities",
@@ -149,6 +155,12 @@ func registerpiiCommands(root *cobra.Command) {
 		bartolocli.AddBodyFieldFlags(cmd,
 			[]bartolocli.BodyField{
 				{
+					Name:        "custom_entities",
+					FlagName:    "custom-entities",
+					Type:        "json",
+					Description: "Entity types defined on this request only, each a regex plus optional\n context keywords. Always detected when supplied; a custom name may also\n appear in `entities`. Up to 10 per request; the detector rejects unsafe\n patterns.",
+				},
+				{
 					Name:        "entities",
 					FlagName:    "entities",
 					Type:        "string-slice",
@@ -213,17 +225,23 @@ func registerpiiCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "redact",
 			Short:   "Redact PII",
-			Long:    bartolocli.Markdown("Replaces detected PII with placeholders and returns the reverse mapping needed to restore the original text.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `entities` (array)\n- `entity_thresholds` (object)\n- `language` (string)\n- `mappings` (object)\n- `regions` (array)\n- `text` (string)\n- `threshold` (number)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
+			Long:    bartolocli.Markdown("Replaces detected PII with placeholders and returns the reverse mapping needed to restore the original text.\n\nRequest body: `application/json`. Provide it via stdin or CLI shorthand.\nRun `help-input` for body syntax details.\n\nTop-level fields:\n- `custom_entities` (array)\n- `entities` (array)\n- `entity_thresholds` (object)\n- `language` (string)\n- `mappings` (object)\n- `regions` (array)\n- `text` (string)\n- `threshold` (number)\n\nAll top-level body fields are exposed as flags for this command. Scalar, nullable scalar (pass `null` for JSON null), enum, repeatable list (`--field a --field b`), and string map (`--field key=value`) fields use typed flags. Nested objects, arrays of objects, and polymorphic unions accept a JSON string (e.g. `--field '{\"k\":1}'`)."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(0),
 			RunE: func(cmd *cobra.Command, args []string) error {
 
 				bartolocli.MarkPassedFlags(cmd, params)
-				if bartolocli.PrintBodyExample(params, "{\n  \"entities\": [\n    \"entities\"\n  ],\n  \"entity_thresholds\": {},\n  \"language\": \"language\",\n  \"mappings\": {},\n  \"regions\": [\n    \"regions\"\n  ],\n  \"text\": \"text\",\n  \"threshold\": 0\n}") {
+				if bartolocli.PrintBodyExample(params, "{\n  \"custom_entities\": [\n    {\n      \"context_keywords\": [\n        \"context_keywords\"\n      ],\n      \"name\": \"name\",\n      \"pattern\": \"pattern\",\n      \"window\": 0\n    }\n  ],\n  \"entities\": [\n    \"entities\"\n  ],\n  \"entity_thresholds\": {},\n  \"language\": \"language\",\n  \"mappings\": {},\n  \"regions\": [\n    \"regions\"\n  ],\n  \"text\": \"text\",\n  \"threshold\": 0\n}") {
 					return nil
 				}
 				body, err := bartolocli.GetBodyWithFlags(cmd, "application/json", args[0:], params,
 					[]bartolocli.BodyField{
+						{
+							Name:        "custom_entities",
+							FlagName:    "custom-entities",
+							Type:        "json",
+							Description: "Entity types defined on this request only, each a regex plus optional\n context keywords. Always detected when supplied; a custom name may also\n appear in `entities`. Up to 10 per request; the detector rejects unsafe\n patterns.",
+						},
 						{
 							Name:        "entities",
 							FlagName:    "entities",
@@ -290,6 +308,12 @@ func registerpiiCommands(root *cobra.Command) {
 		bartolocli.AddExampleFlag(cmd)
 		bartolocli.AddBodyFieldFlags(cmd,
 			[]bartolocli.BodyField{
+				{
+					Name:        "custom_entities",
+					FlagName:    "custom-entities",
+					Type:        "json",
+					Description: "Entity types defined on this request only, each a regex plus optional\n context keywords. Always detected when supplied; a custom name may also\n appear in `entities`. Up to 10 per request; the detector rejects unsafe\n patterns.",
+				},
 				{
 					Name:        "entities",
 					FlagName:    "entities",
