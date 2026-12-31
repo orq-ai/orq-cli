@@ -3435,7 +3435,7 @@ func mcpTools() []mcpserver.ToolDef {
 		mcpserver.APITool(mcpserver.ToolDef{
 			Name:         "mcp_servers_delete",
 			Title:        "Delete an MCP server",
-			Description:  "Delete an MCP server\n\nDeletes an MCP server from the workspace. The response body is empty when the delete succeeds.",
+			Description:  "Delete an MCP server\n\nDeletes an MCP server and its user connections from the workspace. The response body is empty when the delete succeeds.",
 			Group:        "mcp-servers",
 			InputSchema:  json.RawMessage(`{"additionalProperties":false,"properties":{"id":{"description":"Unique identifier of the MCP server.","type":"string"}},"required":["id"],"type":"object"}`),
 			OutputSchema: json.RawMessage(`{"description":"The response body is empty when the delete succeeds.","type":"object"}`),
@@ -3537,6 +3537,47 @@ func mcpTools() []mcpserver.ToolDef {
 			},
 		}, func(req *mcpserver.APIRequest) (any, error) {
 			_, decoded, err := OpenapiMcpServerUpdate(req.Arg("path", "id"), req.Params, req.Body)
+			return decoded, err
+		}),
+		mcpserver.APITool(mcpserver.ToolDef{
+			Name:         "mcp_server_connections_list",
+			Title:        "List MCP server connections",
+			Description:  "List MCP server connections\n\nReturns the connections of individual users to an MCP server, including revoked ones.",
+			Group:        "mcp-server-connections",
+			InputSchema:  json.RawMessage(`{"additionalProperties":false,"properties":{"limit":{"description":"Page size between 1 and 200. Defaults to 25.","maximum":2147483647,"minimum":-2147483648,"type":"integer"},"mcp_server_id":{"description":"Unique identifier of the MCP server.","type":"string"},"starting_after":{"description":"Cursor for the page after the given connection ID.","type":"string"}},"required":["mcp_server_id"],"type":"object"}`),
+			OutputSchema: json.RawMessage(`{"properties":{"data":{"description":"Connections on the current page.","items":{"description":"A user's own account on an MCP server, connected through OAuth.","properties":{"_id":{"description":"Unique identifier of the connection.","type":["string","null"]},"account_id":{"description":"User who connected the account: the ` + "`" + `account_id` + "`" + ` from ` + "`" + `GET /v3/users` + "`" + `, or an ID starting with ` + "`" + `gateway_user_` + "`" + ` for users","type":["string","null"]},"scopes":{"description":"OAuth scopes granted to the connection.","items":{"type":["string","null"]},"type":["array","null"]},"status":{"description":"Status of the connection.","type":["string","null"]}},"type":["object","null"]},"type":["array","null"]},"has_more":{"description":"Whether further items exist beyond this page.","type":["boolean","null"]},"object":{"description":"Always \"list\".","type":["string","null"]}},"type":"object"}`),
+			WrapResult:   false,
+			ReadOnly:     true,
+			Destructive:  false,
+			Idempotent:   true,
+			OpenWorld:    false,
+			Routes: []mcpserver.ArgRoute{
+				{Prop: "limit", WireName: "limit", In: "query", Flag: "limit"},
+				{Prop: "mcp_server_id", WireName: "mcp_server_id", In: "path", Required: true},
+				{Prop: "starting_after", WireName: "starting_after", In: "query", Flag: "starting-after"},
+			},
+		}, func(req *mcpserver.APIRequest) (any, error) {
+			_, decoded, err := OpenapiMcpServerConnectionList(req.Arg("path", "mcp_server_id"), req.Params)
+			return decoded, err
+		}),
+		mcpserver.APITool(mcpserver.ToolDef{
+			Name:         "mcp_server_connections_revoke",
+			Title:        "Revoke an MCP server connection",
+			Description:  "Revoke an MCP server connection\n\nRevokes a user's connection to an MCP server and deletes its stored credentials. The user has to connect again, except on servers with enterprise-managed auth, which reconnect on the user's next call.",
+			Group:        "mcp-server-connections",
+			InputSchema:  json.RawMessage(`{"additionalProperties":false,"properties":{"id":{"description":"Unique identifier of the connection to revoke, as returned when listing connections.","type":"string"},"mcp_server_id":{"description":"Unique identifier of the MCP server.","type":"string"}},"required":["id","mcp_server_id"],"type":"object"}`),
+			OutputSchema: json.RawMessage(`{"description":"The response body is empty when the revoke succeeds.","type":"object"}`),
+			WrapResult:   false,
+			ReadOnly:     false,
+			Destructive:  true,
+			Idempotent:   true,
+			OpenWorld:    false,
+			Routes: []mcpserver.ArgRoute{
+				{Prop: "id", WireName: "id", In: "path", Required: true},
+				{Prop: "mcp_server_id", WireName: "mcp_server_id", In: "path", Required: true},
+			},
+		}, func(req *mcpserver.APIRequest) (any, error) {
+			_, decoded, err := OpenapiMcpServerConnectionRevoke(req.Arg("path", "mcp_server_id"), req.Arg("path", "id"), req.Params)
 			return decoded, err
 		}),
 		mcpserver.APITool(mcpserver.ToolDef{

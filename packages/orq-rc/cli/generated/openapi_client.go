@@ -7848,6 +7848,105 @@ func OpenapiMcpServerUpdate(paramId string, params *viper.Viper, body string) (*
 	return resp, decoded, nil
 }
 
+// OpenapiMcpServerConnectionList List MCP server connections
+func OpenapiMcpServerConnectionList(paramMcpServerId string, params *viper.Viper) (*gentleman.Response, map[string]interface{}, error) {
+	handlerPath := "mcp-server-connections list mcp-server-id"
+	server := bartolocli.ResolveServer()
+
+	url := server + "/v2/mcp-servers/{mcp_server_id}/connections"
+	if paramMcpServerId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter mcp_server_id cannot be empty"))
+	}
+
+	url = strings.Replace(url, "{mcp_server_id}", neturl.PathEscape(paramMcpServerId), 1)
+
+	req := bartolocli.Client.Get().URL(url)
+
+	paramLimit := params.GetInt64("limit")
+	if bartolocli.FlagPassed(params, "limit") || paramLimit != 0 {
+		req = req.AddQuery("limit", fmt.Sprintf("%v", paramLimit))
+	}
+	paramStartingAfter := params.GetString("starting-after")
+	if bartolocli.FlagPassed(params, "starting-after") || paramStartingAfter != "" {
+		req = req.AddQuery("starting_after", fmt.Sprintf("%v", paramStartingAfter))
+	}
+
+	bartolocli.HandleBefore(handlerPath, params, req)
+
+	resp, err := req.Do()
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "request failed")
+	}
+
+	var decoded map[string]interface{}
+
+	if resp.StatusCode < 400 {
+		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
+		}
+	} else {
+		return nil, nil, bartolocli.ResponseError(resp)
+	}
+
+	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
+	if after != nil {
+		replaced, ok := after.(map[string]interface{})
+		if !ok {
+			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
+		}
+		decoded = replaced
+	}
+
+	return resp, decoded, nil
+}
+
+// OpenapiMcpServerConnectionRevoke Revoke an MCP server connection
+func OpenapiMcpServerConnectionRevoke(paramMcpServerId string, paramId string, params *viper.Viper) (*gentleman.Response, map[string]interface{}, error) {
+	handlerPath := "mcp-server-connections revoke mcp-server-id id"
+	server := bartolocli.ResolveServer()
+
+	url := server + "/v2/mcp-servers/{mcp_server_id}/connections/{id}"
+	if paramMcpServerId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter mcp_server_id cannot be empty"))
+	}
+	if paramId == "" {
+		return nil, nil, bartolocli.NewValueError(errors.Errorf("path parameter id cannot be empty"))
+	}
+
+	url = strings.Replace(url, "{mcp_server_id}", neturl.PathEscape(paramMcpServerId), 1)
+	url = strings.Replace(url, "{id}", neturl.PathEscape(paramId), 1)
+
+	req := bartolocli.Client.Delete().URL(url)
+
+	bartolocli.HandleBefore(handlerPath, params, req)
+
+	resp, err := req.Do()
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "request failed")
+	}
+
+	var decoded map[string]interface{}
+
+	if resp.StatusCode < 400 {
+		if err := bartolocli.UnmarshalResponse(resp, &decoded); err != nil {
+			return nil, nil, errors.Wrap(err, "unmarshalling response failed")
+		}
+	} else {
+		return nil, nil, bartolocli.ResponseError(resp)
+	}
+
+	after := bartolocli.HandleAfter(handlerPath, params, resp, decoded)
+	if after != nil {
+		replaced, ok := after.(map[string]interface{})
+		if !ok {
+			return nil, nil, errors.Errorf("after handler for %q returned %T, expected map[string]interface{}", handlerPath, after)
+		}
+		decoded = replaced
+	}
+
+	return resp, decoded, nil
+}
+
 // OpenapiCreateMemoryStore Create memory store
 func OpenapiCreateMemoryStore(params *viper.Viper, body string) (*gentleman.Response, map[string]interface{}, error) {
 	handlerPath := "memory-stores create"

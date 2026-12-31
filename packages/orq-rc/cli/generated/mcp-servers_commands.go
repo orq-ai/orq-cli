@@ -195,7 +195,7 @@ func registermcpServersCommands(root *cobra.Command) {
 		cmd := &cobra.Command{
 			Use:     "delete id",
 			Short:   "Delete an MCP server",
-			Long:    bartolocli.Markdown("Deletes an MCP server from the workspace. The response body is empty when the delete succeeds.\n\n## Arguments\n\n- `id` — Unique identifier of the MCP server."),
+			Long:    bartolocli.Markdown("Deletes an MCP server and its user connections from the workspace. The response body is empty when the delete succeeds.\n\n## Arguments\n\n- `id` — Unique identifier of the MCP server."),
 			Example: examples,
 			Args:    cobra.MinimumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
