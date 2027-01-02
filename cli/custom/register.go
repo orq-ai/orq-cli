@@ -819,14 +819,21 @@ func lookupProjectID(client *auth.Client, bearer, ref string) (string, error) {
 
 // bridgeProjectFlag fills the generated commands' own --project-id from
 // --project, for the API-key path where there is no session token to narrow.
-// An explicit --project-id always wins.
+// An explicit --project-id always wins. A command without that flag cannot
+// honor --project, so it warns rather than dropping it silently (ENG-3868).
 func bridgeProjectFlag(cmd *cobra.Command, session *auth.Session) error {
 	ref := projectRef()
 	if ref == "" {
 		return nil
 	}
 	flag := cmd.Flags().Lookup("project-id")
-	if flag == nil || flag.Changed {
+	if flag == nil {
+		if apiKeyConfigured() && !projectStepCommands[commandPath(cmd)] && !credentialIrrelevant(cmd) {
+			commands.Warn("--project/ORQ_PROJECT has no effect on `orq %s` with an API key: the command has no --project-id, so the key's own project scope applies. Use an API key scoped to that project, or a browser login (`orq auth login`) without an API key", commandPath(cmd))
+		}
+		return nil
+	}
+	if flag.Changed {
 		return nil
 	}
 	id := ref
