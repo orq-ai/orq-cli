@@ -168,7 +168,7 @@ func registerGlobalFlags() {
 	bartolocli.AddGlobalFlag("no-input", "", "Never prompt; fail instead of asking questions", false)
 	bartolocli.AddGlobalFlag("no-color", "", "Disable colored output (NO_COLOR is also honored)", false)
 	bartolocli.AddGlobalFlag("workspace", "", "Workspace key to use for this invocation (overrides the session's active workspace)", "")
-	bartolocli.AddGlobalFlag("project", "", "Project id, key or name to use for this invocation (overrides the session's active project)", "")
+	bartolocli.AddGlobalFlag("project", "", "Project id, key or name to use for this invocation (overrides the session's active project; with an API key, only commands that have --project-id use it)", "")
 }
 
 // annotateGlobalFlagEnvVars only labels the ORQ_* binding registerGlobalFlags already describes; nothing is bound here.
@@ -605,12 +605,27 @@ type apiKeyUsageNotice struct {
 var pendingAPIKeyUsageNotice *apiKeyUsageNotice
 
 func newAPIKeyUsageNotice(key, source string) *apiKeyUsageNotice {
+	return &apiKeyUsageNotice{authorization: bearerAuthorization(key), source: source}
+}
+
+func bearerAuthorization(key string) string {
 	authorization := strings.TrimSpace(key)
 	if !strings.HasPrefix(authorization, "Bearer ") {
 		authorization = "Bearer " + authorization
 	}
-	return &apiKeyUsageNotice{authorization: authorization, source: source}
+	return authorization
 }
+
+// ignoredProjectWarning is what bridgeProjectFlag records when it cannot apply
+// --project. Like the notice above, it prints only once the API key is on an
+// outgoing generated request, so login, setup and local commands stay silent.
+type ignoredProjectWarning struct {
+	authorization string
+	command       string
+	once          sync.Once
+}
+
+var pendingIgnoredProjectWarning *ignoredProjectWarning
 
 // configureAPIKeyUsageNotice records what an interactive invocation whose
 // credential came from the environment would need to report. The request
@@ -654,6 +669,7 @@ func staleTokenRetryMiddleware(ctx *gentlemancontext.Context, h gentlemancontext
 func installAPIKeyUsageNotice() {
 	if bartolocli.Client != nil {
 		bartolocli.Client.UseHandler("before dial", apiKeyUsageNoticeBeforeDial)
+		bartolocli.Client.UseHandler("before dial", ignoredProjectWarningBeforeDial)
 	}
 }
 
@@ -662,6 +678,16 @@ func apiKeyUsageNoticeBeforeDial(ctx *gentlemancontext.Context, h gentlemanconte
 	if notice != nil && ctx.Request.Header.Get("Authorization") == notice.authorization {
 		notice.once.Do(func() {
 			commands.Notice("Using %s from environment", notice.source)
+		})
+	}
+	h.Next(ctx)
+}
+
+func ignoredProjectWarningBeforeDial(ctx *gentlemancontext.Context, h gentlemancontext.Handler) {
+	warning := pendingIgnoredProjectWarning
+	if warning != nil && ctx.Request.Header.Get("Authorization") == warning.authorization {
+		warning.once.Do(func() {
+			commands.Warn("--project/ORQ_PROJECT has no effect on `orq %s` with an API key; use a key scoped to that project, or `orq auth login` without an API key", warning.command)
 		})
 	}
 	h.Next(ctx)
@@ -819,17 +845,18 @@ func lookupProjectID(client *auth.Client, bearer, ref string) (string, error) {
 
 // bridgeProjectFlag fills the generated commands' own --project-id from
 // --project, for the API-key path where there is no session token to narrow.
-// An explicit --project-id always wins. A command without that flag cannot
-// honor --project, so it warns rather than dropping it silently (ENG-3868).
+// An explicit --project-id always wins. For a command without that flag it
+// records a warning, printed if the command sends the API key (ENG-3868).
 func bridgeProjectFlag(cmd *cobra.Command, session *auth.Session) error {
+	pendingIgnoredProjectWarning = nil
 	ref := projectRef()
 	if ref == "" {
 		return nil
 	}
 	flag := cmd.Flags().Lookup("project-id")
 	if flag == nil {
-		if apiKeyConfigured() && !projectStepCommands[commandPath(cmd)] && !credentialIrrelevant(cmd) {
-			commands.Warn("--project/ORQ_PROJECT has no effect on `orq %s` with an API key: the command has no --project-id, so the key's own project scope applies. Use an API key scoped to that project, or a browser login (`orq auth login`) without an API key", commandPath(cmd))
+		if key := configuredAPIKey(); key != "" {
+			pendingIgnoredProjectWarning = &ignoredProjectWarning{authorization: bearerAuthorization(key), command: commandPath(cmd)}
 		}
 		return nil
 	}

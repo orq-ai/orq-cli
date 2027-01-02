@@ -463,3 +463,56 @@ func TestBridgeProjectFlagReportsUnreadableProfileStore(t *testing.T) {
 		t.Errorf("project lookup sent %d requests with an empty bearer", hits)
 	}
 }
+
+// Every case runs the real command, because what decides the warning is the
+// request it sends, not its name: `orq login` is an alias that a list of
+// command paths missed.
+func TestIgnoredProjectFlagWarnsOnlyWhenTheAPIKeyIsSent(t *testing.T) {
+	const projectID = "11111111-2222-3333-4444-555555555555"
+	for _, tc := range []struct {
+		name, project string
+		noKey         bool
+		args          []string
+		want          int
+	}{
+		{name: "no --project-id", project: projectID, args: []string{"agents", "list"}, want: 1},
+		{name: "has --project-id", project: projectID, args: []string{"alerts", "list"}},
+		{name: "no --project", args: []string{"agents", "list"}},
+		{name: "no credential", project: projectID, noKey: true, args: []string{"agents", "list"}},
+		{name: "auth login", project: projectID, args: []string{"auth", "login", "--no-open"}},
+		{name: "login alias", project: projectID, args: []string{"login", "--no-open"}},
+		{name: "setup", project: projectID, args: []string{"setup", "--no-input"}},
+		{name: "auth setup", project: projectID, args: []string{"auth", "setup", "--no-input"}},
+		{name: "logout", project: projectID, args: []string{"logout"}},
+		{name: "version", project: projectID, args: []string{"version"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.NotFoundHandler())
+			t.Cleanup(srv.Close)
+			// setup and logout run the coding agents they find on PATH.
+			t.Setenv("PATH", t.TempDir())
+			profileHarness(t, `{"profiles":{}}`)
+			for _, envVar := range apiKeyEnvVars {
+				t.Setenv(envVar, "")
+			}
+			if !tc.noKey {
+				t.Setenv("ORQ_API_KEY", "sk-orq-fake")
+			}
+			t.Setenv("ORQ_SERVER", srv.URL)
+			prevServer, prevSource, prevViperServer := auth.Server(), auth.ServerSource(), viper.Get("server")
+			t.Cleanup(func() {
+				auth.SetServer(prevServer, prevSource)
+				viper.Set("server", prevViperServer)
+				pendingIgnoredProjectWarning = nil
+			})
+
+			root := buildRoot(t)
+			setProjectRef(t, tc.project)
+			root.SetArgs(tc.args)
+			_, stderr := captureOutput(t, func() { _ = root.Execute() })
+			if got := strings.Count(stderr, "--project/ORQ_PROJECT has no effect"); got != tc.want {
+				t.Errorf("warned %d times, want %d: %q", got, tc.want, stderr)
+			}
+		})
+	}
+}
